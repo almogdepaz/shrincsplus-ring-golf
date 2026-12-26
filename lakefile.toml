@@ -3052,6 +3052,7 @@ globs = [
   "SignOwnerPathLoop",
   "SignOwnerPathWalk",
   "SignOwnerProfile",
+  "SignOwnerRootCaller",
   "SignOwnerRootData",
   "SignOwnerRootProgress",
   "SignOwnerRootRows",
