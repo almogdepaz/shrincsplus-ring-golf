@@ -1,5 +1,5 @@
 import SignLowerDivide
-import SignHT3Walk
+import SignHT3Strip
 
 /-! An ordinary lower path iteration. The path cursor records
 fields already produced by earlier layers as well as this layer. -/
@@ -192,14 +192,14 @@ def Strip (l : Layer) (r i k j : Nat) (p : Pairs) (s t : MachineState) : Prop :=
   ∀ q, q < j →
     (t.getMem (dst (k+q+1)), t.getMem (dst (k+q+1)+8)) = record l r (i+q) (j-(q+1)) p s
 
-theorem iterate (j : Nat) (cur : Cursor l r j p (tab l i) (dst k) s)
+theorem iterate_framed (j : Nat) (cur : Cursor l r j p (tab l i) (dst k) s)
     (sum : i+j = depth l r) (room : k+j ≤ 32) (tr : Trail l r p s) (table : Table l s) :
     ∃ t n c, Steps image s n c t ∧ n ≤ 684*j+9 ∧ c ≤ 699*j+9 ∧
-      Loaded l r 0 p (tab l (i+j)) (dst (k+j)) t ∧ Frame k s t ∧ Strip l r i k j p s t := by
+      Loaded l r 0 p (tab l (i+j)) (dst (k+j)) t ∧ Frame k s t ∧ HT3.PathFrame s t ∧ Strip l r i k j p s t := by
   induction j generalizing i k s with
   | zero =>
     obtain ⟨t,n,run,cap,endState,mem⟩ := cur.load (Nat.zero_le _) (tr.other _ (Nat.zero_le _))
-    refine ⟨_,_,_,run,by omega,by omega,endState,?_,?_⟩
+    refine ⟨_,_,_,run,by omega,by omega,endState,?_,fun x _ _ => congrFun mem x,?_⟩
     · intro x _
       exact congrFun mem x
     · intro q h; omega
@@ -218,11 +218,14 @@ theorem iterate (j : Nat) (cur : Cursor l r j p (tab l i) (dst k) s)
     obtain ⟨u,step,again,unchanged⟩ := down.advance (tr.child _ hj) ((kept.trail (by omega) tr).next _ hj)
     rw [tab_next] at again
     have now : Frame k s u := fun x hx => (congrFun unchanged x).trans (kept x hx)
-    obtain ⟨t,a,b,tail,ac,bc,last,rest,strip⟩ := ih again (by omega) (by omega)
+    obtain ⟨t,a,b,tail,ac,bc,last,rest,preserved,strip⟩ := ih again (by omega) (by omega)
       (now.trail (by omega) tr) (now.table (by omega) table)
     rw [show i+1+j = i+j.succ by omega,show k+1+j = k+j.succ by omega] at last
     refine ⟨_,n+m+4+a,n+c+4+b,((load.trans body).trans step).trans tail,by omega,by omega,
-      last,now.more rest (by omega),?_⟩
+      last,now.more rest (by omega),?_,?_⟩
+    · intro x high away
+      obtain ⟨lo,hi⟩ := away k (by omega)
+      exact (preserved x high away).trans ((congrFun unchanged x).trans (write.frame x lo hi))
     intro q hq
     cases q with
     | zero =>
@@ -239,6 +242,14 @@ theorem iterate (j : Nat) (cur : Cursor l r j p (tab l i) (dst k) s)
       rw [show j.succ-(q.succ+1) = j-(q+1) by omega]
       exact tailEq
 
+theorem iterate (j : Nat) (cur : Cursor l r j p (tab l i) (dst k) s)
+    (sum : i+j = depth l r) (room : k+j ≤ 32) (tr : Trail l r p s) (table : Table l s) :
+    ∃ t n c, Steps image s n c t ∧ n ≤ 684*j+9 ∧ c ≤ 699*j+9 ∧
+      Loaded l r 0 p (tab l (i+j)) (dst (k+j)) t ∧ Frame k s t ∧ Strip l r i k j p s t := by
+  obtain ⟨t,n,c,go,cap,cycles,last,frame,_,strip⟩ := iterate_framed j cur sum room tr table
+  exact ⟨t,n,c,go,cap,cycles,last,frame,strip⟩
+
+#print axioms iterate_framed
 #print axioms iterate
 
 end

@@ -12,6 +12,12 @@ set_option maxHeartbeats 1200000
 
 variable {s t u : MachineState} {r i j : Nat}
 
+/-- Above the leaf fields, only the low and high words of the
+36 path slots may be written. This retains every padding word. -/
+def PathFrame (s t : MachineState) : Prop :=
+  ∀ x : Word, 0x70d80 ≤ x.toNat →
+    (∀ n, n < 36 → x ≠ dst (n+1) ∧ x ≠ dst (n+1)+8) → t.getMem x = s.getMem x
+
 def Frame (i : Nat) (s t : MachineState) : Prop :=
   ∀ x, x.toNat < 0x71038 ∨ (dst i).toNat ≤ x.toNat → t.getMem x = s.getMem x
 
@@ -64,14 +70,14 @@ def Strip (s t : MachineState) (r i j : Nat) : Prop :=
   ∀ k, i ≤ k → k < i+j →
     (t.getMem (dst (k+1)),t.getMem (dst (k+1)+8)) = record s r k (i+j-(k+1))
 
-theorem iterate (j : Nat) (cur : Cursor r j (tab i) (dst i) s)
+theorem iterate_framed (j : Nat) (cur : Cursor r j (tab i) (dst i) s)
     (hr : r < 412) (sum : i+j+1 = top r) (heap : Children s) (table : Table s) :
     ∃ t n c, Steps image s n c t ∧ n ≤ 687*j+9 ∧ c ≤ 702*j+9 ∧
-      Loaded r 0 (tab (i+j)) (dst (i+j)) t ∧ Frame i s t ∧ Strip s t r i j := by
+      Loaded r 0 (tab (i+j)) (dst (i+j)) t ∧ Frame i s t ∧ HT3.PathFrame s t ∧ Strip s t r i j := by
   induction j generalizing i s with
   | zero =>
     obtain ⟨t,n,run,cap,endState,mem⟩ := cur.load hr (Nat.zero_le _)
-    refine ⟨_,_,_,run,by omega,by omega,endState,?_,?_⟩
+    refine ⟨_,_,_,run,by omega,by omega,endState,?_,fun x _ _ => congrFun mem x,?_⟩
     · intro x _
       exact congrFun mem x
     · intro k hk h; omega
@@ -88,11 +94,14 @@ theorem iterate (j : Nat) (cur : Cursor r j (tab i) (dst i) s)
     obtain ⟨step,again,unchanged⟩ := next.next hr (by omega) (kept.children heap)
     rw [tab_next] at again
     have now : Frame i s (more.res.toState w) := fun x hx => (congrFun unchanged x).trans (kept x hx)
-    obtain ⟨t,l,h,tail,lc,hc,finalSt,rest,strip⟩ := ih again (by omega)
+    obtain ⟨t,l,h,tail,lc,hc,finalSt,rest,preserved,strip⟩ := ih again (by omega)
       (now.children heap) (now.table (by omega) table)
     rw [show i+1+j = i+j.succ by omega] at finalSt
     refine ⟨_,n+k+4+l,n+c+4+h,((load.trans body).trans step).trans tail,by omega,by omega,
-      finalSt,now.more rest hi,?_⟩
+      finalSt,now.more rest hi,?_,?_⟩
+    · intro x high away
+      obtain ⟨lo,hi⟩ := away i (by omega)
+      exact (preserved x high away).trans ((congrFun unchanged x).trans (write.frame x lo hi))
     intro q low high
     by_cases eq : q = i
     · subst q
@@ -105,5 +114,13 @@ theorem iterate (j : Nat) (cur : Cursor r j (tab i) (dst i) s)
     · rw [strip q (by omega) (by omega), show i+1+j = i+j.succ by omega,
         now.record_eq (by omega) hr (by omega : i+j.succ-(q+1)+1 ≤ top r) q (by omega)]
 
+theorem iterate (j : Nat) (cur : Cursor r j (tab i) (dst i) s)
+    (hr : r < 412) (sum : i+j+1 = top r) (heap : Children s) (table : Table s) :
+    ∃ t n c, Steps image s n c t ∧ n ≤ 687*j+9 ∧ c ≤ 702*j+9 ∧
+      Loaded r 0 (tab (i+j)) (dst (i+j)) t ∧ Frame i s t ∧ Strip s t r i j := by
+  obtain ⟨t,n,c,go,cap,cycles,last,frame,_,strip⟩ := iterate_framed j cur hr sum heap table
+  exact ⟨t,n,c,go,cap,cycles,last,frame,strip⟩
+
+#print axioms iterate_framed
 #print axioms iterate
 end Alias29.U2752.Signer.Scan.HT3
