@@ -2098,6 +2098,7 @@ globs = [
   "GuardMoments",
   "GuardSibling",
   "HT3Descent2752",
+  "HT3FirstEntry2752",
   "HT3FrameInstall2752",
   "HT3FrameRead2752",
   "HT3FrameRows2752",

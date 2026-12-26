@@ -1,0 +1,172 @@
+import HT3Descent2752
+import TopCall2752
+import TopHashEntry
+
+/-! From the leaf routine's return to the first list entry in the
+shared HT3 code. All addresses and the parent modulus are derived
+from the initialized heap. -/
+namespace Alias29.U2752.HT3.FirstEntry
+open ShrincsGolf ShrincsGolf.Riscv RiscvZkvm.Rv64
+open ShrincsGolfCandidate.M167_2832.Machine.Rv
+open ShrincsGolfCandidate.S2795.Machine.Base
+open ShrincsGolfCandidate.S2795.Scheme (hQuery)
+open Uniform2752.JoinLabel
+open Frames (addr lists First)
+set_option autoImplicit false
+set_option maxRecDepth 9000
+set_option maxHeartbeats 1400000
+
+variable {s t v u : MachineState} {im : Image} {b p : Word}
+
+private theorem fields (e : First p t v) :
+    TopHash.triple v = 0x80000 ∧ TopHash.parent v = addr 256 ∧
+      TopHash.slot v = ((lists 512).truncate 32).zeroExtend 64 := by
+  have n := e.heap.readback 512 (by decide) (by decide)
+  have rd := TopSeek.word_eq_getWord32 (p := addr 512) (by decide) v
+  refine ⟨?_, ?_, ?_⟩
+  · rw [TopHash.triple, e.frame]
+    exact (rd 40).trans (congrArg (BitVec.zeroExtend 64) (n.triple (by decide)))
+  · rw [TopHash.parent, e.frame]
+    exact (rd 20).trans (congrArg (BitVec.zeroExtend 64) n.parent)
+  · rw [TopHash.slot, e.frame]
+    exact (rd 4).trans (congrArg (BitVec.zeroExtend 64) n.finish)
+
+private theorem data (e : First p t v) :
+    TopHash.Space v ∧ TopHash.modulus v = divisor 1 ∧ TopHash.nonce v = 0 ∧
+      TopHash.header v = 0x3100 := by
+  obtain ⟨_, parent, slot⟩ := fields e
+  have n := e.heap.readback 512 (by decide) (by decide)
+  have par := e.heap.readback 256 (by decide) (by decide)
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · constructor
+    · rw [e.frame]; constructor <;> decide
+    · rw [parent]; constructor <;> decide
+    · rw [slot]; constructor <;> decide +kernel
+    · rw [slot, e.frame]; decide +kernel
+    · rw [slot, parent]; decide +kernel
+  · rw [TopHash.modulus, parent]
+    exact (TopSeek.word_eq_getWord32 (p := addr 256) (by decide) v 12).trans
+      (congrArg (BitVec.zeroExtend 64) par.modulus)
+  · have start : TopHash.start v = ((lists 512).truncate 32).zeroExtend 64 := by
+      rw [TopHash.start, e.frame]
+      exact (TopSeek.word_eq_getWord32 (p := addr 512) (by decide) v 0).trans
+        (congrArg (BitVec.zeroExtend 64) n.start)
+    change (TopHash.slot v - TopHash.start v) >>> (5 : Nat) = 0
+    rw [← slot] at start
+    rw [start, BitVec.sub_self]
+    rfl
+  · rw [TopHash.header, e.frame]
+    exact n.header
+
+private theorem ready (port : TopCall.Ports b s t) (e : First p t v) : TopHash.TipReady v := by
+  refine ⟨⟨(e.kept _ (by decide)).trans port.mode, (e.kept _ (by decide)).trans port.src,
+    (e.kept _ (by decide)).trans port.size, (e.kept _ (by decide)).trans port.dst,
+    e.radix⟩, ?_, ?_⟩
+  · rw [e.frame]; constructor <;> decide
+  · rw [(fields e).1]; constructor <;> decide
+
+/-- Packet at the first tip. Word one comes from the saved tree index.
+All other inputs come from the first three nodes of the leaf result. -/
+def words (s : MachineState) : Nat → Word
+  | 0 => 0x3100 ||| (s.getMem 0x80010 <<< (40 : Nat)) |||
+      (s.getMem 0x80028 <<< (41 : Nat)) ||| (s.getMem 0x80040 <<< (42 : Nat))
+  | 1 => s.getMem 0xb2008
+  | 2 => s.getMem 0x80000
+  | 3 => s.getMem 0x80008
+  | 4 => s.getMem 0x80018
+  | 5 => s.getMem 0x80020
+  | 6 => s.getMem 0x80030
+  | 7 => s.getMem 0x80038
+  | _ => 0
+
+private theorem request (port : TopCall.Ports b s t) (e : First p t v) :
+    TopHash.tipWords v = words s := by
+  have triple := (fields e).1
+  obtain ⟨_, _, nonce, header⟩ := data e
+  have mem (a : Word) (lo : 0x80000 ≤ a.toNat) (hi : a.toNat < 0x80048) :
+      v.getMem a = s.getMem a := by
+    refine (e.heap.outside a (.inl (lt_trans hi (by decide)))).trans (port.frame a ?_ ?_)
+    · intro h; rw [h] at hi; contradiction
+    · intro h; rw [h] at lo; contradiction
+  have tree := (e.heap.outside 0x2008 (.inl (by decide))).trans port.packet
+  funext i
+  match i with
+  | 0 =>
+    rw [TopHash.tipWords, TopHash.tipHeader, triple, header, nonce, words,
+      mem _ (by decide) (by decide), mem _ (by decide) (by decide),
+      mem _ (by decide) (by decide)]
+    rfl
+  | 1 => exact tree
+  | 2 => rw [TopHash.tipWords, triple]; exact mem _ (by decide) (by decide)
+  | 3 => rw [TopHash.tipWords, triple]; exact mem _ (by decide) (by decide)
+  | 4 => rw [TopHash.tipWords, triple]; exact mem _ (by decide) (by decide)
+  | 5 => rw [TopHash.tipWords, triple]; exact mem _ (by decide) (by decide)
+  | 6 => rw [TopHash.tipWords, triple]; exact mem _ (by decide) (by decide)
+  | 7 => rw [TopHash.tipWords, triple]; exact mem _ (by decide) (by decide)
+  | _+8 => rfl
+
+/-- Before comparing twins there are no earlier records. -/
+structure Stored (s u : MachineState) (a : BitVec 256) : Prop where
+  record : u.getReg .x8 = 0x4bbb50
+  cursor : u.getReg .x16 = 0x4bbb50
+  value : (u.getMem 0x4bbb50).toNat + 2^64 * (u.getMem 0x4bbb58).toNat =
+    a.toNat % 2^120 + (a.extractLsb' 128 64).toNat % 131 * 2^120
+  label : (extractWord32 (u.getMem 0x4bbb68) 0).toNat = 0
+  twin : extractWord32 (u.getMem 0x4bbb68) 1 = 0
+  stack : u.getReg .x2 = s.getReg .x2
+  link : u.getMem 0xb2000 = s.getMem 0xb2000
+
+private theorem stored (port : TopCall.Ports b s t) (e : First p t v) {a : BitVec 256}
+    (h : TopHash.Saved v u a 0 0 1) : Stored s u a := by
+  have pos : ((lists 512).truncate 32).zeroExtend 64 = 0x4bbb50 := by decide +kernel
+  obtain ⟨w, out, slot, entry⟩ := h
+  have dst := slot.trans ((fields e).2.2.trans pos)
+  have zero := e.heap.readback 512 (by decide) (by decide)
+  have start : TopHash.start w = 0x4bbb50 := by
+    rw [TopHash.start, out.regs _ (by decide), e.frame, out.mem _ (.inr (by decide))]
+    exact (TopSeek.word_eq_getWord32 (p := addr 512) (by decide) v 0).trans
+      ((congrArg (BitVec.zeroExtend 64) zero.start).trans pos)
+  have val := entry.value
+  have lab := entry.label
+  have twin := entry.twin
+  rw [dst] at val lab twin
+  rw [Nat.mod_one] at lab
+  refine ⟨entry.out.trans dst, entry.scan.trans start, val, lab, twin, ?_, ?_⟩
+  · exact (entry.kept _ (by decide)).trans ((out.regs _ (by decide)).trans
+      ((e.kept _ (by decide)).trans (port.regs _ (by decide))))
+  · exact (entry.mem _ (.inl (by rw [dst]; decide))).trans
+      ((out.mem _ (.inr (by decide))).trans ((e.heap.outside _ (.inr (by decide))).trans
+        (port.frame _ (by decide) (by decide))))
+
+def result (endPC : Word) (s u : MachineState) (a : BitVec 256) (cost : ExecCost) : Prop :=
+  u.pc = endPC ∧ Stored s u a ∧ cost.steps ≤ 61149 ∧ cost.cycles ≤ 61296 ∧
+    cost.blocks = 1 ∧ cost.calls = 1
+
+private theorem run (c : TopCall.Code im b) (pc : s.pc = b + 0x10)
+    (tip : CodeAt im p TopHash.code)
+    (init : ∀ {t : MachineState}, t.pc = b + 0x34 →
+      ∃ v k z, Steps im t k z v ∧ k ≤ z ∧ z ≤ 61078 ∧ First p t v) :
+    SimRun im s (hQuery (TopHash.packet (words s))) 61149 (result (p+308) s) := by
+  obtain ⟨t, setup, port⟩ := c.ports pc
+  obtain ⟨v, k, z, run, kz, bound, e⟩ := init port.pc
+  obtain ⟨space, md, nonce, _⟩ := data e
+  have h := (ready port e).saved tip e.here space (m := 1) (by unfold Fits; decide) md
+  rw [request port e, nonce] at h
+  refine (SimRun.steps_then (setup.trans run) h).conseq (by omega) ?_
+  rintro u a cost ⟨_, ⟨here, saved, rfl⟩, _, rfl⟩ _
+  refine ⟨here, stored port e saved, ?_, ?_, rfl, rfl⟩ <;> simp only [ExecCost.add] <;> omega
+
+theorem keygen (pc : s.pc = 0x1158) :
+    SimRun Keygen.Image2752.image s (hQuery (TopHash.packet (words s))) 61149
+      (result 0x15b4 s) :=
+  run TopCall.keygen pc TopHash.keygen Frames.keygen_firstTip
+
+theorem signer (pc : s.pc = 0x5818) :
+    SimRun Signer.image s (hQuery (TopHash.packet (words s))) 61149
+      (result 0x5c74 s) :=
+  run TopCall.signer pc TopHash.signer Frames.signer_firstTip
+
+#print axioms keygen
+#print axioms signer
+
+end Alias29.U2752.HT3.FirstEntry
