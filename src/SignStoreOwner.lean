@@ -184,17 +184,25 @@ theorem Survives.menu (keep : Survives s t) (i : Nat) (hi : i < 8192) :
   intro e; rw [e] at bound; change 0x2008 = _ at bound; omega
 
 /-- The state base and the height word suffice all the way to the first seek. -/
+theorem to_seek_installed (pc : s.pc = 0x7164) (base : s.getReg .x2 = 0x18d0)
+    (height : s.getMem 4376 = h.value) :
+    ∃ t, Steps image s h.total h.total t ∧ Seeking h t ∧ Installed h t ∧ t.getReg .x2 = 0x18d0 ∧
+      t.getMem 0x100000 = h.link ∧ t.getMem 0x100008 = s.getMem 4320 ∧
+      t.getMem 0x2008 = s.getMem 4320 ∧ t.getMem 0x18f8 = 0 ∧ Survives s t := by
+  obtain ⟨u,r,p,pos,b,pad,m⟩ := select_tree pc base height
+  obtain ⟨v,q,e,link,x,y,g⟩ := call_tree p
+  obtain ⟨t,k,d,trace,f,a,c,j,keep⟩ := setup_tree_installed e
+  exact ⟨t,(r.trans q).trans k,d,trace,f.trans (x.trans b),a.trans link,c.trans (y.trans pos),
+    j.trans (y.trans pos),(keep _ (by unfold OutsideTree; decide)).trans ((g _).trans pad),
+    fun a ne ha => (keep a ha).trans ((g a).trans (m a ne))⟩
+
 theorem to_seek (pc : s.pc = 0x7164) (base : s.getReg .x2 = 0x18d0)
     (height : s.getMem 4376 = h.value) :
     ∃ t, Steps image s h.total h.total t ∧ Seeking h t ∧ t.getReg .x2 = 0x18d0 ∧
       t.getMem 0x100000 = h.link ∧ t.getMem 0x100008 = s.getMem 4320 ∧
       t.getMem 0x2008 = s.getMem 4320 ∧ t.getMem 0x18f8 = 0 ∧ Survives s t := by
-  obtain ⟨u,r,p,pos,b,pad,m⟩ := select_tree pc base height
-  obtain ⟨v,q,e,link,x,y,g⟩ := call_tree p
-  obtain ⟨t,k,d,f,a,c,j,keep⟩ := setup_tree e
-  exact ⟨t,(r.trans q).trans k,d,f.trans (x.trans b),a.trans link,c.trans (y.trans pos),
-    j.trans (y.trans pos),(keep _ (by unfold OutsideTree; decide)).trans ((g _).trans pad),
-    fun a ne ha => (keep a ha).trans ((g a).trans (m a ne))⟩
+  obtain ⟨t,run,seek,_,more⟩ := to_seek_installed pc base height
+  exact ⟨t,run,seek,more⟩
 
 #print axioms to_seek
 #print axioms invalid_height

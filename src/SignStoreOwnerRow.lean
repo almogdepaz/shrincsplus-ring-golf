@@ -61,10 +61,15 @@ theorem Cursor.ptr_nat (c : Cursor i s) (lt : i < 128) :
 def bodyLen (leaf : Bool) := if leaf then 21 else 23
 def offset (k : Nat) := atByte (4*k)
 
+/-- Retain the symbolic state produced by a checked row fragment.
+Relocation affects the PC alone. -/
+def Effect (ws : Code) (s t : MachineState) : Prop :=
+  ∃ r : Result, symRun {} ws 0x1000 ws.length = some r ∧ t = r.st.toState s t.pc
+
 private theorem body_run (code : CodeAt image p (body leaf)) (pc : s.pc = p)
     (c : Cursor i s) (lt : i < 128) :
     ∃ t, Steps image s (bodyLen leaf) (bodyLen leaf) t ∧
-      t.pc = p + offset (bodyLen leaf) ∧ Cursor (i+1) t ∧ Fixed s t := by
+      t.pc = p + offset (bodyLen leaf) ∧ Cursor (i+1) t ∧ Fixed s t ∧ Effect (body leaf) s t := by
   have valid (k : Word) (w : Nat) (lim : k.toNat + w ≤ 64)
       (align : k.toNat % w = 0) (sz : w = 4 ∨ w = 8) :
       accessValid (s.getReg .x4 + k) w = true := by
@@ -78,7 +83,7 @@ private theorem body_run (code : CodeAt image p (body leaf)) (pc : s.pc = p)
     omega
   cases leaf
   · refine ⟨_, symRun_reloc inner (by decide) code s pc ?_, ?_,
-      ⟨c.next.1,c.next.2⟩, ⟨rfl,rfl,rfl,?_⟩⟩
+      ⟨c.next.1,c.next.2⟩, ⟨rfl,rfl,rfl,?_⟩,⟨_,inner,rfl⟩⟩
     · simp only [Result.obligs, inner.res, Oblig.all, Oblig.holds, Addr.eval, E.eval]
       repeat' first | constructor | exact valid _ _ (by decide) (by decide) (by decide) | (rw [c.ptr_nat lt]; omega)
     · change (0x1000 + offset 23) + (p - 0x1000) = p + offset 23
@@ -90,7 +95,7 @@ private theorem body_run (code : CodeAt image p (body leaf)) (pc : s.pc = p)
       rintro x (rfl|rfl|rfl|rfl|rfl|rfl|rfl) <;> simp only [Addr.eval, E.eval] <;>
         exact away _ ha _ (by decide)
   · refine ⟨_, symRun_reloc lastRow (by decide) code s pc ?_, ?_,
-      ⟨c.next.1,c.next.2⟩, ⟨rfl,rfl,rfl,?_⟩⟩
+      ⟨c.next.1,c.next.2⟩, ⟨rfl,rfl,rfl,?_⟩,⟨_,lastRow,rfl⟩⟩
     · simp only [Result.obligs, lastRow.res, Oblig.all, Oblig.holds, Addr.eval, E.eval]
       repeat' first | constructor | exact valid _ _ (by decide) (by decide) (by decide) | (rw [c.ptr_nat lt]; omega)
     · change (0x1000 + offset 21) + (p - 0x1000) = p + offset 21
@@ -116,7 +121,7 @@ def Plain (ws : Code) (dest : E) : Prop :=
 private theorem plain_run {ws : Code} {dest : E} (valid : Plain ws dest)
     (code : CodeAt image p ws) (pc : s.pc = p) (c : Cursor i s) :
     ∃ t, Steps image s ws.length ws.length t ∧
-      t.pc = dest.eval s + (p - 0x1000) ∧ Cursor i t ∧ Fixed s t := by
+      t.pc = dest.eval s + (p - 0x1000) ∧ Cursor i t ∧ Fixed s t ∧ Effect ws s t := by
   obtain ⟨indep,e⟩ := valid
   cases run : symRun {} ws 0x1000 ws.length with
   | none => rw [run] at e; exact e.elim
@@ -125,7 +130,7 @@ private theorem plain_run {ws : Code} {dest : E} (valid : Plain ws dest)
     simp only [Prod.mk.injEq] at e
     obtain ⟨k,cycles,out,obl,mem,x2,x3,x4,x6,x8⟩ := e
     have ok : r.obligs s := by rw [Result.obligs, obl]; trivial
-    refine ⟨_, (symRun_reloc run indep code s pc ok).of_eq k cycles, ?_, ⟨?_,?_⟩, ⟨?_,?_,?_,?_⟩⟩
+    refine ⟨_, (symRun_reloc run indep code s pc ok).of_eq k cycles, ?_, ⟨?_,?_⟩, ⟨?_,?_,?_,?_⟩,⟨_,run,rfl⟩⟩
     · rw [SymState.toState_pc, out]; rfl
     · rw [SymState.toState_getReg, RegFile.get, x8]; exact c.reg
     · rw [SymState.toState_getReg, RegFile.get, x4]; exact c.ptr
@@ -151,7 +156,7 @@ private theorem test_run (valid : Plain (test leaf n) (branch leaf n))
     (code : CodeAt image (p + offset (bodyLen leaf)) (test leaf n))
     (pc : s.pc = p + offset (bodyLen leaf)) (c : Cursor i s) (le : i ≤ n) (bound : n ≤ 128) :
     ∃ t, Steps image s 2 2 t ∧
-      t.pc = (if i < n then p else p + offset (bodyLen leaf + 2)) ∧ Cursor i t ∧ Fixed s t := by
+      t.pc = (if i < n then p else p + offset (bodyLen leaf + 2)) ∧ Cursor i t ∧ Fixed s t ∧ Effect (test leaf n) s t := by
   obtain ⟨t,r,e,d,f⟩ := plain_run valid code pc c
   refine ⟨t,r, e.trans ?_,d,f⟩
   have lt : (s.getReg .x8).ult (atByte n) = true ↔ i < n := by
@@ -167,26 +172,36 @@ private theorem test_run (valid : Plain (test leaf n) (branch leaf n))
   · rw [if_neg h, if_neg h, if_neg (by decide), relocate]
     cases leaf <;> rfl
 
+/-- The checked frame writes in a row, including the state just
+before each store group and just after its loop guard. -/
+inductive RowTrace (leaf : Bool) (n : Nat) : Nat → Nat → MachineState → MachineState → Prop
+  | nil (i : Nat) (s : MachineState) : RowTrace leaf n i 0 s s
+  | cons {i m : Nat} {s t u v : MachineState} (c : Cursor i s) (lt : i < 128)
+      (store : Effect (body leaf) s t) (guard : Effect (test leaf n) t u)
+      (rest : RowTrace leaf n (i+1) m u v) : RowTrace leaf n i (m+1) s v
+
 private theorem walk (left : Nat) (valid : Plain (test leaf n) (branch leaf n))
     (code : CodeAt image p (body leaf))
     (guard : CodeAt image (p + offset (bodyLen leaf)) (test leaf n))
     (pc : s.pc = if i < n then p else p + offset (bodyLen leaf + 2))
     (c : Cursor i s) (sum : i + left = n) (bound : n ≤ 128) :
     ∃ t, Steps image s ((bodyLen leaf+2)*left) ((bodyLen leaf+2)*left) t ∧
-      t.pc = p + offset (bodyLen leaf + 2) ∧ Cursor n t ∧ Fixed s t := by
+      t.pc = p + offset (bodyLen leaf + 2) ∧ Cursor n t ∧ Fixed s t ∧
+      RowTrace leaf n i left s t := by
   induction left generalizing i s with
   | zero =>
     simp only [Nat.add_zero] at sum
     subst i
     simp only [Nat.mul_zero, lt_self_iff_false, if_false] at pc ⊢
-    exact ⟨_,.refl s,pc,c,.refl s⟩
+    exact ⟨_,.refl s,pc,c,.refl s,.nil _ _⟩
   | succ left ih =>
-    obtain ⟨t,r,q,d,f⟩ := body_run code (pc.trans (if_pos (by omega))) c (by omega)
-    obtain ⟨u,a,b,e,g⟩ := test_run valid guard q d (by omega) bound
-    obtain ⟨v,x,y,z,k⟩ := ih b e (by omega)
+    obtain ⟨t,r,q,d,f,store⟩ := body_run code (pc.trans (if_pos (by omega))) c (by omega)
+    obtain ⟨u,a,b,e,g,guard⟩ := test_run valid guard q d (by omega) bound
+    obtain ⟨v,x,y,z,k,trace⟩ := ih b e (by omega)
     have eq : bodyLen leaf + 2 + (bodyLen leaf+2)*left = (bodyLen leaf+2)*(left+1) := by
       rw [Nat.mul_succ, Nat.add_comm]
-    exact ⟨v, ((r.trans a).trans x).of_eq eq eq, y,z, f.trans (g.trans k)⟩
+    exact ⟨v, ((r.trans a).trans x).of_eq eq eq, y,z, f.trans (g.trans k),
+      .cons c (by omega) store guard trace⟩
 
 structure Row where
   setup : Code
@@ -214,23 +229,31 @@ theorem offset_add (m n : Nat) : offset (m+n) = offset m + offset n := by
   rw [offset, Nat.mul_add, atByte, BitVec.ofNat_add]
   rfl
 
-theorem Row.run {r : Row} (code : CodeAt image p (r.code (2*i)))
+theorem Row.run_trace {r : Row} (code : CodeAt image p (r.code (2*i)))
     (valid : r.valid (2*i)) (pc : s.pc = p) (c : Cursor i s) (pos : 0 < i) (lim : 2*i ≤ 128) :
     ∃ t, Steps image s (r.cost i) (r.cost i) t ∧ t.pc = p + offset (r.code (2*i)).length ∧
-      Cursor (2*i) t ∧ Fixed s t := by
+      Cursor (2*i) t ∧ Fixed s t ∧
+      ∃ u, Effect r.setup s u ∧ RowTrace r.leaf (2*i) i i u t := by
   obtain ⟨prep,rest⟩ := splitCode code
   obtain ⟨store,check⟩ := splitCode rest
   have len : (body r.leaf).length = bodyLen r.leaf := by cases r.leaf <;> rfl
   rw [len] at check
-  obtain ⟨u,a,b,d,e⟩ := plain_run valid.1 prep pc c
+  obtain ⟨u,a,b,d,e,setup⟩ := plain_run valid.1 prep pc c
   have loop : u.pc = if i < 2*i then p + offset r.setup.length
       else p + offset r.setup.length + offset (bodyLen r.leaf + 2) := by
     rw [if_pos (by omega), b, E.eval, BitVec.add_comm (0x1000 : Word), BitVec.add_assoc,
       BitVec.add_comm 0x1000, BitVec.sub_add_cancel, BitVec.add_comm]
-  obtain ⟨t,g,h,j,k⟩ := walk i valid.2 store check loop d (by omega) lim
-  refine ⟨t,a.trans g,h.trans ?_,j,e.trans k⟩
+  obtain ⟨t,g,h,j,k,trace⟩ := walk i valid.2 store check loop d (by omega) lim
+  refine ⟨t,a.trans g,h.trans ?_,j,e.trans k,u,setup,trace⟩
   simp only [Row.code, List.length_append, len, show (test r.leaf (2*i)).length = 2 from rfl,
     offset_add, BitVec.add_assoc]
+
+theorem Row.run {r : Row} (code : CodeAt image p (r.code (2*i)))
+    (valid : r.valid (2*i)) (pc : s.pc = p) (c : Cursor i s) (pos : 0 < i) (lim : 2*i ≤ 128) :
+    ∃ t, Steps image s (r.cost i) (r.cost i) t ∧ t.pc = p + offset (r.code (2*i)).length ∧
+      Cursor (2*i) t ∧ Fixed s t := by
+  obtain ⟨t,a,b,d,e,_⟩ := Row.run_trace code valid pc c pos lim
+  exact ⟨t,a,b,d,e⟩
 
 #print axioms Row.run
 end Alias29.U2752.Signer.Scan.Stores.Owner
