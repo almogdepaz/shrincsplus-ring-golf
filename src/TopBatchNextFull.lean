@@ -25,6 +25,40 @@ structure Initial (g : Layout) (s : MachineState) : Prop where
   data : Data g (completed s g.f)
   empty : read (completed s g.f) (g.f+52) = g.d
 
+theorem load_shared {cb : Bool} (c : TopCombine.Flow im b cb) (h : Initial g s)
+    (entry : ∃ u, Steps im s 5 5 u ∧ u.pc = TopCombine.addrAt cb b 318 ∧
+      RegsPreserved [.x8] s u ∧ u.mem = (completed s g.f).mem) :
+    ∃ t, Steps im s 9 9 t ∧ t.pc = TopCombine.addrAt cb b 322 ∧ Ready g t [] ∧
+      RegsPreserved TopCombine.scratch s t ∧ t.mem = (completed s g.f).mem ∧
+      t.getReg .x29 = w g.l := by
+  obtain ⟨lo,align,sep⟩ := g.frame
+  have upper := g.array.2
+  have limit := g.slots.2
+  have kids := g.children.2
+  have hdr : Meta s g.f := ⟨h.ptr,align,by omega⟩
+  obtain ⟨u,st,here,reg,mem⟩ := entry
+  have ptr := (reg .x4 (by decide)).trans h.ptr
+  have child : TopCombine.child u = w g.kids := by
+    rw [TopCombine.child,ptr,show w g.f + 16 = w (g.f+16) from bv_ofNat_add _ _,
+      word_read,read_congr mem,completed,read_other _ _ (hdr.valid (k := 44) (by decide) (by decide))
+        (hdr.valid (k := 16) (by decide) (by decide)) (by omega),h.left]
+  have frame : TopCombine.span (u.getReg .x4) 64 := by
+    rw [ptr,TopCombine.span,small (by omega),MEMORY_BYTES]; exact ⟨align,by omega⟩
+  have both : TopCombine.span (TopCombine.child u) 128 := by
+    rw [child,TopCombine.span,small (by omega),MEMORY_BYTES]; exact ⟨g.children.1,by omega⟩
+  obtain ⟨v,enter,exit,keep,mode,x28,cur,last⟩ := TopCombine.enter_shared c here frame both
+  have same := keep.mem.trans mem
+  have regs := reg.trans keep.regs (c := TopCombine.scratch) (by decide) (fun _ e => e)
+  rw [child,show w g.kids + 48 = w (g.kids+48) from bv_ofNat_add _ _,
+    word_read,read_congr mem,h.start] at cur
+  rw [child,show w g.kids + 52 = w (g.kids+52) from bv_ofNat_add _ _,
+    word_read,read_congr mem,h.limit] at last
+  have ctl : Control g v := ⟨(regs _ (by decide)).trans h.ptr,
+    by rw [regs .x4 (by decide),regs .x6 (by decide)]; exact h.nonroot,
+    mode,x28.trans child,last⟩
+  exact ⟨v,st.trans enter,exit,⟨ctl,h.data.move (fun z _ _ _ => read_congr same z),
+    (read_congr same _).trans h.empty,trivial,Nat.zero_le _⟩,regs,same,cur⟩
+
 theorem load (c : BatchImage im b) (pc : s.pc = TopCombine.loc b 300)
     (h : Initial g s) :
     ∃ t, Steps im s 9 9 t ∧ t.pc = TopCombine.loc b 322 ∧ Ready g t [] ∧
@@ -37,27 +71,7 @@ theorem load (c : BatchImage im b) (pc : s.pc = TopCombine.loc b 300)
   have hdr : Meta s g.f := ⟨h.ptr,align,by omega⟩
   obtain ⟨u,st,here,_,reg,mem,_⟩ := finish_list c.batch pc h.mode hdr
   rw [if_neg (by rw [h.left]; omega),combinePC] at here
-  have ptr := (reg .x4 (by decide)).trans h.ptr
-  have child : TopCombine.child u = w g.kids := by
-    rw [TopCombine.child,ptr,show w g.f + 16 = w (g.f+16) from bv_ofNat_add _ _,
-      word_read,read_congr mem,completed,read_other _ _ (hdr.valid (k := 44) (by decide) (by decide))
-        (hdr.valid (k := 16) (by decide) (by decide)) (by omega),h.left]
-  have frame : TopCombine.span (u.getReg .x4) 64 := by
-    rw [ptr,TopCombine.span,small (by omega),MEMORY_BYTES]; exact ⟨align,by omega⟩
-  have both : TopCombine.span (TopCombine.child u) 128 := by
-    rw [child,TopCombine.span,small (by omega),MEMORY_BYTES]; exact ⟨g.children.1,by omega⟩
-  obtain ⟨v,enter,exit,keep,mode,x28,cur,last⟩ := TopCombine.enter c.combine here frame both
-  have same := keep.mem.trans mem
-  have regs := reg.trans keep.regs (c := TopCombine.scratch) (by decide) (fun _ e => e)
-  rw [child,show w g.kids + 48 = w (g.kids+48) from bv_ofNat_add _ _,
-    word_read,read_congr mem,h.start] at cur
-  rw [child,show w g.kids + 52 = w (g.kids+52) from bv_ofNat_add _ _,
-    word_read,read_congr mem,h.limit] at last
-  have ctl : Control g v := ⟨(regs _ (by decide)).trans h.ptr,
-    by rw [regs .x4 (by decide),regs .x6 (by decide)]; exact h.nonroot,
-    mode,x28.trans child,last⟩
-  exact ⟨v,st.trans enter,exit,⟨ctl,h.data.move (fun z _ _ _ => read_congr same z),
-    (read_congr same _).trans h.empty,trivial,Nat.zero_le _⟩,regs,same,cur⟩
+  exact load_shared c.combine.flow h ⟨u,st,here,reg,mem⟩
 
 theorem full (c : BatchImage im b) (pc : s.pc = TopCombine.loc b 300)
     (h : Initial g s) :

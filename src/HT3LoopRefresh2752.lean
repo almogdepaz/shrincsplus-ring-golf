@@ -46,28 +46,32 @@ theorem entries (input : Entries g s p xs) (x : Nat) (ok : Valid (x+28))
 private theorem trunc (x : Nat) (bound : x ≤ 2^24) : ((w x).truncate 32).toNat = x := by
   rw [BitVec.truncate_eq_setWidth,BitVec.toNat_setWidth,small bound,Nat.mod_eq_of_lt (by omega)]
 
-theorem updated (h : Bounds g p m) (v : Live g p m n s xs i j)
-    (out : Matched.Appended b s t a n m) :
+theorem updated_shared (h : Bounds g p m) (v : Live g p m n s xs i j)
+    (destPC : Nat → Word) (pc : t.pc = destPC (if TopCombine.moreSpace s then 324 else 351))
+    (reg : RegsPreserved Matched.changed s t)
+    (stored : t.getWord32 (TopCombine.used s) = (TopHash.slot s).truncate 32)
+    (usedEq : t.getWord32 (s.getReg .x4+52) = (TopCombine.used s+4).truncate 32)
+    (frame : Keep g s t)
+    (keep : ∀ z, Valid z → g.d ≤ z → z < g.pos xs → read t z = read s z)
+    (stop : read t (g.f+4) = g.a+32*(n+1)) :
     let ys := refresh t xs (g.a+32*n)
     Keep g s t ∧ Ready g t ys ∧ Fields g p m (n+1) t ∧ n+1 ≤ g.r+ys.length ∧
-    ((t.pc = TopCombine.loc b 324 ∧ Cursor g t ys i j) ∨
-     (t.pc = TopCombine.loc b 351 ∧ ys.length = g.cap)) := by
-  obtain ⟨frame,keep,stop⟩ := unchanged h v out
+    ((t.pc = destPC 324 ∧ Cursor g t ys i j) ∨
+     (t.pc = destPC 351 ∧ ys.length = g.cap)) := by
   obtain ⟨_,pos,sep⟩ := v.table h
   have room := v.cur.room
   have slots := v.limit
   have aligned := h.aligned.2
   have upper := g.array.2
   have valid := v.cur.valid.2
-  have reg := out.regs
   have ctl := v.cur.ready.ctl
   let ys := refresh t xs (g.a+32*n)
-  have ptr := out.stored
+  have ptr := stored
   rw [v.cur.ready.position,pos] at ptr
   have store : read t (g.pos xs) = g.a+32*n := by
     rw [TopBatch.read,ptr,trunc _ (by omega)]
   have used : read t (g.f+52) = g.pos ys := by
-    have head := out.used
+    have head := usedEq
     rw [ctl.frame,v.cur.ready.position,
       show w g.f + 52 = w (g.f+52) from bv_ofNat_add _ _,
       show w (g.pos xs)+4 = w (g.pos xs+4) from bv_ofNat_add _ _] at head
@@ -87,7 +91,7 @@ theorem updated (h : Bounds g p m) (v : Live g p m n s xs i j)
   have regs : RegsPreserved scratch s t := fun q ne => reg q
     (fun e => ne ((by decide : ∀ r ∈ Matched.changed,r ∈ scratch) _ e))
   refine ⟨frame,ready,v.fields.move h regs frame stop,by change n+1 ≤ g.r+ys.length; omega,?_⟩
-  have dest := out.pc
+  have dest := pc
   split at dest
   · rename_i more
     have avail := v.cur.remaining.mp more
@@ -96,6 +100,15 @@ theorem updated (h : Bounds g p m) (v : Live g p m n s xs i j)
   · rename_i done
     have size := mt v.cur.remaining.mpr done
     exact .inr ⟨dest,by rw [refresh_length]; omega⟩
+
+theorem updated (h : Bounds g p m) (v : Live g p m n s xs i j)
+    (out : Matched.Appended b s t a n m) :
+    let ys := refresh t xs (g.a+32*n)
+    Keep g s t ∧ Ready g t ys ∧ Fields g p m (n+1) t ∧ n+1 ≤ g.r+ys.length ∧
+    ((t.pc = TopCombine.loc b 324 ∧ Cursor g t ys i j) ∨
+     (t.pc = TopCombine.loc b 351 ∧ ys.length = g.cap)) := by
+  obtain ⟨frame,keep,stop⟩ := unchanged h v out
+  exact updated_shared h v (TopCombine.loc b) out.pc out.regs out.stored out.used frame keep stop
 
 #print axioms refresh_pointers
 #print axioms entries
