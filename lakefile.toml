@@ -3041,6 +3041,7 @@ globs = [
   "SignStoreRingRecord",
   "SignStoreVisit",
   "SignTopTokens",
+  "SignUpperDecode",
   "SignUpperOffer",
   "SignUpperOfferCall",
   "SignUpperOfferCode",

@@ -41,3 +41,13 @@ The 21 or 22 doublewords starting at `0x42000` contain the reference
 `Uniform2752.CountScreen.unrank` digits. Memory outside those words
 and registers x2 and x31 are unchanged. Register x1 holds the screen
 entry, x13 points just past the digits and x14 is zero.
+
+## Executable decoder
+
+[SignUpperDecode](../src/SignUpperDecode.lean) supplies the proof of
+both calls from [SignHalfUpper2752](../src/SignHalfUpper2752.lean).
+`UpperDecode.run` now needs only the entry PC, the two pointers,
+the table and the rank conditions described above. `bound` derives
+the uniform 11,750-cycle limit, and `Filled.table` proves that a
+decoded word preserves all upper count tables, including those used
+at another layer.
