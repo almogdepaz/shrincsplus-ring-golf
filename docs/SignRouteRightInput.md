@@ -44,3 +44,19 @@ its initial LIMIT. The surviving pairs must still carry the reveal
 links required by `Linked`, and the caller supplies the return link,
 state base and count table in `Environment`. A partially populated
 left child still requires the intervening prefix execution.
+
+## Earlier filtered lists
+
+`SignRouteGrandchildren` supplies `FourLists.finish`. It takes the
+filtered pointer lists of frames 4 through 7, their live lengths and
+the two occupied record counts. Each `Available` list can be obtained
+from the corresponding internal `OwnerLoop.Batch` using `available`.
+`Available.move` preserves it across subsequent builders that leave
+its used word and pointer region alone. `Available.span` then proves
+the 32-byte read bounds from list membership.
+
+The remaining connection to `LowerFrames.Ready` requires equality at
+the 19 header words in `HeaderWord`. It excludes changing END counters
+and the four grandchildren's USED words. Earlier prefix execution, the
+entry registers, the surviving reveal links and the environment remain
+caller obligations.

@@ -3204,6 +3204,7 @@ globs = [
   "SignRouteBatchRoot",
   "SignRouteBatchRows",
   "SignRouteBatchScan",
+  "SignRouteGrandchildren",
   "SignRouteMemory",
   "SignRouteOfferFrame",
   "SignRouteOfferLoop",
