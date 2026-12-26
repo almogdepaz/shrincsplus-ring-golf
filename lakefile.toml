@@ -2242,6 +2242,7 @@ globs = [
   "MaskBill",
   "Match_CodeWBase",
   "Menu",
+  "MenuChainSpec2752",
   "Middle2049",
   "Midpoint",
   "Mixed",
