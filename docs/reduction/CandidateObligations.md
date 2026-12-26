@@ -145,6 +145,16 @@ holds on unrounded physical histories; the scalar boundary passes with an empty 
 
 ## Status against main, 26 December
 
+**Signer slots revision and interior rows matched, evening of 26 December.** The revised [signer slots](Uniform2754WorkerThreeSignerSlots.md) adds:
+- the full invariant of the divide routine;
+- the decoder interval relocation table;
+- the packing invariant;
+- an `--export` check of the generator's output (all 18 divide and 283 decoder words reassembled, 3,108 divide probes, 2,025 synthetic decodes, the caller test at 74a4 through each HALT).
+
+`pathRadix` is bounded for all m ≥ 1. Still open: the physical release proof, locating the entry in the actual log, and the search, release and agreement obligations.
+
+The six further interior rows replayed by the independent reader, (16,4), (64,4), (32,12), (32,20), (16,28) and (64,28), match the author's saved row logs in ceiling and digest. One full width is being replayed for a per-width total.
+
 **Trial mean refereed and revised, evening of 26 December.** A referee checked by hand:
 - the reuse of the 70 old cells (the old bank contains no K-dependent values);
 - the three-term minimum;
