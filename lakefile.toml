@@ -2803,6 +2803,8 @@ globs = [
   "SignGateTape",
   "SignGateTarget",
   "SignGateTrace",
+  "SignHT0Rows",
+  "SignHT0Screen",
   "SignHistoryAttached",
   "SignHistoryBitmap",
   "SignHistoryBitmapSteps",
