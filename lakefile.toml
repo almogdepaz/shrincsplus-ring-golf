@@ -2785,6 +2785,7 @@ globs = [
   "SignCounterPaths",
   "SignCounterSteps",
   "SignCyclesStrict",
+  "SignEntry2752",
   "SignGateBranch",
   "SignGateCode",
   "SignGateCost",
