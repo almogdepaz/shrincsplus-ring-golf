@@ -2,37 +2,47 @@ import Uniform2752TopKey
 import Uniform2754FinalLayouts21
 import Uniform2754FinalRedraw21
 
-/-! # From the 2,752-byte machine to the installed trial
+/-! # The §2 algebra of the 2,752-byte machine transfer
 
-Inequality (1) of `docs/reduction/Uniform2754WorkerThreeMachine.md`: the probability that a
-player wins within `Q` against the actual 2,752-byte machine is at most
+**This module does not prove inequality (1) of
+`docs/reduction/Uniform2754WorkerThreeMachine.md`.** It proves the algebra of §2 that stands
+between the note's premises and (1), namely that
 
-    δ + β * E_{k ∼ original D} observedWin(trial, wins Q, k),
+    δ + β * (observed term)
 
-with `β = biasFactor` and the fixed loss `δ = 717/2^142` paid once for a top-tree miss.
+absorbs a per-key win chance, with `β = biasFactor` and the fixed loss `δ = 717/2^142` paid
+once for a top-tree miss. In `transfer_of_premises` the win chance `w`, the reward `v`, the
+seed `σ`, the continuation `next` and the event `win` are free variables, tied to the actual
+machine only by the hypotheses `eager` and `paid`. Instantiating them with
+`InstallGame.withKey`, the actual seed and the actual installed trial, which is what would
+turn this into (1), needs `Uniform2754FinalGame21`, whose closure reaches excluded tables.
 
-Two of the steps of §2 are proved here from the generic lemmas, not assumed.
+Four steps are proved here from the generic lemmas, not assumed.
 
 * The fixed loss. `lostTableMean` turns `Plan.lost_bound` into the table average of the
   indicator of the deletion test, which is the form the key average of §2 consumes. The
   `717/2^142` is the HT3 heap bound of `Uniform2752.Top.empty_bound`, so the 2,752-byte
   shape of the submission enters only through `d`, `x` and `onMiss`.
 * The change of measure. `transferAtKey` builds the note's `run` and `pay` out of a
-  nonnegative reward and hands them to `installedTransfer`; `idealEqTrial` identifies the
-  resulting ideal mean, equation (2) of the note, with the win probability of the installed
-  draw, using `redraw_mean` and `layouts_card`.
+  nonnegative reward and hands them to `installedTransfer`.
+* The ideal mean. `idealEqTrial` identifies equation (2) of the note with the win
+  probability of the installed draw, using `redraw_mean` and `layouts_card`.
+* The allowance. `fixedLoss_le` is `717 ≤ 2^10`, so the loss fits one allowance of `2^-132`.
 
-The premises of §1 and §2 that reach the installed side are named hypotheses of
-`machineTransfer` and are not proved here:
+These eight are named open hypotheses of `transfer_of_premises` and `top_of_premises`, and
+none of them is proved here:
 
 * `eager`, the identity of the actual probability with the key average of the table mean of
-  the per-key win chance (the note's `machine_experiment` and `InstallGame.eager` step);
-* `covers`, `onMiss`, the top-miss cover and the draws of the HT3 heap;
-* `wle`, `kept`, the two inequalities relating the reward `v` to the win chance `w`, namely
-  that `w` is a chance and that `v` dominates it off the test (`v` is free to be `0` on the
-  test, which is why no hypothesis is needed there);
+  the per-key win chance. This is the note's `machine_experiment` and `InstallGame.eager`
+  step, and it carries the whole link from `w` to the machine.
+* `covers`, the top-miss cover on `D`.
+* `x`, the HT3 draws, and `onMiss`, that a missing tree result implies `EmptyRoot`.
+* `wle`, that `w` is a chance, and `vnn`, that the reward is nonnegative.
+* `kept`, that the reward dominates the win chance off the test. Nothing is assumed on the
+  test itself, where the reward is free to be `0`.
 * `paid`, the conditional win probability of the last step of the trial at an installed
-  table, which is the note's use of `redraw_mean`, `swapDraw` and `renew_mean`.
+  table. This is the note's use of `redraw_mean`, `swapDraw` and `renew_mean`, and it is
+  what ties the observed term to the mean of `v`.
 
 Nothing here asserts `Retained.valid`, a bound on the observed mean, or any of the physical
 matching of §3 and §4.
@@ -176,11 +186,15 @@ theorem fixedLoss_le : (717 : ℝ≥0∞) / 2 ^ 142 ≤ ENNReal.ofReal ((1 / 2 ^
 
 /-! ### The transfer -/
 
-/-- Inequality (1) of the note. `w sk` is the per-key, per-table win chance of §2 and
-`v sk` the reward that vanishes on the deletion test. The conclusion is the `top`
-inequality of the reduction with the actual machine in place of the 2,754-byte service:
-no `LocalMatches` obligation and no sign filter appear in it. -/
-theorem machineTransfer {A : Type} (d : Plan A) (s : Submission) (adv : Adversary s.sizes)
+/-- The §2 algebra behind inequality (1), **not (1) itself**. `w sk` is a per-key,
+per-table win chance and `v sk` a reward; both are free variables, as are `σ`, `next` and
+`win`. The link to the actual machine is carried entirely by the open hypotheses `eager`
+and `paid`, and `σ` is an arbitrary seed rather than the seed of the actual coefficient
+reads. To obtain (1), instantiate `w` with `InstallGame.withKey`, `σ` with the actual seed,
+and `next` and `win` with the actual installed trial, and discharge `eager` from
+`machine_experiment` and `InstallGame.eager`. The open hypotheses are `eager`, `covers`,
+`x`, `onMiss`, `wle`, `vnn`, `kept` and `paid`. -/
+theorem transfer_of_premises {A : Type} (d : Plan A) (s : Submission) (adv : Adversary s.sizes)
     (Q : ℕ) (w v : SecretKey → (↥D → BitVec 256) → ℚ)
     (σ : SecretKey → BitVec 128) (sites : ∀ sk a, request (σ sk) a ∈ D)
     {Ω : Type} (next : SecretKey → RawTable → ProbComp Ω) (win : SecretKey → Ω → Prop)
@@ -253,9 +267,10 @@ theorem machineTransfer {A : Type} (d : Plan A) (s : Submission) (adv : Adversar
   simp only [hc]
   rw [expectedValue_mul_const, mul_comm]
 
-/-- The same bound in the shape of the `top` hypothesis of the reduction: one allowance of
-`2^-132` plus `β` times the observed mean. -/
-theorem machineTop {A : Type} (d : Plan A) (s : Submission) (adv : Adversary s.sizes)
+/-- The same conclusion in the shape of the `top` hypothesis of the reduction: one allowance
+of `2^-132` plus `β` times the observed term. It carries the same eight open hypotheses as
+`transfer_of_premises`, so it is not yet a proof that the actual machine meets `top`. -/
+theorem top_of_premises {A : Type} (d : Plan A) (s : Submission) (adv : Adversary s.sizes)
     (Q : ℕ) (w v : SecretKey → (↥D → BitVec 256) → ℚ)
     (σ : SecretKey → BitVec 128) (sites : ∀ sk a, request (σ sk) a ∈ D)
     {Ω : Type} (next : SecretKey → RawTable → ProbComp Ω) (win : SecretKey → Ω → Prop)
@@ -276,14 +291,14 @@ theorem machineTop {A : Type} (d : Plan A) (s : Submission) (adv : Adversary s.s
       ENNReal.ofReal ((1 / 2 ^ 132 : ℚ) : ℝ) + ENNReal.ofReal (biasFactor : ℝ) *
         expectedValue ($ᵗ SecretKey : ProbComp SecretKey)
           (fun sk => Pr[win sk | installedDraw (σ sk) D (sites sk) (next sk)]) :=
-  (machineTransfer D d s adv Q w v σ sites next win eager covers x onMiss wle vnn kept
+  (transfer_of_premises D d s adv Q w v σ sites next win eager covers x onMiss wle vnn kept
     paid).trans (add_le_add_right fixedLoss_le _)
 
 #print axioms transferAtKey
 #print axioms idealEqTrial
 #print axioms lostTableMean
 #print axioms fixedLoss_le
-#print axioms machineTransfer
-#print axioms machineTop
+#print axioms transfer_of_premises
+#print axioms top_of_premises
 end
 end Uniform2752.Machine
