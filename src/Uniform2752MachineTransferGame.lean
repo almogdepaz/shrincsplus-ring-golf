@@ -168,7 +168,7 @@ theorem top_of_machine {A : Type} (d : Plan A) (s : Submission) (adv : Adversary
           (fun sk => Pr[wins Q | installedDraw
             (trialStep (machinePrograms s) adv d (σ sk) D (sites sk) sk)]) :=
   (transfer_of_machine d s adv Q D ok σ sites covers x onMiss).trans
-    (add_le_add_right fixedLoss_le _)
+    (add_le_add_left fixedLoss_le _)
 
 #print axioms trialStep_mean
 #print axioms transfer_of_machine
