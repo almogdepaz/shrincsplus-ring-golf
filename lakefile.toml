@@ -3419,6 +3419,7 @@ globs = [
   "Uniform2752FitsOffsets",
   "Uniform2752FloorBridge",
   "Uniform2752Fold",
+  "Uniform2752FoldDominance",
   "Uniform2752Forest",
   "Uniform2752Fresh",
   "Uniform2752FreshFromQuotes",
