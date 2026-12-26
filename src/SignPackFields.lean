@@ -42,7 +42,7 @@ private theorem block {n : Nat} (x : Fin n → Nat) (f : Fin n → Nat × Nat)
 
 private theorem valid (s : Sig2752 k) : List.Forall₂ fitsField (fields s) (Wire.layout k) := by
   have nonce (i : Fin 4) : fitsField (s.leafNonce i).val (0,Wire.leafNonceR i) := by
-    simpa [fitsField] using (s.leafNonce i).isLt
+    simp [fitsField]
   unfold fields Wire.layout
   exact .cons s.salt.isLt (.cons s.guard.isLt (combine (block _ _ (fun i => (s.marks i).isLt))
     (.cons s.lastTip.isLt (combine (block _ _ nonce)
