@@ -58,3 +58,19 @@ A declined offer with credit left restores a valid scan cursor.
 `OwnerLoop.batch` therefore needs only the current number of offers
 as its block allowance. The first-pass search and transitions into
 a valid second-pass cursor remain separate.
+
+## Initial offer credit
+
+[SignOwnerCredit](../src/SignOwnerCredit.lean) proves that every
+execution of the stated setup length for the recorded height
+leaves 722,181 in the low 32 bits of the control word at `0x100010`.
+The proof follows the dispatch, call, setup store, frame rows and
+final jump. Determinism of ordinary steps identifies the result
+with the state already carrying the initialized heap.
+
+[SignOwnerFunded](../src/SignOwnerFunded.lean) establishes
+`Ring.first_funded` for the same path as the ring copy and menu
+clear. The first descent and the 49-block cold menu call preserve
+that control word. The resumed owner has 722,181 offers left.
+This bound covers callback hashes. Further menus and combines
+use a separate budget.
