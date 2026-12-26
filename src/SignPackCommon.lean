@@ -185,16 +185,14 @@ private theorem countdown (lo : 2 ≤ i) (hi : i ≤ 132) (cur : Core I ra sp i 
 def Fail (ra : Word) (s : MachineState) : Prop :=
   s.pc = 0x68dc ∧ s.getReg .x1 = ra
 
-theorem one (digit : Digit I) (hi : i < 144) (cur : Ready I ra sp (i+1) s) :
-    ∃ t d c, Steps image s d c t ∧ d ≤ c ∧
-      c ≤ (site i).count + (if mark i then 2 else 0) + 432 ∧
-      (Fail ra t ∨ Ready I ra sp i t) := by
-  obtain ⟨t, start, setup⟩ := call i hi cur.here
-  obtain ⟨arg, inv, marks⟩ := arguments cur hi setup
-  obtain ⟨u,d,c,run,le,bound,save,out⟩ := digit i hi t arg inv
-  rcases out with fail | ⟨ok,mem⟩
-  · exact ⟨_,_,_, start.trans run, by omega, by omega,
-      .inl ⟨fail,save.trans (setup.x1.trans cur.link)⟩⟩
+/-- Continue after a known successful digit. Valid-input proofs can use
+this route directly without admitting a failure branch. -/
+theorem advance (hi : i < 144) (cur : Ready I ra sp (i+1) s)
+    (setup : Called (site i) s t) (arg : Argument i t)
+    (marks : mark i → t.getReg .x9 = word (i-1))
+    (ok : Return t u) (save : u.getReg .x1 = t.getReg .x1) (mem : I i u.mem) :
+    ∃ v, Steps image u (if mark i then 2 else 0) (if mark i then 2 else 0) v ∧
+      Ready I ra sp i v := by
   have core := returned cur setup arg ok save mem
   obtain ⟨_,_,_,_,_,_,_,_,_,link,_,_,params⟩ := valid i hi
   have ret := ok.pc.trans (arg.link.trans link)
@@ -207,10 +205,24 @@ theorem one (digit : Digit I) (hi : i < 144) (cur : Ready I ra sp (i+1) s) :
     obtain ⟨v,step,next⟩ := countdown m.1 m.2 core (ret.trans (if_pos m)) w r
       ((ok.regs .x9 (by decide)).trans (marks m)) whereTo
     rw [if_pos m]
-    exact ⟨_,_,_,(start.trans run).trans step, by omega, by omega, .inr next⟩
-  · refine ⟨_,_,_,start.trans run, by omega, by omega, .inr ⟨core,ret.trans (if_neg m),?_⟩⟩
+    exact ⟨_,step,next⟩
+  · rw [if_neg m]
+    refine ⟨u,.refl _,core,ret.trans (if_neg m),?_⟩
     intro lower upper
     exact (m ⟨by omega,upper⟩).elim
+
+theorem one (digit : Digit I) (hi : i < 144) (cur : Ready I ra sp (i+1) s) :
+    ∃ t d c, Steps image s d c t ∧ d ≤ c ∧
+      c ≤ (site i).count + (if mark i then 2 else 0) + 432 ∧
+      (Fail ra t ∨ Ready I ra sp i t) := by
+  obtain ⟨t, start, setup⟩ := call i hi cur.here
+  obtain ⟨arg, inv, marks⟩ := arguments cur hi setup
+  obtain ⟨u,d,c,run,le,bound,save,out⟩ := digit i hi t arg inv
+  rcases out with fail | ⟨ok,mem⟩
+  · exact ⟨_,_,_, start.trans run, by omega, by omega,
+      .inl ⟨fail,save.trans (setup.x1.trans cur.link)⟩⟩
+  obtain ⟨v,step,next⟩ := advance hi cur setup arg marks ok save mem
+  exact ⟨_,_,_,(start.trans run).trans step, by omega, by omega, .inr next⟩
 
 theorem walk (digit : Digit I) (hi : i ≤ 144) (cur : Ready I ra sp i s) :
     ∃ t d c, Steps image s d c t ∧ d ≤ c ∧ c ≤ cost i ∧

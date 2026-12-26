@@ -2909,6 +2909,8 @@ globs = [
   "SignPackRun",
   "SignPackSchedule",
   "SignPackSplit",
+  "SignPackValid",
+  "SignPackValidBounds",
   "SignPackValue",
   "SignPartialStrict",
   "SignPlanOutput",
