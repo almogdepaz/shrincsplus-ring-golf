@@ -145,6 +145,14 @@ holds on unrounded physical histories; the scalar boundary passes with an empty 
 
 ## Status against main, 26 December
 
+**Lower descent: referee gaps closed, evening of 26 December.** A referee checked the revised [lower descent](Uniform2754WorkerThreeLowerDescent.md).
+- **GAP A** is closed on the counted path. E ≤ N is now proved from `paid`, `terminal` and `under_exact`; Q ≥ 3 is derived, and the service charge is cost × (Q − 2) on the source table U.
+- **GAP B** is closed on paper. The addresses-only `owning` is the same proof with `hit`, and its Lean twin is with a writer.
+
+The referee also found that the panel can never absorb §4.1's quarter-pair output test. The new §4.1.1 makes this explicit: conditional on the fallback matching on the fibre, E[output test · (1 − mark)] ≥ 1 − m, so the explicit fallback test is left unpaid.
+
+Still open: the output test F, the keygen and signing lower bounds (`floor`, `low`), the opening-core labels, and the fallback and signing premises on the physical path.
+
 **Signer slots revision and interior rows matched, evening of 26 December.** The revised [signer slots](Uniform2754WorkerThreeSignerSlots.md) adds:
 - the full invariant of the divide routine;
 - the decoder interval relocation table;
