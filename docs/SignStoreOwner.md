@@ -35,6 +35,15 @@ link, `miss_retry` takes seven steps from the tree's miss instruction
 to `0x1450`. With x10 = 4, `stop_reject` takes five steps from the
 following return sequence to `0x136c`. Both preserve x2 and all memory.
 
+## Retaining setup writes
+
+The stronger `Owner.setup_tree_installed`, `Owner.to_seek_installed`
+and `Menu.to_seek_installed` retain the checked intermediate states
+at each row setup, frame write and loop guard. The relation
+`Owner.Installed` also records the initial list address, heap base,
+owner counter and hash registers. Later readback proofs can use these
+witnesses without an assumption about the incoming frame memory.
+
 These are separate execution results. They leave open the traversal
 between the initial seek and those return sites, including the menu
 and offer callbacks, the search cost, and the selected-pair path.

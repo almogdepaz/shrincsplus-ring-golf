@@ -73,19 +73,34 @@ def rowsValid : List Row → Nat → Prop
 
 variable {s t : MachineState} {p : Word} {i : Nat} {h : Height}
 
+inductive RowsTrace : List Row → Nat → MachineState → MachineState → Prop
+  | nil (i : Nat) (s : MachineState) : RowsTrace [] i s s
+  | cons {i : Nat} {s v w t : MachineState} {r : Row} {rs : List Row}
+      (prep : Effect r.setup s v) (walk : RowTrace r.leaf (2*i) i i v w)
+      (rest : RowsTrace rs (2*i) w t) : RowsTrace (r::rs) i s t
+
+def ports (s : MachineState) := (s.getReg .x5,s.getReg .x10,s.getReg .x11,s.getReg .x12)
+
+/-- Initialization witnesses for obtaining the stored fields without
+requiring a description of the incoming heap. -/
+def Installed (h : Height) (t : MachineState) : Prop :=
+  ∃ v w, RowsTrace h.rows 1 v w ∧
+    v.getReg .x9 = 0x104000 ∧ v.getReg .x13 = 0x101000 ∧ v.getReg .x14 = 0 ∧
+    ports v = (0,0x2000,64,0x2040) ∧ ports t = ports w ∧ t.mem = w.mem
+
 private theorem rows_run {rs : List Row} (code : CodeAt image p (rowsCode rs i))
     (valid : rowsValid rs i) (pc : s.pc = p) (c : Cursor i s) (pos : 0 < i) :
     ∃ t, Steps image s (rowsCost rs i) (rowsCost rs i) t ∧
-      t.pc = p + offset (rowsCode rs i).length ∧ Fixed s t := by
+      t.pc = p + offset (rowsCode rs i).length ∧ Fixed s t ∧ RowsTrace rs i s t := by
   induction rs generalizing s p i with
-  | nil => exact ⟨_,.refl s,pc.trans (BitVec.add_zero p).symm,.refl _⟩
+  | nil => exact ⟨_,.refl s,pc.trans (BitVec.add_zero p).symm,.refl _,.nil _ _⟩
   | cons r rs ih =>
     rw [rowsCode] at code
     rw [rowsValid] at valid
     obtain ⟨a,b⟩ := splitCode code
-    obtain ⟨u,q,e,d,f⟩ := Row.run a valid.2.1 pc c pos valid.1
-    obtain ⟨v,w,g,k⟩ := ih b valid.2.2 e d (by omega)
-    refine ⟨v,q.trans w,?_,f.trans k⟩
+    obtain ⟨u,q,e,d,f,v,setup,trace⟩ := Row.run_trace a valid.2.1 pc c pos valid.1
+    obtain ⟨v',w,g,k,rest⟩ := ih b valid.2.2 e d (by omega)
+    refine ⟨v',q.trans w,?_,f.trans k,.cons setup trace rest⟩
     rw [g,rowsCode,List.length_append,offset_add,BitVec.add_assoc]
 
 def Height.code (h : Height) := setup ++ (rowsCode h.rows 1 ++ h.finish)
@@ -116,14 +131,14 @@ private theorem finish_run
     (code : CodeAt image (h.entry + offset setup.length + offset (rowsCode h.rows 1).length) h.finish)
     (pc : s.pc = h.entry + offset setup.length + offset (rowsCode h.rows 1).length)
     (ctrl : s.getReg .x3 = 0x100000) (root : s.getReg .x6 = 0x101040) :
-    ∃ t, Steps image s 6 6 t ∧ Seeking h t ∧ Fixed s t := by
+    ∃ t, Steps image s 6 6 t ∧ Seeking h t ∧ Fixed s t ∧ ports t = ports s ∧ t.mem = s.mem := by
   cases h
   · exact ⟨_,symRun_sound endFour code s pc True.intro,
-      ⟨rfl,ctrl,root,root,rfl,rfl,rfl,rfl⟩,⟨rfl,rfl,rfl,fun _ _ => rfl⟩⟩
+      ⟨rfl,ctrl,root,root,rfl,rfl,rfl,rfl⟩,⟨rfl,rfl,rfl,fun _ _ => rfl⟩,rfl,rfl⟩
   · exact ⟨_,symRun_sound endFive code s pc True.intro,
-      ⟨rfl,ctrl,root,root,rfl,rfl,rfl,rfl⟩,⟨rfl,rfl,rfl,fun _ _ => rfl⟩⟩
+      ⟨rfl,ctrl,root,root,rfl,rfl,rfl,rfl⟩,⟨rfl,rfl,rfl,fun _ _ => rfl⟩,rfl,rfl⟩
   · exact ⟨_,symRun_sound endSix code s pc True.intro,
-      ⟨rfl,ctrl,root,root,rfl,rfl,rfl,rfl⟩,⟨rfl,rfl,rfl,fun _ _ => rfl⟩⟩
+      ⟨rfl,ctrl,root,root,rfl,rfl,rfl,rfl⟩,⟨rfl,rfl,rfl,fun _ _ => rfl⟩,rfl,rfl⟩
 
 def Height.cost (h : Height) : Nat := 19 + rowsCost h.rows 1 + 6
 
@@ -133,8 +148,8 @@ def OutsideTree (a : Word) : Prop :=
   a ≠ 0x2008 ∧ (a.toNat < 0x100000 ∨ 0x100018 ≤ a.toNat) ∧
     (a.toNat < 0x101000 ∨ 0x103000 ≤ a.toNat)
 
-theorem setup_tree (pc : s.pc = h.entry) :
-    ∃ t, Steps image s h.cost h.cost t ∧ Seeking h t ∧ t.getReg .x2 = s.getReg .x2 ∧
+theorem setup_tree_installed (pc : s.pc = h.entry) :
+    ∃ t, Steps image s h.cost h.cost t ∧ Seeking h t ∧ Installed h t ∧ t.getReg .x2 = s.getReg .x2 ∧
       t.getMem 0x100000 = s.getReg .x1 ∧ t.getMem 0x100008 = s.getReg .x11 ∧
       t.getMem 0x2008 = s.getReg .x11 ∧
       ∀ a, OutsideTree a → t.getMem a = s.getMem a := by
@@ -143,10 +158,10 @@ theorem setup_tree (pc : s.pc = h.entry) :
   have r := symRun_reloc beginTree (by decide) start s pc True.intro
   let v := beginTree.res.st.toState s (beginTree.res.pc.eval s + (h.entry - 0x1000#64))
   have vpc : v.pc = h.entry + offset setup.length := by cases h <;> rfl
-  obtain ⟨w,q,e,g⟩ := rows_run bodyCode (valid_rows h) vpc ⟨rfl,rfl⟩ (by decide)
-  obtain ⟨t,u,k,f⟩ := finish_run finish e g.ctrl g.root
+  obtain ⟨w,q,e,g,rows⟩ := rows_run bodyCode (valid_rows h) vpc ⟨rfl,rfl⟩ (by decide)
+  obtain ⟨t,u,k,f,regs,mem⟩ := finish_run finish e g.ctrl g.root
   have keep : Fixed v t := g.trans f
-  refine ⟨t,(r.trans q).trans u,k,keep.base,?_,?_,?_,?_⟩
+  refine ⟨t,(r.trans q).trans u,k,⟨v,w,rows,rfl,rfl,rfl,rfl,regs,mem⟩,keep.base,?_,?_,?_,?_⟩
   · exact (keep.mem _ (by decide)).trans rfl
   · exact (keep.mem _ (by decide)).trans rfl
   · exact (keep.mem _ (by decide)).trans rfl
@@ -157,6 +172,14 @@ theorem setup_tree (pc : s.pc = h.entry) :
     rintro x (rfl|rfl|rfl|rfl) <;> simp only [Addr.eval]
     · exact ha.1
     all_goals rintro rfl; exact absurd ha.2.1 (by decide)
+
+theorem setup_tree (pc : s.pc = h.entry) :
+    ∃ t, Steps image s h.cost h.cost t ∧ Seeking h t ∧ t.getReg .x2 = s.getReg .x2 ∧
+      t.getMem 0x100000 = s.getReg .x1 ∧ t.getMem 0x100008 = s.getReg .x11 ∧
+      t.getMem 0x2008 = s.getReg .x11 ∧
+      ∀ a, OutsideTree a → t.getMem a = s.getMem a := by
+  obtain ⟨t,run,seek,_,more⟩ := setup_tree_installed pc
+  exact ⟨t,run,seek,more⟩
 
 #print axioms setup_tree
 end Alias29.U2752.Signer.Scan.Stores.Owner

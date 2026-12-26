@@ -197,9 +197,10 @@ private theorem follow {q : Hash} {blocks n c : Nat}
 
 attribute [local irreducible] RingRows.price
 
-theorem to_seek (q : Hash) (a : Parameters s) (pc : s.pc = 0x69cc)
+theorem to_seek_installed (q : Hash) (a : Parameters s) (pc : s.pc = 0x69cc)
     (base : s.getReg .x2 = 0x18d0) {height : Height} (ht : s.getMem 4376 = height.value) :
-    ∃ t, RingRows.Run q s t (RingRows.price height.value.toNat 44) ∧ AtSeek height s t := by
+    ∃ t, RingRows.Run q s t (RingRows.price height.value.toNat 44) ∧
+      Owner.Installed height t ∧ AtSeek height s t := by
   have lo : 4 ≤ height.value.toNat := by cases height <;> decide
   have hi : height.value.toNat ≤ 6 := by cases height <;> decide
   have pos : 0 < height.count := by cases height <;> decide
@@ -210,7 +211,7 @@ theorem to_seek (q : Hash) (a : Parameters s) (pc : s.pc = 0x69cc)
   obtain ⟨v,e,p,b,m,f⟩ := Owner.clear d.pc pos lim count
   have atHeight : v.getMem 4376 = height.value :=
     (m _ (by unfold Owner.OutsideMenu; decide)).trans (BitVec.eq_of_toNat_eq d.height)
-  obtain ⟨t,w,c,k,link,position,_,_,g⟩ := Owner.to_seek p (b.trans d.state) atHeight
+  obtain ⟨t,w,c,inst,k,link,position,_,_,g⟩ := Owner.to_seek_installed p (b.trans d.state) atHeight
   have low (x : Word) (hx : x.toNat ≤ 0x1920) (ne : x ≠ 0x18f8) :
       t.getMem x = u.getMem x := by
     refine (g x ne ⟨?_,.inl (by omega),.inl (by omega)⟩).trans (m _ (.inl (by omega)))
@@ -225,7 +226,7 @@ theorem to_seek (q : Hash) (a : Parameters s) (pc : s.pc = 0x69cc)
       t.getMem x = s.getMem x := by
     refine (low _ (by omega) ?_).trans (fields x lx ux)
     rintro rfl; exact absurd ux (by decide)
-  refine ⟨t,follow r (e.trans w),c,k,link,?_,?_,?_,retry,?_,?_,unchanged,?_⟩
+  refine ⟨t,follow r (e.trans w),inst,c,k,link,?_,?_,?_,retry,?_,?_,unchanged,?_⟩
   · exact position.trans ((m _ (by unfold Owner.OutsideMenu; decide)).trans
       (fields _ (by decide) (by decide)))
   · exact a.keep (.of_retry retry) (unchanged _ (by decide) (by decide))
@@ -243,6 +244,12 @@ theorem to_seek (q : Hash) (a : Parameters s) (pc : s.pc = 0x69cc)
     intro he
     rw [he,show (0x18f8 : Word).toNat = 0x18f8 from rfl] at bound
     omega
+
+theorem to_seek (q : Hash) (a : Parameters s) (pc : s.pc = 0x69cc)
+    (base : s.getReg .x2 = 0x18d0) {height : Height} (ht : s.getMem 4376 = height.value) :
+    ∃ t, RingRows.Run q s t (RingRows.price height.value.toNat 44) ∧ AtSeek height s t := by
+  obtain ⟨t,run,_,atSeek⟩ := to_seek_installed q a pc base ht
+  exact ⟨t,run,atSeek⟩
 
 theorem seek_piece (q : Hash) (a : Parameters s) (pc : s.pc = 0x69cc)
     (base : s.getReg .x2 = 0x18d0) {height : Height} (ht : s.getMem 4376 = height.value) :
