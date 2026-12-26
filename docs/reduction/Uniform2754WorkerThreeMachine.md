@@ -13,9 +13,18 @@ fixed loss from `Plan.lost_bound`, the change of measure through
 the win probability of the installed draw. In its `transfer_of_premises`
 the win chance, the reward, the seed and the trial are free variables,
 and these eight are open hypotheses: `eager`, `covers`, `x`, `onMiss`,
-`wle`, `vnn`, `kept` and `paid`. Obtaining (1) means instantiating them
-with `InstallGame.withKey`, the actual seed and the actual installed
-trial. Nothing in §3 to §5 is in Lean.
+`wle`, `vnn`, `kept` and `paid`.
+[`src/Uniform2752MachineTransferGame.lean`](../../src/Uniform2752MachineTransferGame.lean)
+instantiates them with `InstallGame.withKey`, the installed draw and
+`InstallGame.after`, and discharges five of the eight: `eager` from
+`InstallGame.eager`, `wle` and `vnn` from `chance_ok`, `kept` by the
+definition of the reward, and `paid` from `uniformMean`. Its
+`transfer_of_machine` is (1) for the actual machine, taking only what §1
+states itself: that D covers `InstallGame.domain`, the seed chosen per
+key with its cover, and the top-miss premises of `Plan.lost_bound`. That
+module's closure reaches ten excluded tables, so it does not build
+outside the lead's tree. Nothing in §3 to §5 is in Lean, and nothing
+bounds the observed mean.
 
 **Use the actual machine on every table outside the top miss.**
 Assume the traced signing path there, including its rejecting exits.
