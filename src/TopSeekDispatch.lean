@@ -93,12 +93,12 @@ structure Children (s t : MachineState) : Prop extends Kept s t where
 
 /-- A saved cursor resumes before either mode test. A fresh lazy
 draw descends to its child. A fresh batch draw goes to the length test. -/
-theorem join (c : CodeAt im base code) (pc : s.pc = loc base 6)
+theorem Shared.join (c : Shared im base) (pc : s.pc = loc base 6)
     (span : Span (s.getReg .x4) 64) :
     ∃ t, Steps im s (joinCost s) (joinCost s) t ∧ t.pc = loc base (joinPC s) ∧
       Children s t := by
   let a := out base 6 children.res s
-  have run : Steps im s 9 9 a := segment c children rfl (by decide) pc (by
+  have run : Steps im s 9 9 a := c.segment children rfl (by decide) rfl pc (by
     simp only [Result.obligs, children.res, Oblig.all, Oblig.holds, Addr.eval, E.eval]
     exact ⟨span.load 28 (by decide) (by decide), span.load 16 (by decide) (by decide),
       span.1, span.load 24 (by decide) (by decide)⟩)
@@ -110,7 +110,7 @@ theorem join (c : CodeAt im base code) (pc : s.pc = loc base 6)
     exact ⟨a, run, ap, keep, by rw [if_pos (by simp [cur])]; rfl, rfl, rfl, rfl, rfl, rfl⟩
   simp only [joinCost, joinPC, cur] at ap ⊢
   let b := out base 15 batchTest.res a
-  have test : Steps im a 1 1 b := segment c batchTest rfl (by decide) ap trivial
+  have test : Steps im a 1 1 b := c.segment batchTest rfl (by decide) rfl ap trivial
   have bp : b.pc = loc base (if batch s then 55 else 16) :=
     branch 0x10a0 0x1004 rfl (by decide) (by decide)
   have preserve : Kept s b := keep.trans (kept rfl rfl)
@@ -119,11 +119,17 @@ theorem join (c : CodeAt im base code) (pc : s.pc = loc base 6)
     exact ⟨b, run.trans test, bp, preserve, by rw [if_pos (by simp [mode])]; rfl,
       rfl, rfl, rfl, rfl, rfl⟩
   simp only [mode] at bp ⊢
-  have child := segment c descend rfl (by decide) bp trivial
+  have child := c.segment descend rfl (by decide) rfl bp trivial
   refine ⟨_, (run.trans test).trans child, dest (x := 0xfc0) rfl (by decide),
     preserve.trans (kept rfl rfl), ?_, rfl, rfl, rfl, rfl, rfl⟩
   rw [if_neg (by simp [cur, mode])]
   rfl
+
+theorem join (c : CodeAt im base code) (pc : s.pc = loc base 6)
+    (span : Span (s.getReg .x4) 64) :
+    ∃ t, Steps im s (joinCost s) (joinCost s) t ∧ t.pc = loc base (joinPC s) ∧
+      Children s t :=
+  Shared.join (Or.inl c) pc span
 
 /-- The freshly initialized root frame descends immediately to heap
 index two. These three 32-bit reads are the LEFT, STEP and CUR fields. -/

@@ -56,3 +56,31 @@ The local steps take the relevant frame and slot spans as inputs.
 readback. A full tree execution still needs to establish the dynamic
 pointer bounds, relate the running frame fields to the tree model and
 bound the number of visits across seek, tip, matched and batch.
+
+## Owner seek in the signer
+
+[SignOwnerSeek](../src/SignOwnerSeek.lean) checks the three
+`_read` copies used by [the owner generator](../generators/owner_image_2752.py).
+The owner's tip has nine fewer instructions. Four words in `_read`
+differ from HT3. Indices 3 and 63 branch to full at index 150.
+Indices 47 and 50 jump to matched at index 90. The other destinations
+keep their table indices. All cycle counts remain as above.
+
+| Owner height | Seek | Resume | Tip | Matched | Full |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | `0x7798` | `0x77e0` | `0x789c` | `0x7900` | `0x79f0` |
+| 5 | `0x7f7c` | `0x7fc4` | `0x8080` | `0x80e4` | `0x81d4` |
+| 6 | `0x87e0` | `0x8828` | `0x88e4` | `0x8948` | `0x8a38` |
+
+For `site : Alias29.U2752.OwnerSeek.Site base`, `site.code` checks the
+65 words against the signer image. `site.shared` supplies the common
+join, resume, range, scan, compare, skip and advance proofs. Each use
+of `TopSeek.Shared.segment` checks equality of the entire instruction
+slice for both layouts. `site.seek`, `site.batch_draw` and `site.matched`
+execute the four changed branches. `site.partners` applies the same
+first-match and exhaustion argument to the owner's matched address.
+
+`site.initial_root` checks the 13-cycle descent from x4 = x6 = 0x101040
+to x4 = 0x101080 using x7 = 0 and the three initial LEFT, STEP and CUR
+field values. The frame and slot span assumptions for subsequent
+visits remain local to their respective path theorems.

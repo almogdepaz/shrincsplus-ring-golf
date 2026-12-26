@@ -2828,6 +2828,7 @@ globs = [
   "SignLoopTermination",
   "SignNarrow2752",
   "SignNarrowFrame2752",
+  "SignOwnerSeek",
   "SignPartialStrict",
   "SignPlanOutput",
   "SignReject",

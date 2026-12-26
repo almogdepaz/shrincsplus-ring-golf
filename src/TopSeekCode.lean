@@ -67,6 +67,29 @@ theorem segment (c : CodeAt im base code)
     Steps im s r.steps r.cycles (out base i r s) :=
   symRun_reloc run indep (CodeAt.sub c i n bound) s pc valid
 
+/-- The owner's shorter tip moves the full and matched targets nine
+instructions earlier. These are the four instructions that refer to them. -/
+def ownerCode : List (BitVec 32) :=
+  ((((code.set 3 0x24947663).set 47 0x0ac0006f).set 50 0x0a00006f).set 63 0x1546fe63)
+
+/-- A common block can use either checked layout. Its entire instruction
+slice must agree, even for a path that exits early. -/
+def Shared (im : Image) (base : Word) : Prop :=
+  CodeAt im base code ∨ CodeAt im base ownerCode
+
+theorem Shared.segment (c : Shared im base)
+    (run : symRun {} (part i n) 0x1000 n = some r)
+    (indep : allPcIndep (part i n) = true) (bound : i+n ≤ 65)
+    (same : (ownerCode.drop i).take n = part i n)
+    (pc : s.pc = loc base i) (valid : r.obligs s) :
+    Steps im s r.steps r.cycles (out base i r s) := by
+  rcases c with h | h
+  · exact TopSeek.segment h run indep bound pc valid
+  · have atOwner : CodeAt im (loc base i) (part i n) := by
+      rw [← same]
+      exact CodeAt.sub h i n bound
+    exact symRun_reloc run indep atOwner s pc valid
+
 theorem dest {x : Word} (pc : r.pc.eval s = x)
     (eq : BitVec.ofNat 64 (4*i) + (x - 0x1000#64) = BitVec.ofNat 64 (4*j)) :
     (out base i r s).pc = loc base j := by
