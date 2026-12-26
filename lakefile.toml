@@ -2873,6 +2873,8 @@ globs = [
   "SignStoreOwnerTree",
   "SignStoreVisit",
   "SignTopTokens",
+  "SignUpperScreen",
+  "SignUpperScreenCode",
   "SignVisitCounters",
   "SignVisitExample",
   "SignVisitPrefix",
