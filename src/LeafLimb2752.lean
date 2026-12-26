@@ -124,6 +124,13 @@ def digit (m : Mem) (i : Nat) (a : Triple) : Word × Triple :=
 answer memory and the second is the coefficient in x13 through x15. -/
 def pass := descend digit
 
+theorem pass_zero (m : Mem) (a : Triple) : pass 0 m a = (m,a) := rfl
+
+theorem pass_step {n : Nat} {m : Mem} {a : Triple} {q : Word} {r : Triple}
+    (h : digit m n a = (q,r)) :
+    pass (n+1) m a = pass n (putLimb m n q) r :=
+  (descend_step h.symm).symm
+
 structure Constants (s : MachineState) : Prop where
   first : s.getReg .x29 = 0x4000
   mul : s.getReg .x19 = 0x100000000

@@ -63,6 +63,39 @@ uses `g+1` answers and `2*g+1` coefficients.
   25 cycles. The transfer to the first chain adds 3 instructions and
   3 cycles in keygen, or 11 instructions and 14 cycles in signing.
 
-The result is an exact recurrence on machine words. Identifying its
-multiply-add with natural division and remainder modulo `P_F`, and hence
-with the abstract leaf polynomial, remains a separate arithmetic proof.
+## Natural values of the executable loops
+
+[`LeafValues2752.lean`](../src/LeafValues2752.lean) proves
+`Alias29.U2752.LeafPoly.run_values` for either image. For a group of
+`g` leaves with `1 ≤ g ≤ 12`, the entry state has `8*(g+1)` limbs,
+`2*g+1` coefficients and x27 zero. The `Answers` predicate reads the
+four little-endian words of each of the `g+1` PRF answers at
+`0x4000 + 32*j`. It takes the answers as data and makes no assumptions
+about the distribution of their bits.
+
+Write `X = FieldTree.joinAns as`, `k = 2*g+1` and
+`P_F = 131*2^121 - 33`. At the first mark the theorem gives all the
+execution, cost and frame facts of `run`, together with these values.
+
+* Slot `i < k` at `0x5000 + 24*i` contains the three little-endian
+  64-bit words of `X / P_F^i % P_F`.
+* Registers x13 through x15 contain the three words of
+  `FieldTree.polyAt 1 (FieldTree.coefsOf k X)`. The first chain starts
+  at argument one. For subsequent chains, `ChainExit.values` applies
+  when the coefficient data are still present, x26 holds 131 and
+  the evaluation point is below 2³². It preserves all the coefficients.
+
+[`LeafReduce2752.lean`](../src/LeafReduce2752.lean) accounts for carries
+and the two correction branches, reusing the
+[quotient estimate](../src/Alias29TreeMul.lean) from `FieldTree.mm_math`.
+For `a,b < P_F` and `x ≤ 2^32`, with `b < 2^32` when `x = 2^32`,
+`madd_exact` returns both the quotient and remainder of `a*x+b` by `P_F`.
+[`LeafConversion2752.lean`](../src/LeafConversion2752.lean) proves
+the 32-bit loads and stores retain the other half of each word.
+`convert_exact` tracks both the stored coefficients and the in-place
+quotient `X / P_F^k`, including any nonzero high part left after the
+last pass. The proof of `horner_exact` identifies the backwards traversal
+with the forward recursive definition of `FieldTree.polyAt`.
+
+The boundary remains the first mark, before any chain HASH. The theorem
+requires the PRF answers and entry registers already in place.
