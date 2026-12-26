@@ -63,3 +63,8 @@ setup + (7*complete + 17) * (right_length + 1) * left_length
 
 Here setup takes 10 steps on an empty left list and 11 otherwise.
 `OwnerLoop.piece` packages the path for paid signer composition.
+
+For a caller tracking one-block HASH instructions directly,
+`Run.replay` reconstructs the prefix in any relation closed under
+ordinary steps, a valid one-block HASH with that same answer function,
+and concatenation. The caller supplies the three constructors.

@@ -31,21 +31,35 @@ structure Run (q : Hash) (s t : MachineState) (blocks cycles : Nat) : Prop where
       (Riscv.execute Signer.image (fuel + (cycles-17*blocks)) s) =
     (evalWithAnswerFn q (Riscv.execute Signer.image fuel t)).charge (cycles+130*blocks) blocks
 
+  /-- Embed this exact prefix in another execution relation. Each HASH
+  has a valid argument and takes exactly one block. -/
+  replay : ∀ {R : MachineState → MachineState → Nat → Prop},
+    (∀ {a z : MachineState} {i o : Nat}, Steps Signer.image a i o z → R a z 0) →
+    (∀ {a : MachineState}, fetch Signer.image a = some (.base .ECALL) →
+      a.getReg .x5 = 0 → hashArgumentsValid a = true → (hashInput a).blocks = 1 →
+      R a (writeHash a (q (hashInput a))) 1) →
+    (∀ {a x z : MachineState} {l d : Nat}, R a x l → R x z d → R a z (l+d)) →
+    R s t blocks
+
 theorem Run.trans (x : Run q s t blocks cycles) (y : Run q t u blocks' cycles') :
     Run q s u (blocks+blocks') (cycles+cycles') := by
   have := x.allowance
   have := y.allowance
-  refine ⟨x.segment.bind (by rintro _ rfl; exact y.segment),by omega,?_⟩
-  intro fuel
-  rw [show fuel+(cycles+cycles'-17*(blocks+blocks')) =
+  refine ⟨x.segment.bind (by rintro _ rfl; exact y.segment),by omega,?_,?_⟩
+  · intro fuel
+    rw [show fuel+(cycles+cycles'-17*(blocks+blocks')) =
         fuel+(cycles'-17*blocks')+(cycles-17*blocks) by omega,
-    x.execute,y.execute,charge_charge,
-    show cycles+130*blocks+(cycles'+130*blocks') = cycles+cycles'+130*(blocks+blocks') by omega]
+      x.execute,y.execute,charge_charge,
+      show cycles+130*blocks+(cycles'+130*blocks') = cycles+cycles'+130*(blocks+blocks') by omega]
+  · intro R steps hash join
+    exact join (x.replay (R := R) steps hash join) (y.replay (R := R) steps hash join)
 
 theorem Run.steps (q : Hash) (st : Steps Signer.image s k k t) : Run q s t 0 k := by
-  refine ⟨.steps st (.next rfl),Nat.zero_le _,?_⟩
-  intro fuel
-  simp only [Nat.mul_zero,Nat.sub_zero,Nat.add_zero,st.execute,evalWithAnswerFn_map]
+  refine ⟨.steps st (.next rfl),Nat.zero_le _,?_,?_⟩
+  · intro fuel
+    simp only [Nat.mul_zero,Nat.sub_zero,Nat.add_zero,st.execute,evalWithAnswerFn_map]
+  · intro R steps _ _
+    exact steps st
 
 theorem matched (q : Hash) (site : Site b r) (pc : s.pc = loc b r)
     (pair : PairReady s) (h : HT3.Matched.Table s n m) (mode : s.getReg .x7 = 2) :
@@ -61,7 +75,7 @@ theorem matched (q : Hash) (site : Site b r) (pc : s.pc = loc b r)
     refine .hash call.op call.ports.mode call.valid ?_
     rw [show hashInput y = _ from call.input]
     exact .steps st (.next rfl)
-  refine ⟨t,k,bound,⟨?_,by omega,?_⟩,out⟩
+  refine ⟨t,k,bound,⟨?_,by omega,?_,?_⟩,out⟩
   · rw [show 60+(k+6) = 13+(47+(k+6)+0) by omega]
     exact .steps call.prep tail
   · intro fuel
@@ -74,6 +88,10 @@ theorem matched (q : Hash) (site : Site b r) (pc : s.pc = loc b r)
     simp only [charge_charge]
     congr 1
     omega
+  · intro R steps hash join
+    have asked := hash call.op call.ports.mode call.valid one
+    rw [call.input] at asked
+    exact join (steps call.prep) (join asked (steps st))
 
 #print axioms Run.trans
 #print axioms matched
