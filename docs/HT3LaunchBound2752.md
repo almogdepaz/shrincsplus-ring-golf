@@ -12,6 +12,18 @@ parent 256 with 380,724 blocks charged.
 installed root and child headers there. The proof uses preservation
 across the tip record writes and both empty scans.
 
+At that seek, `Loaded.untouched` compares the entire frame table with
+the original installation. Only two doublewords may have changed.
+The tip at frame 512 holds START and END at `0x9a000`. Its parent at
+frame 256 holds STEP and CUR at `0x96018`. For each of the other
+821 frames, `Loaded.frame` gives all the installer’s readback facts.
+
+`Loaded.beforeStep` recovers every 32-bit read from `0x92040` through
+`0x96017`. On this interval `Loaded.common` uses one heap for the 19
+earlier words and ten further fields needed by the last grandchild.
+`Loaded.grandchild` gives the concrete values, including the START
+words for frames 4 and 5.
+
 ## The traversal still required
 
 `Middle sk h budget` takes the state produced at that seek. It
@@ -21,15 +33,24 @@ tail allowance must fit in `budget`.
 
 | Entry to the remaining execution | Required facts | Block allowance |
 | --- | --- | ---: |
+| [Last grandchild batch at frame 4](HT3Grandchild2752.md) | Preserved headers and starts, current lists, frame-3 closure and frame-2 cursor bounds | 23,044 − k |
 | Right batch at frame 3 | Preserved words, incoming lists and closure for the next batch | 14,369 |
 | Right batch with unfinished work on frame 2 | Preserved words and starts, incoming lists, completed lengths and cursor bounds | 21,552 − k |
 | Left batch at frame 2 | Installed fields and loop input | 7,186 |
 | Root scan | Root entry and alignment for a selected pair | 3 |
 | Final packet path | Three-block final execution | 3 |
 
-`Tail.bound` uses the initial header facts in the first three cases.
-For a pending frame 2, k is its current record count. `Loaded.starts`
-recovers the two child array starts from the installer. `Partial.ready`
+`Tail.bound` uses the initial header facts in the first four cases.
+Here k is the current record count on frame 2. For `Tail.grandchild`,
+the intervening run must preserve the fields in `Before.Preserved`
+and `Grandchild.Same` up to the frame-4 full handler at `0x15f8`.
+`Grandchild.Input` supplies the current counts, lists and cursor
+bounds. `Grandchild.Closed` requires frame 3 to be full or exhausted.
+The bound includes filtering frame 4, handling frame 3 and finishing
+any pending work on frame 2.
+
+For entry at frame 3, `Loaded.starts` recovers the two child array
+starts from the installer. `Partial.ready`
 combines these with the completed lengths, STEP and CUR to cover
 remaining partner scans, new draws and insertions. The cheaper closed
 case remains available when frame 2 needs no further work.
