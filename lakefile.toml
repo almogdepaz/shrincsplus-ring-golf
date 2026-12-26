@@ -4098,6 +4098,7 @@ globs = [
   "Uniform2752Protected",
   "Uniform2752QuietAppend",
   "Uniform2752QuietBounds",
+  "Uniform2752QuietDP",
   "Uniform2752QuietDiff",
   "Uniform2752QuietDoubling",
   "Uniform2752QuietExcl",
