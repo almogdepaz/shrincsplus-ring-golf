@@ -169,16 +169,25 @@ shrincs_block advance := symRun {} nextCode 0x6f50#64 4
 
 variable {s : MachineState}
 
-theorem prepare (pc : s.pc = 0x6da8) (p : Ports s) :
+/-- The tree walk keeps the twin indicator and the divisor used for
+the next parent reduction live across every part of the menu. -/
+structure WalkRegs (s t : MachineState) : Prop where
+  x26 : t.getReg .x26 = s.getReg .x26
+  x27 : t.getReg .x27 = s.getReg .x27
+
+theorem WalkRegs.trans {s t u : MachineState} (b : WalkRegs t u) (a : WalkRegs s t) :
+    WalkRegs s u := ⟨b.x26.trans a.x26,b.x27.trans a.x27⟩
+
+theorem prepare_walk (pc : s.pc = 0x6da8) (p : Ports s) :
     ∃ t, Steps image s 22 22 t ∧ t.pc = 0x6e00 ∧ Side (args s) 0 t ∧
       saved t = regs s ∧ (∀ a : Word, a.toNat < 0x1928 ∨ 0x1980 ≤ a.toNat → t.getMem a = s.getMem a) ∧
-      t.getReg .x26 = s.getReg .x26 := by
+      WalkRegs s t := by
   have code : CodeAt image 0x6da8 enterCode := CodeAt.sub first_at 0 22 (by decide)
   have ok : enter.res.obligs s := by
     simp only [Result.obligs,enter.res,Oblig.all,Oblig.holds,Addr.eval,E.eval,p.state]
     decide
   refine ⟨_,symRun_sound enter code s pc ok,rfl,
-    ⟨⟨⟨p.state,p.mode,p.src,p.len,p.dst⟩,rfl,rfl,rfl,rfl⟩,rfl,?_⟩,?_,?_,rfl⟩
+    ⟨⟨⟨p.state,p.mode,p.src,p.len,p.dst⟩,rfl,rfl,rfl,rfl⟩,rfl,?_⟩,?_,?_,⟨rfl,rfl⟩⟩
   · unfold Args.table
     rw [show atByte 0 = 0#64 from rfl,BitVec.add_zero]
     rfl
@@ -189,6 +198,14 @@ theorem prepare (pc : s.pc = 0x6da8) (p : Ports s) :
     simp only [enter.res,List.mem_cons,List.not_mem_nil,or_false]
     rintro x (rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl) <;>
       simp only [Addr.eval,E.eval,p.state] <;> rintro rfl <;> exact absurd ha (by decide)
+
+theorem prepare (pc : s.pc = 0x6da8) (p : Ports s) :
+    ∃ t, Steps image s 22 22 t ∧ t.pc = 0x6e00 ∧ Side (args s) 0 t ∧
+      saved t = regs s ∧ (∀ a : Word, a.toNat < 0x1928 ∨ 0x1980 ≤ a.toNat → t.getMem a = s.getMem a) ∧
+      t.getReg .x26 = s.getReg .x26 := by
+  obtain ⟨t,r,pc,c,saved,f,x⟩ := prepare_walk pc p
+  exact ⟨t,r,pc,c,saved,f,x.x26⟩
+
 end
 
 /-! Each side writes one 32-bit link in the root's shared doubleword.
@@ -225,7 +242,7 @@ private theorem calculate (pc : s.pc = 0x6e00) (v : Valid g) (c : Side g i s) (h
     ∃ t, Steps image s 9 12 t ∧ t.pc = 0x6e24 ∧ Side g i t ∧ t.mem = s.mem ∧
       t.getReg .x31 = ptr g s i ∧ t.getReg .x7 + 16 = g.link i ∧
       t.getReg .x8 = (s.getByte (g.table i)).zeroExtend 64 ∧
-      t.getReg .x26 = s.getReg .x26 := by
+      WalkRegs s t := by
   have ok : accessValid (s.getReg .x25 + signExtend12 0) 1 = true := by
     have e : s.getReg .x25 + signExtend12 0 = g.table i := c.table ▸ BitVec.add_zero _
     have := v.off
@@ -243,7 +260,7 @@ private theorem calculate (pc : s.pc = 0x6e00) (v : Valid g) (c : Side g i s) (h
     rw [BitVec.add_zero,c.table]
   refine ⟨_,r.trans q,rfl,
     ⟨⟨⟨c.state,c.mode,c.src,c.len,c.dst⟩,c.radix,c.owner,c.base,c.dest⟩,c.side,c.table⟩,
-    rfl,?_,?_,byte,rfl⟩
+    rfl,?_,?_,byte,⟨rfl,rfl⟩⟩
   · change s.getReg .x19 + ((25 * s.getReg .x21 + u.getReg .x8 + 20) <<< (6 : Nat)) = _
     rw [byte,c.base,c.side]; rfl
   · change s.getReg .x20 + (s.getReg .x21 <<< (2 : Nat)) + 16 = _
@@ -264,12 +281,12 @@ private theorem store_link (pc : s.pc = 0x6e24) (v : Valid g) (hi : i < 2)
   rw [classify_sound (m := .store .w .x7 .x31 16) rfl, Micro.exec,link,StoreKind.width,if_pos ok,pc]
   rfl
 
-theorem side (pc : s.pc = 0x6e00) (v : Valid g) (c : Side g i s) (hi : i < 2) :
+theorem side_walk (pc : s.pc = 0x6e00) (v : Valid g) (c : Side g i s) (hi : i < 2) :
     ∃ t, Steps image s 12 15 t ∧
       t.pc = (if s.getMem (ptr g s i + 56) = 0 then 0x6e30 else 0x6f50) ∧ Side g i t ∧
       Write g i s t ∧ t.getReg .x31 = ptr g s i ∧
       t.getReg .x8 = (s.getByte (g.table i)).zeroExtend 64 ∧
-      t.getReg .x26 = s.getReg .x26 := by
+      WalkRegs s t := by
   obtain ⟨u,r,p,k,m,x,y,b,reg⟩ := calculate pc v c hi
   have q := store_link p v hi y
   let z := (u.setWord32 (g.link i) ((u.getReg .x31).truncate 32)).setPC 0x6e28
@@ -284,7 +301,7 @@ theorem side (pc : s.pc = 0x6e00) (v : Valid g) (c : Side g i s) (hi : i < 2) :
   have last := symRun_sound check (CodeAt.sub side_at 10 2 (by decide)) z rfl ok
   refine ⟨_,(r.trans q).trans last,?_,
     ⟨⟨⟨k.state,k.mode,k.src,k.len,k.dst⟩,k.radix,k.owner,k.base,k.dest⟩,k.side,k.table⟩,
-    w,x,b,reg⟩
+    w,x,b,⟨reg.x26,reg.x27⟩⟩
   have ne : ptr g s i + 56 ≠ g.dest + 16 := by
     intro e
     have h := congrArg BitVec.toNat e
@@ -299,12 +316,21 @@ theorem side (pc : s.pc = 0x6e00) (v : Valid g) (c : Side g i s) (hi : i < 2) :
   · rw [if_neg (not_not.mpr eq),if_pos eq]
   · rw [if_pos eq,if_neg eq]
 
-theorem next (pc : s.pc = 0x6f50) (c : Side g i s) (hi : i < 2) :
+theorem side (pc : s.pc = 0x6e00) (v : Valid g) (c : Side g i s) (hi : i < 2) :
+    ∃ t, Steps image s 12 15 t ∧
+      t.pc = (if s.getMem (ptr g s i + 56) = 0 then 0x6e30 else 0x6f50) ∧ Side g i t ∧
+      Write g i s t ∧ t.getReg .x31 = ptr g s i ∧
+      t.getReg .x8 = (s.getByte (g.table i)).zeroExtend 64 ∧
+      t.getReg .x26 = s.getReg .x26 := by
+  obtain ⟨t,r,pc,c,w,x,y,keep⟩ := side_walk pc v c hi
+  exact ⟨t,r,pc,c,w,x,y,keep.x26⟩
+
+theorem next_walk (pc : s.pc = 0x6f50) (c : Side g i s) (hi : i < 2) :
     ∃ t, Steps image s 4 4 t ∧ t.pc = (if i = 0 then 0x6e00 else 0x6f60) ∧
       Side g (i+1) t ∧ t.mem = s.mem ∧
-      t.getReg .x26 = s.getReg .x26 := by
+      WalkRegs s t := by
   refine ⟨_,symRun_sound advance next_at s pc trivial,?_,
-    ⟨⟨⟨c.state,c.mode,c.src,c.len,c.dst⟩,c.radix,c.owner,c.base,c.dest⟩,?_,?_⟩,rfl,rfl⟩
+    ⟨⟨⟨c.state,c.mode,c.src,c.len,c.dst⟩,c.radix,c.owner,c.base,c.dest⟩,?_,?_⟩,rfl,⟨rfl,rfl⟩⟩
   · simp only [Result.toState_pc,advance.res,E.eval,BinOp.eval,CmpOp.eval,c.side]
     obtain rfl|rfl : i = 0 ∨ i = 1 := by omega
     all_goals rfl
@@ -315,6 +341,14 @@ theorem next (pc : s.pc = 0x6f50) (c : Side g i s) (hi : i < 2) :
     rfl
 
 #print axioms side
+
+theorem next (pc : s.pc = 0x6f50) (c : Side g i s) (hi : i < 2) :
+    ∃ t, Steps image s 4 4 t ∧ t.pc = (if i = 0 then 0x6e00 else 0x6f60) ∧
+      Side g (i+1) t ∧ t.mem = s.mem ∧
+      t.getReg .x26 = s.getReg .x26 := by
+  obtain ⟨t,r,pc,c,m,x⟩ := next_walk pc c hi
+  exact ⟨t,r,pc,c,m,x.x26⟩
+
 end
 
 /-! Both hit flags are read from the initial visit state. The second
