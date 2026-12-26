@@ -45,7 +45,9 @@ at any fuel, even if execution stops partway through a batch.
 
 `installed_bound` starts at the post-leaf return, runs the actual
 installer and states the bound for a later frame-3 full entry satisfying
-`Preserved`, `Incoming` and `Closed`. The intervening traversal, including
-the grandchild batches and any pending partner scans or new draws on
-frame 2, remains to be proved. The bound counts only execution from
-that later full entry.
+`Preserved`, `Incoming` and `Closed`. The
+[pending read proof](HT3PendingRead2752.md) also covers unfinished
+partner scans and new draws on frame 2 under address and count
+conditions. The intervening traversal, including the grandchild
+batches, remains to be proved. Both bounds count only execution
+from that later full entry.
