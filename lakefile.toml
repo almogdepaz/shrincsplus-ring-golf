@@ -2836,6 +2836,8 @@ globs = [
   "SignLoopTermination",
   "SignNarrow2752",
   "SignNarrowFrame2752",
+  "SignPackCommon",
+  "SignPackCommonCode",
   "SignPartialStrict",
   "SignPlanOutput",
   "SignReject",
