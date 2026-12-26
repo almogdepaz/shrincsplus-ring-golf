@@ -3122,6 +3122,7 @@ globs = [
   "SignOwnerOfferRun",
   "SignOwnerOpening",
   "SignOwnerPair",
+  "SignOwnerPairVisit",
   "SignOwnerParent",
   "SignOwnerPath",
   "SignOwnerPathCode",

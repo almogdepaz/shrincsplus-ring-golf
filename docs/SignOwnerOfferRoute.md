@@ -129,3 +129,25 @@ prefix charge. For example, with a 99-block prefix allowance the
 combined ring and prefix bounds are 780,242, 794,073 and 807,392
 for heights four, five and six respectively. Offer hashes are
 accounted separately.
+
+## The first pair on a paid path
+
+[SignOwnerPairVisit](../src/SignOwnerPairVisit.lean) applies
+`Prefix.of_frame` to [the actual pair return](SignMenuRoute2752.md#next-seek-after-the-first-pair).
+`Prefix.pair` verifies the two cold calls, the first comparison,
+the optional parent HASH and the next draw under a single
+99-block allowance. The link, offer count, state registers and
+retained scan data all survive this prefix.
+
+`PairVisit.position` identifies the next seek. The first-pass
+registers are restored. The new frame is either the first
+owner's frame with parent step two or the sibling subtree
+with grandparent step one. The visit retains the checked path
+from the paying state and a separate path from the original
+root seek. Its offer count is still 722,181.
+
+`from_pair` charges the measured prefix once. `remaining_of_pair`
+reduces the visit to `PairDuties`, including lower-call work,
+retry correspondence, pricing and an owner plan from this new
+draw. The owner plan may use `Plan.of_progress`. Later first-pass
+steps and the selected opening remain obligations.
