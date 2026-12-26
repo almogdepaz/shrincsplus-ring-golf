@@ -93,12 +93,12 @@ structure Children (s t : MachineState) : Prop extends Kept s t where
 
 /-- A saved cursor resumes before either mode test. A fresh lazy
 draw descends to its child. A fresh batch draw goes to the length test. -/
-theorem join (c : CodeAt im base code) (pc : s.pc = loc base 6)
+theorem Shared.join (c : Shared im base) (pc : s.pc = loc base 6)
     (span : Span (s.getReg .x4) 64) :
     ∃ t, Steps im s (joinCost s) (joinCost s) t ∧ t.pc = loc base (joinPC s) ∧
       Children s t := by
   let a := out base 6 children.res s
-  have run : Steps im s 9 9 a := segment c children rfl (by decide) pc (by
+  have run : Steps im s 9 9 a := c.segment children rfl (by decide) rfl pc (by
     simp only [Result.obligs, children.res, Oblig.all, Oblig.holds, Addr.eval, E.eval]
     exact ⟨span.load 28 (by decide) (by decide), span.load 16 (by decide) (by decide),
       span.1, span.load 24 (by decide) (by decide)⟩)
@@ -110,7 +110,7 @@ theorem join (c : CodeAt im base code) (pc : s.pc = loc base 6)
     exact ⟨a, run, ap, keep, by rw [if_pos (by simp [cur])]; rfl, rfl, rfl, rfl, rfl, rfl⟩
   simp only [joinCost, joinPC, cur] at ap ⊢
   let b := out base 15 batchTest.res a
-  have test : Steps im a 1 1 b := segment c batchTest rfl (by decide) ap trivial
+  have test : Steps im a 1 1 b := c.segment batchTest rfl (by decide) rfl ap trivial
   have bp : b.pc = loc base (if batch s then 55 else 16) :=
     branch 0x10a0 0x1004 rfl (by decide) (by decide)
   have preserve : Kept s b := keep.trans (kept rfl rfl)
@@ -119,30 +119,41 @@ theorem join (c : CodeAt im base code) (pc : s.pc = loc base 6)
     exact ⟨b, run.trans test, bp, preserve, by rw [if_pos (by simp [mode])]; rfl,
       rfl, rfl, rfl, rfl, rfl⟩
   simp only [mode] at bp ⊢
-  have child := segment c descend rfl (by decide) bp trivial
+  have child := c.segment descend rfl (by decide) rfl bp trivial
   refine ⟨_, (run.trans test).trans child, dest (x := 0xfc0) rfl (by decide),
     preserve.trans (kept rfl rfl), ?_, rfl, rfl, rfl, rfl, rfl⟩
   rw [if_neg (by simp [cur, mode])]
   rfl
 
-/-- The freshly initialized root frame descends immediately to heap
-index two. These three 32-bit reads are the LEFT, STEP and CUR fields. -/
-theorem initial_root (c : CodeAt im base code) (pc : s.pc = base)
-    (ptr : s.getReg .x4 = 0x92040) (ref : s.getReg .x6 = 0x92040)
-    (mode : s.getReg .x7 = 0) (left : s.getWord32 (0x92040 + 16) = 0x92080)
-    (step : s.getWord32 (0x92040 + 24) = 0) (cur : s.getWord32 (0x92040 + 28) = 0) :
-    ∃ t, Steps im s 13 13 t ∧ t.pc = base ∧ t.getReg .x4 = 0x92080 ∧ Kept s t := by
-  obtain ⟨a, start, here, ap, keep⟩ := seek c pc (by rw [ptr]; unfold Span; decide)
-  have atRoot : root s = true := by rw [root, ptr, ref]; decide
-  simp only [seekCost, seekPC, atRoot, if_true] at start here
-  have frame := ap.trans ptr
-  obtain ⟨t, run, next, pre⟩ := join c here (by rw [frame]; unfold Span; decide)
+theorem join (c : CodeAt im base code) (pc : s.pc = loc base 6)
+    (span : Span (s.getReg .x4) 64) :
+    ∃ t, Steps im s (joinCost s) (joinCost s) t ∧ t.pc = loc base (joinPC s) ∧
+      Children s t :=
+  Shared.join (Or.inl c) pc span
+
+/-- At the first descent, the only relevant fields are the left child,
+step and cursor. This applies to either heap base used by the signer. -/
+theorem Shared.initial_root (c : Shared im base) (pc : s.pc = base)
+    {p : Word} {q : BitVec 32} (ptr : s.getReg .x4 = p) (ref : s.getReg .x6 = p)
+    (mode : s.getReg .x7 = 0) (span : Span p 64) (left : s.getWord32 (p + 16) = q)
+    (step : s.getWord32 (p + 24) = 0) (cur : s.getWord32 (p + 28) = 0) :
+    ∃ t, Steps im s 13 13 t ∧ t.pc = base ∧ t.getReg .x4 = q.zeroExtend 64 ∧ Kept s t := by
+  let a := out base 0 rootTest.res s
+  have start : Steps im s 1 1 a := c.segment rootTest rfl (by decide) rfl
+    (by rw [loc, Nat.mul_zero, BitVec.add_zero]; exact pc) trivial
+  have here : a.pc = loc base (if root s then 6 else 1) :=
+    branch 0x1018 0x1004 rfl (by decide) (by decide)
+  have atRoot : root s = true := by rw [root, ptr, ref, beq_self_eq_true]
+  rw [if_pos atRoot] at here
+  have frame : a.getReg .x4 = p := ptr
+  have keep : Kept s a := kept rfl rfl
+  obtain ⟨t, run, next, pre⟩ := c.join here (by rw [frame]; exact span)
   have read (off : Nat) : field a off =
-      (s.getWord32 (0x92040 + BitVec.ofNat 64 off)).zeroExtend 64 := by
-    rw [field, frame, word_eq_getWord32 (by decide), MachineState.getWord32,
+      (s.getWord32 (p + BitVec.ofNat 64 off)).zeroExtend 64 := by
+    rw [field, frame, word_eq_getWord32 span.1, MachineState.getWord32,
       MachineState.getMem, keep.mem]
     rfl
-  have first : field a 16 = 0x92080 := by rw [read]; exact congrArg (BitVec.zeroExtend 64) left
+  have first : field a 16 = q.zeroExtend 64 := by rw [read]; exact congrArg (BitVec.zeroExtend 64) left
   have zero : field a 24 = 0 := by rw [read]; exact congrArg (BitVec.zeroExtend 64) step
   have empty : field a 28 = 0 := by rw [read]; exact congrArg (BitVec.zeroExtend 64) cur
   have inactive : live a = false := by rw [live, empty]; rfl
@@ -150,9 +161,18 @@ theorem initial_root (c : CodeAt im base code) (pc : s.pc = base)
   have pos := pre.frame
   simp only [joinCost, joinPC, inactive, lazy, Bool.false_eq_true, Bool.false_or, if_false]
     at run next pos
-  rw [draw, first, zero] at pos
+  rw [draw, first, zero, show offset 0 = 0#64 from rfl, BitVec.add_zero] at pos
   rw [loc, Nat.mul_zero, BitVec.add_zero] at next
   exact ⟨t, start.trans run, next, pos, keep.trans pre.toKept⟩
+
+/-- The freshly initialized root frame descends immediately to heap
+index two. These three 32-bit reads are the LEFT, STEP and CUR fields. -/
+theorem initial_root (c : CodeAt im base code) (pc : s.pc = base)
+    (ptr : s.getReg .x4 = 0x92040) (ref : s.getReg .x6 = 0x92040)
+    (mode : s.getReg .x7 = 0) (left : s.getWord32 (0x92040 + 16) = 0x92080)
+    (step : s.getWord32 (0x92040 + 24) = 0) (cur : s.getWord32 (0x92040 + 28) = 0) :
+    ∃ t, Steps im s 13 13 t ∧ t.pc = base ∧ t.getReg .x4 = 0x92080 ∧ Kept s t :=
+  Shared.initial_root (Or.inl c) pc ptr ref mode (by unfold Span; decide) left step cur
 
 #print axioms branch
 #print axioms seek
