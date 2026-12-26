@@ -78,9 +78,13 @@ structure MenuReady (d : Nat) (s t : MachineState) : Prop where
   saved : ∀ a : Word, 0x18d0 ≤ a.toNat → a.toNat ≤ 0x1920 → t.getMem a = s.getMem a
   copies : ∃ u, Row2.Output u t d
 
-theorem to_menu (h : Hash) (pc : s.pc = 0x69cc) (state : s.getReg .x2 = 0x18d0)
+/-- The live decoder outputs and every packed metadata record are still
+available after the alternating ring buffers and the final copy. -/
+theorem to_menu_frame (h : Hash) (pc : s.pc = 0x69cc) (state : s.getReg .x2 = 0x18d0)
     (ht : (s.getMem 4376).toNat = d) (lo : 4 ≤ d) (hi : d ≤ 6) (data : Caps s) :
-    ∃ t, Run h s t (price d 44) ∧ MenuReady d s t := by
+    ∃ t, Run h s t (price d 44) ∧ MenuReady d s t ∧
+      (∀ a : Word, 4192 ≤ a.toNat → a.toNat < 5184 → t.getMem a = s.getMem a) ∧
+      (∀ i, i < 46 → t.getMem (Stores.RingMeta.slot i) = item s i) := by
   obtain ⟨v,k,setup,_,_,r⟩ := Stores.RingMeta.to_ordinary pc
   obtain ⟨u,rows,here,out,frame⟩ := run h r.entry (initial r state ht lo hi)
   obtain ⟨work,aligned,bound⟩ := out.short
@@ -88,7 +92,10 @@ theorem to_menu (h : Hash) (pc : s.pc = 0x69cc) (state : s.getReg .x2 = 0x18d0)
   rw [blocks_price r data 44 le_rfl] at rows
   have path := ((Run.steps setup).trans rows).trans (.steps copy)
   simp only [Nat.zero_add, Nat.add_zero] at path
-  refine ⟨t,path,result.pc,result.state,?_,result.owners,?_,?_,?_,u,result⟩
+  have low (a : Word) (la : 4192 ≤ a.toNat) (ua : a.toNat < 5552) :
+      t.getMem a = v.getMem a :=
+    (result.keep hi a (.inr (.inr (by omega)))).trans (frame a (by unfold Safe; omega))
+  refine ⟨t,path,⟨result.pc,result.state,?_,result.owners,?_,?_,?_,u,result⟩,?_,?_⟩
   · rw [result.keep hi 4376 (Or.inr (Or.inr (by decide))), out.height]
   · intro a ha
     exact (result.keep hi a (.inl ha)).trans ((frame a (safe_retry ha)).trans (r.retry a ha))
@@ -99,7 +106,21 @@ theorem to_menu (h : Hash) (pc : s.pc = 0x69cc) (state : s.getReg .x2 = 0x18d0)
     have ne (v : Word) (lt : v.toNat < 0x18d0) : a ≠ v := by intro he; subst a; omega
     exact (result.keep hi a (.inr (.inr ua))).trans ((frame a (by unfold Safe; omega)).trans
       (r.outside a (ne _ (by decide)) (ne _ (by decide)) (.inr (by omega))))
+  · intro a la ua
+    refine (low a la (by omega)).trans (r.outside a ?_ ?_ (.inl ua))
+    · rintro rfl; exact absurd la (by decide)
+    · rintro rfl; exact absurd la (by decide)
+  · intro i hi
+    have := Stores.RingMeta.slot_nat hi
+    exact (low _ (by omega) (by omega)).trans (r.saved i hi)
 
+theorem to_menu (h : Hash) (pc : s.pc = 0x69cc) (state : s.getReg .x2 = 0x18d0)
+    (ht : (s.getMem 4376).toNat = d) (lo : 4 ≤ d) (hi : d ≤ 6) (data : Caps s) :
+    ∃ t, Run h s t (price d 44) ∧ MenuReady d s t := by
+  obtain ⟨t,path,ready,_⟩ := to_menu_frame h pc state ht lo hi data
+  exact ⟨t,path,ready⟩
+
+#print axioms to_menu_frame
 #print axioms to_menu
 #print axioms prices
 end Alias29.U2752.Signer.Scan.RingRows
