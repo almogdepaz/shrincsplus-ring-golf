@@ -93,6 +93,21 @@ answer, both final words and the exit result. The runner must use SHA-256
 on exactly the HASH query bytes, report counters and registers as JSON,
 and end each log line with the hex request and answer.
 
+### Guard row degree
+
+The signer uses radix 135 for the first unary step after the seed in
+row 45. The serial stores `e + 1` in bits 8 through 13. The seed has
+lane 36, so that step has lane 35 and zero-based `e = 34`. Subsequent
+steps use radix 131.
+
+In the [verifier](../src/VerifierImagePath.lean), the inherited setup
+includes 256 in x29 and sets x24 to x29 plus 34 times 256. The unary
+loop decrements x28 before comparing it with x24, then uses the same
+x28 in the packet. The verifier starts partway down the chain. For
+guard digit 22 it starts at lane 35 and uses 135 once. For digit 21
+it starts at lane 34 and uses 131 throughout. The checker exercises
+both cases with the default message and salts 13 and 24.
+
 ## Scope of the checks
 
 Lean proves image validity, size, table placement and execution of the
