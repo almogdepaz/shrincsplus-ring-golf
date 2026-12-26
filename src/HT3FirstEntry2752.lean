@@ -176,19 +176,32 @@ def result (endPC : Word) (s u : MachineState) (a : BitVec 256) (cost : ExecCost
   u.pc = endPC ∧ Stored s u a ∧ cost.steps ≤ 61149 ∧ cost.cycles ≤ 61296 ∧
     cost.blocks = 1 ∧ cost.calls = 1
 
-private theorem run (c : TopCall.Code im b) (pc : s.pc = b + 0x10)
+theorem exact_run (c : TopCall.Code im b) (pc : s.pc = b + 0x10)
     (tip : CodeAt im p TopHash.code)
     (init : ∀ {t : MachineState}, t.pc = b + 0x34 →
       ∃ v k z, Steps im t k z v ∧ k ≤ z ∧ z ≤ 61078 ∧ First p t v) :
-    SimRun im s (hQuery (TopHash.packet (words s))) 61149 (result (p+308) s) := by
+    ∃ i j, i ≤ 61149 ∧ j ≤ 61296 ∧
+      SimRun im s (hQuery (TopHash.packet (words s))) i
+        (fun u a cost => (u.pc = p+308 ∧ Stored s u a) ∧ cost = ⟨i,j,1,1⟩) := by
   obtain ⟨t, setup, port⟩ := c.ports pc
   obtain ⟨v, k, z, run, kz, bound, e⟩ := init port.pc
   obtain ⟨space, md, nonce, _⟩ := data e
   have h := (ready port e).saved tip e.here space (m := 1) (by unfold Fits; decide) md
   rw [request port e, nonce] at h
-  refine (SimRun.steps_then (setup.trans run) h).conseq (by omega) ?_
+  refine ⟨9+k+62,9+z+209,by omega,by omega,
+    (SimRun.steps_then (setup.trans run) h).conseq le_rfl ?_⟩
   rintro u a cost ⟨_, ⟨here, saved, rfl⟩, _, rfl⟩ _
-  refine ⟨here, stored port e saved, ?_, ?_, rfl, rfl⟩ <;> simp only [ExecCost.add] <;> omega
+  exact ⟨⟨here,stored port e saved⟩,rfl⟩
+
+private theorem run (c : TopCall.Code im b) (pc : s.pc = b + 0x10)
+    (tip : CodeAt im p TopHash.code)
+    (init : ∀ {t : MachineState}, t.pc = b + 0x34 →
+      ∃ v k z, Steps im t k z v ∧ k ≤ z ∧ z ≤ 61078 ∧ First p t v) :
+    SimRun im s (hQuery (TopHash.packet (words s))) 61149 (result (p+308) s) := by
+  obtain ⟨i,j,hi,hj,r⟩ := exact_run c pc tip init
+  refine r.conseq hi ?_
+  rintro u a cost ⟨⟨here,saved⟩,rfl⟩ _
+  exact ⟨here,saved,hi,hj,rfl,rfl⟩
 
 theorem keygen (pc : s.pc = 0x1158) :
     SimRun Keygen.Image2752.image s (hQuery (TopHash.packet (words s))) 61149
