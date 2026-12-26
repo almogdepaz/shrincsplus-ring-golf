@@ -3074,6 +3074,7 @@ globs = [
   "SignOwnerFrameRows",
   "SignOwnerHead",
   "SignOwnerInnerRows",
+  "SignOwnerLastVisit",
   "SignOwnerMenuStorage",
   "SignOwnerNeighbors",
   "SignOwnerOffer",
