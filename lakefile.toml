@@ -4231,6 +4231,7 @@ globs = [
   "Uniform2752QuietExCnt",
   "Uniform2752QuietExSum",
   "Uniform2752QuietExcl",
+  "Uniform2752QuietFeeSum",
   "Uniform2752QuietFinal",
   "Uniform2752QuietInduct",
   "Uniform2752QuietInject",
