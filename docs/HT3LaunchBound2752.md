@@ -62,3 +62,21 @@ Given `Middle`, `keygen_blocks` bounds the loader execution by
 or traversal. It does not prove that the traversal reaches one of
 these tails within a specified budget. The cycle limit and moment
 estimate are also separate.
+
+## Resuming after the first parent insertion
+
+[HT3LaunchInsertBound2752](../src/HT3LaunchInsertBound2752.lean)
+moves the start of the remaining traversal to `0x13c4` in keygen.
+[Loaded.first_insert](HT3LaunchInsert2752.md) executes the first
+right draw and parent insertion with the same answer function as
+the loader. It establishes `FirstInsertion` and charges two blocks.
+The comparison requires no separate premise on the first partner,
+HASH input or scan.
+
+`AfterInsert sk h budget` requires the run from that resume point
+and the cost of its chosen tail to fit in `budget`. The tail still
+refers to the original loaded state, so all six cases remain
+available, including the frame-4 batch. `AfterInsert.middle` gives
+`Middle sk h (2 + budget)`. Thus `keygen_insert_blocks` bounds the
+whole keygen execution by **380,726 + budget** for any fuel.
+The run from the resume point to a verified tail remains conditional.
