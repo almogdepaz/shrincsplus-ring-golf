@@ -176,6 +176,8 @@ The revised [note](Uniform2754WorkerThreeTrialMean.md) states the margins row by
 
 Rp, the paid terminal with the late projection, is conditional on FourReceipt's terminal hypotheses. §5.1 removes that dependence if the late projection bound is available: with it, cases 13 and 16E fit after adding 8 to L and M (margins ≥ 15 and ≥ 88). Case 16E also fits the wider bound with the 92 tail (margin 135). The 1150 ceiling relaxes the cited 1,089.996.
 
+A further revision states what each fallback rests on. Rp needs the paid rows, the paper terminal rows for loads 6–28, and the repaired `Current`. Ra and Rw need the two separate unproved bookings, warm 951.624 and terminal 117.578906, together with the repaired `Current` and the late projection. That projection is 1,139,739,434/2^20 = 665,816,948 + 89,133,172 + 384,789,314 ticks. The referee found no error in it, but it rests on two unrefereed paper proofs (direct and projected) and on `weightedIncompleteClosed`, which does not yet build from a fresh clone of main. A referee confirmed the paid substitution (1,382,519,568; F = 1,064.010591209), and the Walk stage transcript gives 16,806 for loads 3–5. Case 13's ceilings are L ≤ 21,309 and M ≤ 40,326, with +1 and +4 keeping M − L = 19,020 so that P = 186 is reused.
+
 **Ring trace revision, evening of 26 December.** The revised [ring trace](Uniform2754WorkerThreeRingTrace.md) adds:
 - the memory layout;
 - explicit bit slices for G1 (j < 46, i < 2049, e ≤ 34);
