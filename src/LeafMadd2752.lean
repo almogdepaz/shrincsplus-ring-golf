@@ -1,4 +1,4 @@
-import LeafPolyCode2752
+import LeafPlacement2752
 
 /-! Word-level operation of the two HT3 multiply-add sites, including
 both equal-cost correction paths and the return through x31. -/
@@ -48,45 +48,47 @@ shrincs_block splitPart := symRun {} ((maddCode.drop 16).take 18) 0x1000 18
 shrincs_block fixPart := symRun {} ((maddCode.drop 34).take 5) 0x1000 5
 shrincs_block packPart := symRun {} ((maddCode.drop 40).take 5) 0x1000 5
 
-variable {sign : Bool} {s : MachineState}
+variable {sign : Bool} {site : Site} {s : MachineState}
+
+namespace Site
 
 private theorem back {i : Nat} (w : maddCode[i]? = some 0x000f8067)
-    (pc : s.pc = maddPC sign + BitVec.ofNat 64 (4*i)) :
-    Steps (image sign) s 1 1 (s.setPC (s.getReg .x31 &&& ~~~1#64)) := by
-  have f : fetch (image sign) s = some (.base (.JALR .x0 .x31 0)) :=
-    (CodeAt.fetch_at (madd_at sign) i _ w s pc).trans rfl
+    (pc : s.pc = maddPC site + BitVec.ofNat 64 (4*i)) :
+    Steps (image site) s 1 1 (s.setPC (s.getReg .x31 &&& ~~~1#64)) := by
+  have f : fetch (image site) s = some (.base (.JALR .x0 .x31 0)) :=
+    (CodeAt.fetch_at (madd_at site) i _ w s pc).trans rfl
   refine .step f ?_ (.refl _)
   simp [ordinaryStep, memoryArgumentsValid, memAccess, execInstrBr,
     MachineState.setReg, signExtend12]
 
-private theorem split_run (pc : s.pc = maddPC sign + 64) :
-    ∃ t, Steps (image sign) s 24 30 t ∧ t.pc = s.getReg .x31 &&& ~~~1#64 ∧
+private theorem split_run (pc : s.pc = maddPC site + 64) :
+    ∃ t, Steps (image site) s 24 30 t ∧ t.pc = s.getReg .x31 &&& ~~~1#64 ∧
       RegsPreserved maddRegs s t ∧ t.mem = s.mem ∧
       (t.getReg .x25, acc t) = reduce (acc s) (s.getReg .x26) := by
-  have r := symRun_reloc splitPart rfl (CodeAt.sub (madd_at sign) 16 18 (by decide)) s pc True.intro
+  have r := symRun_reloc splitPart rfl (CodeAt.sub (madd_at site) 16 18 (by decide)) s pc True.intro
   set u := splitPart.res.st.toState s _ with hu
   have regs : RegsPreserved maddRegs s u := SymState.regsPreserved rfl _ _
   have branch : u.pc = (if (u.getReg .x22).ult (s.getReg .x26) then 0x1060#64 else 0x1048#64) +
-      (maddPC sign + 64 - 0x1000#64) := rfl
+      (maddPC site + 64 - 0x1000#64) := rfl
   by_cases h : (u.getReg .x22).ult (s.getReg .x26) = true
-  · have upc : u.pc = maddPC sign + 160 := by
+  · have upc : u.pc = maddPC site + 160 := by
       rw [branch, if_pos h]
       exact bv_reloc_off _ _ _ _ rfl
-    have q := symRun_reloc packPart rfl (CodeAt.sub (madd_at sign) 40 5 (by decide)) u upc True.intro
+    have q := symRun_reloc packPart rfl (CodeAt.sub (madd_at site) 40 5 (by decide)) u upc True.intro
     set v := packPart.res.st.toState u _ with hv
-    have vpc : v.pc = maddPC sign + 180 := bv_reloc_off _ 160 0x1014 180 (by decide)
+    have vpc : v.pc = maddPC site + 180 := bv_reloc_off _ 160 0x1014 180 (by decide)
     have keeps : RegsPreserved maddRegs u v := SymState.regsPreserved rfl _ _
     refine ⟨_, (r.trans q).trans (back (i := 45) rfl vpc), rfl,
       fun x hx => MachineState.getReg_setPC.trans ((keeps x hx).trans (regs x hx)), rfl, ?_⟩
     unfold reduce
     dsimp only
     exact (if_pos h).symm
-  · have upc : u.pc = maddPC sign + 136 := by
+  · have upc : u.pc = maddPC site + 136 := by
       rw [branch, if_neg h]
       exact bv_reloc_off _ _ _ _ rfl
-    have q := symRun_reloc fixPart rfl (CodeAt.sub (madd_at sign) 34 5 (by decide)) u upc True.intro
+    have q := symRun_reloc fixPart rfl (CodeAt.sub (madd_at site) 34 5 (by decide)) u upc True.intro
     set v := fixPart.res.st.toState u _ with hv
-    have vpc : v.pc = maddPC sign + 156 := bv_reloc_off _ 136 0x1014 156 (by decide)
+    have vpc : v.pc = maddPC site + 156 := bv_reloc_off _ 136 0x1014 156 (by decide)
     have keeps : RegsPreserved maddRegs u v := SymState.regsPreserved rfl _ _
     refine ⟨_, (r.trans q).trans (back (i := 39) rfl vpc), rfl,
       fun x hx => MachineState.getReg_setPC.trans ((keeps x hx).trans (regs x hx)), rfl, ?_⟩
@@ -95,17 +97,25 @@ private theorem split_run (pc : s.pc = maddPC sign + 64) :
     exact (if_neg h).symm
 
 /-- Exact cost on every input, including the correction path. -/
-theorem madd_run (pc : s.pc = maddPC sign) :
-    ∃ t, Steps (image sign) s 40 61 t ∧ t.pc = s.getReg .x31 &&& ~~~1#64 ∧
+theorem madd_run (pc : s.pc = maddPC site) :
+    ∃ t, Steps (image site) s 40 61 t ∧ t.pc = s.getReg .x31 &&& ~~~1#64 ∧
       RegsPreserved maddRegs s t ∧ t.mem = s.mem ∧
       (t.getReg .x25, acc t) = madd (acc s) (s.getReg .x19) (addend s) (s.getReg .x26) := by
-  have r := symRun_reloc mulPart rfl (CodeAt.sub (madd_at sign) 0 16 (by decide)) s
+  have r := symRun_reloc mulPart rfl (CodeAt.sub (madd_at site) 0 16 (by decide)) s
     (by rw [pc, BitVec.add_zero]) True.intro
   set u := mulPart.res.st.toState s _ with hu
-  have upc : u.pc = maddPC sign + 64 := bv_reloc_off _ 0 0x1040 64 (by decide)
+  have upc : u.pc = maddPC site + 64 := bv_reloc_off _ 0 0x1040 64 (by decide)
   have regs : RegsPreserved maddRegs s u := SymState.regsPreserved rfl _ _
   obtain ⟨t,q,ret,keeps,mem,data⟩ := split_run upc
   exact ⟨t, r.trans q, ret, fun x hx => (keeps x hx).trans (regs x hx), mem, data⟩
+
+end Site
+
+theorem madd_run (pc : s.pc = maddPC sign) :
+    ∃ t, Steps (image sign) s 40 61 t ∧ t.pc = s.getReg .x31 &&& ~~~1#64 ∧
+      RegsPreserved maddRegs s t ∧ t.mem = s.mem ∧
+      (t.getReg .x25, acc t) = madd (acc s) (s.getReg .x19) (addend s) (s.getReg .x26) :=
+  Site.madd_run (site := .top sign) pc
 
 #print axioms madd_run
 end Alias29.U2752.LeafPoly

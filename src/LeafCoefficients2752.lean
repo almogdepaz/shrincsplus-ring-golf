@@ -35,28 +35,33 @@ private def storeCode := ((coefCode false).drop 9).take 6
 shrincs_block clearPart := symRun {} clearCode 0x1000 4
 shrincs_block storePart := symRun {} storeCode 0x1000 6
 
-variable {sign : Bool} {s : MachineState} {i n k : Nat}
+variable {sign : Bool} {site : Site} {s : MachineState} {i n k : Nat}
 
-private theorem clear (pc : s.pc = coefficient sign) (pos : 0 < n)
+namespace Site
+
+def coefPC (site : Site) (left : Nat) :=
+  if left = 0 then coefficient site + 60 else coefficient site
+
+private theorem clear (pc : s.pc = coefficient site) (pos : 0 < n)
     (endptr : s.getReg .x12 = limb n) :
-    ∃ t, Steps (image sign) s 4 4 t ∧ t.pc = limbPC sign n ∧
+    ∃ t, Steps (image site) s 4 4 t ∧ t.pc = limbPC site n ∧
       RegsPreserved coefRegs s t ∧ t.mem = s.mem ∧ t.getReg .x28 = limb n ∧
       t.getReg .x8 = s.getReg .x8 ∧ t.getReg .x30 = s.getReg .x30 ∧ acc t = (0,0,0) := by
-  have code : CodeAt (image sign) (coefficient sign + 0) clearCode :=
-    CodeAt.sub (coef_at sign) 0 4 (by cases sign <;> decide)
+  have code : CodeAt (image site) (coefficient site + 0) clearCode :=
+    CodeAt.sub (coef_at site) 0 4 (by simp [coef,coefCode])
   have r := symRun_reloc clearPart rfl code s (by rw [pc, add_zero]) True.intro
   rw [limbPC, if_neg (by omega : n ≠ 0)]
   exact ⟨_,r,bv_reloc_off _ 0 0x1010 16 (by decide),SymState.regsPreserved rfl _ _,
     rfl,endptr,rfl,rfl,rfl⟩
 
-private theorem store (pc : s.pc = coefficient sign + 36) (bound : i < 25)
+private theorem store (pc : s.pc = coefficient site + 36) (bound : i < 25)
     (size : k < 25) (ptr : s.getReg .x8 = coeff i)
     (left : s.getReg .x30 = BitVec.ofNat 64 (k+1)) :
-    ∃ t, Steps (image sign) s 6 6 t ∧ t.pc = coefPC sign k ∧
+    ∃ t, Steps (image site) s 6 6 t ∧ t.pc = coefPC site k ∧
       RegsPreserved coefRegs s t ∧ t.getReg .x8 = coeff (i+1) ∧
       t.getReg .x30 = BitVec.ofNat 64 k ∧ t.mem = putCoeff s.mem i (acc s) := by
-  have code : CodeAt (image sign) (coefficient sign + 36) storeCode :=
-    CodeAt.sub (coef_at sign) 9 6 (by cases sign <;> decide)
+  have code : CodeAt (image site) (coefficient site + 36) storeCode :=
+    CodeAt.sub (coef_at site) 9 6 (by simp [coef,coefCode])
   have zero : accessValid (coeff i) 8 = true := by
     simpa using valid_coeff bound (d := 0) (by decide)
   have r := symRun_reloc storePart rfl code s pc (by
@@ -67,7 +72,7 @@ private theorem store (pc : s.pc = coefficient sign + 36) (bound : i < 25)
     exact add_neg_cancel_right _ _
   refine ⟨_,r,?_,SymState.regsPreserved rfl _ _,?_,dec,?_⟩
   · change (if s.getReg .x30 + (-1#64) != 0#64 then 0xfdc#64 else 0x1018#64) +
-      (coefficient sign + 36 - 0x1000#64) = _
+      (coefficient site + 36 - 0x1000#64) = _
     rw [dec, coefPC]
     by_cases h : k = 0
     · subst k
@@ -79,7 +84,7 @@ private theorem store (pc : s.pc = coefficient sign + 36) (bound : i < 25)
         rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at e
         exact h e
       rw [if_pos (bne_iff_ne.mpr ne), if_neg h]
-      cases sign <;> rfl
+      simpa using bv_reloc_off (coefficient site) 36 0xfdc 0 (by decide)
   · change s.getReg .x8 + 24 = _
     rw [ptr, coeff_succ]
   · unfold putCoeff
@@ -103,18 +108,18 @@ private theorem put_outside (hi : i < 25) (m : Mem) (v : Triple) (a : Word)
   rw [putCoeff, if_neg (ne _ (by decide)), if_neg (ne _ (by decide)), if_neg zero]
 
 theorem convert_run (k : Nat) (size : i+k ≤ 25) (pos : 0 < n) (bound : n ≤ 104)
-    (pc : s.pc = coefPC sign k) (ptr : s.getReg .x8 = coeff i)
+    (pc : s.pc = coefPC site k) (ptr : s.getReg .x8 = coeff i)
     (left : s.getReg .x30 = BitVec.ofNat 64 k)
     (endptr : s.getReg .x12 = limb n) (h : Constants s) :
-    ∃ t, Steps (image sign) s ((10+45*n)*k) ((10+66*n)*k) t ∧
-      t.pc = coefficient sign + 60 ∧ RegsPreserved coefRegs s t ∧ t.getReg .x8 = coeff (i+k) ∧
+    ∃ t, Steps (image site) s ((10+45*n)*k) ((10+66*n)*k) t ∧
+      t.pc = coefficient site + 60 ∧ RegsPreserved coefRegs s t ∧ t.getReg .x8 = coeff (i+k) ∧
       (∀ a, OutsideCoeffs a → t.getMem a = s.getMem a) ∧ t.mem = convert n k i s.mem := by
   induction k generalizing s i with
   | zero =>
     rw [Nat.mul_zero, Nat.mul_zero]
     exact ⟨s,.refl _,pc,.refl _ _,ptr,fun _ _ => rfl,rfl⟩
   | succ k ih =>
-    obtain ⟨u,r,upc,ur,um,ui,u8,u30,ua⟩ := clear (sign := sign) pc pos endptr
+    obtain ⟨u,r,upc,ur,um,ui,u8,u30,ua⟩ := clear (site := site) pc pos endptr
     obtain ⟨v,q,vpc,vr,vm,data⟩ := limbs_run n bound upc ui (h.keep ur (by decide))
     obtain ⟨w,y,wpc,wr,w8,w30,wm⟩ := store vpc (by omega : i < 25) (by omega : k < 25)
       ((vr _ (by decide)).trans (u8.trans ptr)) ((vr _ (by decide)).trans (u30.trans left))
@@ -136,6 +141,17 @@ theorem convert_run (k : Nat) (size : i+k ≤ 25) (pos : 0 < n) (bound : n ≤ 1
       exact (vm a ha.1).trans (congrFun um a)
     · rw [ua, um] at data
       rw [out, wm, convert, ← data]
+
+end Site
+
+theorem convert_run (k : Nat) (size : i+k ≤ 25) (pos : 0 < n) (bound : n ≤ 104)
+    (pc : s.pc = coefPC sign k) (ptr : s.getReg .x8 = coeff i)
+    (left : s.getReg .x30 = BitVec.ofNat 64 k)
+    (endptr : s.getReg .x12 = limb n) (h : Constants s) :
+    ∃ t, Steps (image sign) s ((10+45*n)*k) ((10+66*n)*k) t ∧
+      t.pc = coefficient sign + 60 ∧ RegsPreserved coefRegs s t ∧ t.getReg .x8 = coeff (i+k) ∧
+      (∀ a, OutsideCoeffs a → t.getMem a = s.getMem a) ∧ t.mem = convert n k i s.mem :=
+  Site.convert_run (site := .top sign) k size pos bound pc ptr left endptr h
 
 #print axioms convert_run
 end Alias29.U2752.LeafPoly

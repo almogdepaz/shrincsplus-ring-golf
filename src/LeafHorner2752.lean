@@ -18,18 +18,22 @@ def horner (cs : Nat → Triple) (x d : Word) : Nat → Triple → Triple
 def polyRegs : List Reg := [.x16,.x17,.x18,.x30] ++ callRegs
 def polyPC (sign : Bool) := chain sign + 36
 
-variable {sign : Bool} {s t : MachineState} {i : Nat}
+variable {sign : Bool} {site : Site} {s t : MachineState} {i : Nat}
 
 private def readCode := ((chainCode false).drop 9).take 4
 shrincs_block readPart := symRun {} readCode 0x1000 4
 
-private theorem read (pc : s.pc = polyPC sign) (small : i < 25)
+namespace Site
+
+def polyPC (site : Site) := chain site + 36
+
+private theorem read (pc : s.pc = polyPC site) (small : i < 25)
     (ptr : s.getReg .x30 = coeff (i+1)) :
-    ∃ t, Steps (image sign) s 4 4 t ∧ t.pc = callPC sign true ∧
+    ∃ t, Steps (image site) s 4 4 t ∧ t.pc = callPC site true ∧
       RegsPreserved polyRegs s t ∧ t.mem = s.mem ∧
       t.getReg .x30 = coeff i ∧ acc t = acc s ∧ addend t = words s i := by
-  have code : CodeAt (image sign) (polyPC sign) readCode :=
-    CodeAt.sub (chain_at sign) 9 4 (by cases sign <;> decide)
+  have code : CodeAt (image site) (polyPC site) readCode :=
+    CodeAt.sub (chain_at site) 9 4 (by simp [prefixCode,chainCode])
   rw [coeff_succ] at ptr
   have sub (k d : Word) (h : 24 + k = d) : s.getReg .x30 + k = coeff i + d := by
     rw [ptr, BitVec.add_assoc, h]
@@ -52,12 +56,12 @@ private theorem read (pc : s.pc = polyPC sign) (small : i < 25)
   rw [low, mid, high]
   rfl
 
-private theorem branch (pc : s.pc = callPC sign true + 4) (small : i < 25)
+private theorem branch (pc : s.pc = callPC site true + 4) (small : i < 25)
     (ptr : s.getReg .x30 = coeff i) (beg : s.getReg .x29 = 0x5000) :
-    Steps (image sign) s 1 1 (s.setPC (if i = 0 then chain sign + 60 else polyPC sign)) := by
-  have atPc : s.pc = chain sign + 56 := pc.trans (by cases sign <;> rfl)
-  have f : fetch (image sign) s = some (.base (.BNE .x30 .x29 (-20))) :=
-    (CodeAt.fetch_at (chain_at sign) 14 0xffdf16e3 rfl s atPc).trans rfl
+    Steps (image site) s 1 1 (s.setPC (if i = 0 then chain site + 60 else polyPC site)) := by
+  have atPc : s.pc = chain site + 56 := pc.trans (by rw [callPC, if_pos rfl, BitVec.add_assoc]; rfl)
+  have f : fetch (image site) s = some (.base (.BNE .x30 .x29 (-20))) :=
+    (CodeAt.fetch_at (chain_at site) 14 0xffdf16e3 rfl s atPc).trans rfl
   refine .step f ?_ (.refl _)
   rw [classify_sound (m := .branch .ne .x30 .x29 (-20)) rfl, Micro.exec, ptr, beg,
     atPc, CmpOp.eval]
@@ -77,9 +81,9 @@ private theorem branch (pc : s.pc = callPC sign true + 4) (small : i < 25)
 /-- The loop runs on arbitrary memory and returns the exact word
 recurrence, including the effect of every corrected multiply-add. -/
 theorem poly_run (n : Nat) (small : n ≤ 25)
-    (pc : s.pc = if n = 0 then chain sign + 60 else polyPC sign)
+    (pc : s.pc = if n = 0 then chain site + 60 else polyPC site)
     (ptr : s.getReg .x30 = coeff n) (beg : s.getReg .x29 = 0x5000) :
-    ∃ t, Steps (image sign) s (46*n) (67*n) t ∧ t.pc = chain sign + 60 ∧
+    ∃ t, Steps (image site) s (46*n) (67*n) t ∧ t.pc = chain site + 60 ∧
       RegsPreserved polyRegs s t ∧ t.mem = s.mem ∧
       acc t = horner (words s) (s.getReg .x19) (s.getReg .x26) n (acc s) := by
   induction n generalizing s with
@@ -104,6 +108,16 @@ theorem poly_run (n : Nat) (small : n ≤ 25)
       rw [ua, ub, ur .x19 (by decide), ur .x26 (by decide)] at out
       exact congrArg Prod.snd out
     rw [ta, words_eq, wr .x19 (by decide), wr .x26 (by decide), val, horner]
+
+end Site
+
+theorem poly_run (n : Nat) (small : n ≤ 25)
+    (pc : s.pc = if n = 0 then chain sign + 60 else polyPC sign)
+    (ptr : s.getReg .x30 = coeff n) (beg : s.getReg .x29 = 0x5000) :
+    ∃ t, Steps (image sign) s (46*n) (67*n) t ∧ t.pc = chain sign + 60 ∧
+      RegsPreserved polyRegs s t ∧ t.mem = s.mem ∧
+      acc t = horner (words s) (s.getReg .x19) (s.getReg .x26) n (acc s) :=
+  Site.poly_run (site := .top sign) n small pc ptr beg
 
 #print axioms poly_run
 end Alias29.U2752.LeafPoly
