@@ -200,6 +200,8 @@ Still open:
 - the same correspondence for any replacement menu;
 - identifying the result with the screened judge of UpperCuts §5.
 
+A second reading decoded by hand the six-word block before the root HASH and the chain routine, from the instruction words. The block is load-only, with no ECALL. The routine has exactly two HASH sites, 3104 and 3168. Every chain header has low byte 231, set by the menu's miss path before every chain call, so it is distinct from the root's tag-1280 header. A follow-up revision pins the signing ports (8192/64/8256, x5 = 0), the miss stores at 6e3c/6e40, the six loads at 6f80–6f94 and the sole root call at 6fbc. It adds image checks of these words; each of the 112 cold owner entries makes 1 root, 6 pair and 42 unary calls.
+
 **Upper trace and verifier price, referee points answered, evening of 26 December.** The revised notes now cover:
 - the draw and check code slices;
 - the actual `InputWords` and `Loaded`, via `DrawArithmetic.run` from a state shifted past the three row loads;
