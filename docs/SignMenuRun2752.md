@@ -43,7 +43,7 @@ and the first 50 quarter-selector bytes are below 5. The extra byte
 after 616 pairs covers the second lookup at the largest permitted x13
 without any offset-alignment assumption.
 
-`run` exposes the state at `0x6f60` after both lookups. The final root
+`call` exposes the state at `0x6f60` after both lookups. The final root
 uses the actual query over those half records. The two result words
 appear at x8 and x8 + 8 in memory and in registers x15 and x16. The
 32-bit links at x8 + 16 and x8 + 20 identify the two halves selected

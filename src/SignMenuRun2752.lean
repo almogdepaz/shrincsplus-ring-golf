@@ -291,7 +291,7 @@ cache fills. Its link addresses already follow from the entry state. -/
 def rootRequest (g : Args) (s u : MachineState) :=
   Cached.query u g (ptr g s 0) (ptr g s 1)
 
-theorem run (q : Hash) (pc : s.pc = 0x6da8) (p : Ports s)
+theorem call (q : Hash) (pc : s.pc = 0x6da8) (p : Ports s)
     (v : Valid (Cached.args s)) (bounds : Bounds (Cached.args s) s) :
     ∃ u t, Path q s u (halfPrice (Cached.args s) s 0 + halfPrice (Cached.args s) s 1) ∧
       u.pc = 0x6f60 ∧ Path q u t 1 ∧ Returned (Cached.args s) s t ∧
@@ -313,7 +313,7 @@ theorem run (q : Hash) (pc : s.pc = 0x6da8) (p : Ports s)
 theorem priced (q : Hash) (pc : s.pc = 0x6da8) (p : Ports s)
     (v : Valid (Cached.args s)) (bounds : Bounds (Cached.args s) s) :
     PaidSign.Piece image q (Returned (Cached.args s) s) s (price (Cached.args s) s) := by
-  obtain ⟨u,t,head,_,tail,out,_⟩ := run q pc p v bounds
+  obtain ⟨u,t,head,_,tail,out,_⟩ := call q pc p v bounds
   have piece : PaidSign.Piece image q (Returned (Cached.args s) s) s (price (Cached.args s) s + 0) := by
     refine PaidSign.Piece.bind (head.trans tail) ?_
     rintro _ rfl
@@ -344,7 +344,7 @@ theorem piece (q : Hash) (pc : s.pc = 0x6da8) (p : Ports s)
   have := price_cases (Cached.args s) s
   exact ⟨o,path.weaken (by omega) le_rfl⟩
 
-#print axioms run
+#print axioms call
 #print axioms priced
 #print axioms piece
 #print axioms Returned.keeps
