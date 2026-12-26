@@ -75,11 +75,13 @@ def packet (s : MachineState) (j : Nat) : Word :=
   else if j = 3 then s.getReg .x14
   else s.getMem (0x2000 + BitVec.ofNat 64 (8*j))
 
-theorem header_run (pc : s.pc = m.header) (ports : Ports s) :
+/-- The header writes only offsets 0, 16 and 24. In particular the
+tree index at offset 8 survives every HASH setup. -/
+theorem header_tree (pc : s.pc = m.header) (ports : Ports s) :
     ∃ u, Steps m.image s 7 7 u ∧ u.pc = m.header + 28 ∧
       fetch m.image u = some (.base .ECALL) ∧ Ports u ∧ hashArgumentsValid u = true ∧
       hashInput u = mkQuery 1 le_rfl (packet s) ∧ RegsPreserved [.x15,.x20] s u ∧
-      ∀ a : Word, a.toNat < 0x2000 ∨ 0x2020 ≤ a.toNat → u.getMem a = s.getMem a := by
+      ∀ a : Word, a.toNat < 0x2000 ∨ 0x2020 ≤ a.toNat ∨ a.toNat = 0x2008 → u.getMem a = s.getMem a := by
   have ok : pack.res.obligs s := by
     simp only [Result.obligs, pack.res, Oblig.all, Oblig.holds, Addr.eval, E.eval, ports.input]
     decide
@@ -104,6 +106,14 @@ theorem header_run (pc : s.pc = m.header) (ports : Ports s) :
   · intro a ha
     rw [mem, if_neg (by rintro rfl; revert ha; decide), if_neg (by rintro rfl; revert ha; decide),
       if_neg (by rintro rfl; revert ha; decide)]
+
+theorem header_run (pc : s.pc = m.header) (ports : Ports s) :
+    ∃ u, Steps m.image s 7 7 u ∧ u.pc = m.header + 28 ∧
+      fetch m.image u = some (.base .ECALL) ∧ Ports u ∧ hashArgumentsValid u = true ∧
+      hashInput u = mkQuery 1 le_rfl (packet s) ∧ RegsPreserved [.x15,.x20] s u ∧
+      ∀ a : Word, a.toNat < 0x2000 ∨ 0x2020 ≤ a.toNat → u.getMem a = s.getMem a := by
+  obtain ⟨u, run, here, op, p, valid, query, regs, frame⟩ := header_tree pc ports
+  exact ⟨u, run, here, op, p, valid, query, regs, fun a ha => frame a (by omega)⟩
 
 def live (s : MachineState) (x : BitVec 129) :=
   FoldRound.Represents (s.getReg .x13) (s.getReg .x14) (s.getReg .x15) x
