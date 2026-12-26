@@ -41,20 +41,29 @@ theorem Search.descend (r : Search A old decoded p n b s v) :
     tip.entry ((keep.regs _ (by decide)).trans r.base) params,
     fun i hi => (congrFun keep.mem _).trans (r.seek.clear _ count i hi)⟩
 
-theorem Search.first (r : Search A old decoded p n b s v) (q : Hash)
+/-- Retain the exact first tip and HASH root setup so that later
+descents can reuse the installed neighboring frames. -/
+structure FirstTrace (A : Word → Prop) (old decoded : MachineState) (p : Place)
+    (n b : Nat) (q : Hash) (s v t : MachineState) : Prop
+    extends First A old decoded p n b q s v t where
+  trace : ∃ w u, Steps image v (Route.height p).descent (Route.height p).descent w ∧ TopSeek.Kept v w ∧
+    Owner.FirstVisit (Route.height p) s w ∧
+    OwnerMenu.Result q w u t (Route.height p).tip (Route.height p).firstFrame (Route.height p).firstList 0
+
+theorem Search.first_trace (r : Search A old decoded p n b s v) (q : Hash)
     (support : ∀ x, A x → Retained x) :
-    Piece image q (First A old decoded p n b q s v) v 49 := by
+    Piece image q (FirstTrace A old decoded p n b q s v) v 49 := by
   obtain ⟨w,step,keep,start⟩ := r.descend
   have prior := r.toSaved.move (t := w) (fun x _ => congrFun keep.mem x) start.entry.ports.state
   have menu := OwnerMenu.priced q start.entry
   rw [start.price] at menu
-  have paid : Piece image q (First A old decoded p n b q s v) w 49 := by
+  have paid : Piece image q (FirstTrace A old decoded p n b q s v) w 49 := by
     refine PaidSign.Piece.bind (c := 0) menu ?_
     rintro t ⟨u,out⟩
     have number : OwnerTip.read w ((height p).firstFrame+40) = 0 := start.tip.empty.number
     have bound : (height p).count ≤ 64 := by cases height p <;> decide
-    refine ⟨0,.next ⟨out.move start.entry support prior,r,start.resume out,
-      (out.cursor start.entry).trans ((congrFun keep.mem _).trans r.cursor),?_,?_,?_⟩⟩
+    refine ⟨0,.next ⟨⟨out.move start.entry support prior,r,start.resume out,
+      (out.cursor start.entry).trans ((congrFun keep.mem _).trans r.cursor),?_,?_,?_⟩,w,u,step,keep,start,out⟩⟩
     · intro o pos lim
       exact out.clear start.entry (by omega) (by omega)
         (fun i hi => (congrFun keep.mem _).trans (r.seek.clear o lim i hi))
@@ -68,6 +77,12 @@ theorem Search.first (r : Search A old decoded p n b s v) (q : Hash)
         (by unfold MenuMiss.menu o; omega)).trans (congrFun keep.mem x)
   obtain ⟨_,tail⟩ := paid
   exact ⟨_,.steps step tail⟩
+
+theorem Search.first (r : Search A old decoded p n b s v) (q : Hash)
+    (support : ∀ x, A x → Retained x) :
+    Piece image q (First A old decoded p n b q s v) v 49 := by
+  refine PaidSign.Piece.bind (c := 0) (r.first_trace q support) ?_
+  exact fun _ done => ⟨0,.next done.toFirst⟩
 
 theorem First.memory (r : First A old decoded p n b q s v t)
     (stable : Stable P A) (data : P (Bitmap.mem old)) : P (Bitmap.mem t) :=
@@ -102,6 +117,7 @@ theorem to_first (live : Live entry q mark (withMemory entry q P) (n+1) (b+1) st
   exact ⟨0,.next (.inl ⟨d,w,v,hit,last,last.memory stable live.tables.2⟩)⟩
 
 #print axioms Search.descend
+#print axioms Search.first_trace
 #print axioms Search.first
 #print axioms Ring.first
 #print axioms to_first
