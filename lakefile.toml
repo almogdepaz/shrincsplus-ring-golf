@@ -2951,6 +2951,8 @@ globs = [
   "TreeCost2752",
   "TreeDirections",
   "TreeDirectionsSteps",
+  "TreeLeafPrf2752",
+  "TreeLeafSetup2752",
   "TreePrice2752",
   "TreePriceHT1",
   "TreePriceLower",
