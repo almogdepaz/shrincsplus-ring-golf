@@ -2813,6 +2813,7 @@ globs = [
   "SignInitialValid",
   "SignInitialZero",
   "SignLoopTermination",
+  "SignMenuMiss2752",
   "SignPartialStrict",
   "SignPlanOutput",
   "SignReject",
