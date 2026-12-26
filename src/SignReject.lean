@@ -112,6 +112,35 @@ theorem coordinate_failure (pc : s.pc = 0x137c) (ix : s.getReg .x25 = BitVec.ofN
     restore_failure last rfl limit]
   rfl
 
+/-- Continuing after a history rejection restores the live state
+with one more digest on the tape and no additional paid visit. -/
+theorem Live.markedNext (l : Live entry h mark inv (n+1) (k+1) st s)
+    (more : 0 < n) (ix : t.getReg .x25 = BitVec.ofNat 64 (2^25 - n))
+    (keep : ∀ r ∈ [.x2,.x3,.x4,.x8,.x9,.x26,.x27,.x31], t.getReg r = s.getReg r)
+    (mem : ∀ p, Outside p → t.getMem p = s.getMem p) :
+    Live entry h mark inv n (k+1)
+      (st.1, Function.update st.2 (Refresh.pos (2^25) n)
+        (h (SaltWire.index entry h (2^25 - (n+1))))) (tested t (2^25 - n)) := by
+  -- Apply the unmarked tape update to the restored registers at the old index.
+  let u := (restored t).setReg .x25 (s.getReg .x25)
+  have f : Frame s u := by
+    refine ⟨?_, mem⟩
+    intro r hr
+    cases r <;> first | rfl | exact l.target.stride.symm | exact l.target.offset.symm |
+      exact l.target.first.symm | exact absurd hr (by decide) |
+      (refine Eq.trans ?_ (keep _ ?_); rfl; decide)
+  have next := l.more more f
+  have hn := l.fuel.2
+  have eq : 2^25 - n = 2^25 - (n+1) + 1 := by omega
+  rw [eq] at ix ⊢
+  have hd := next.ready.header
+  refine ⟨next.fuel, next.slot, next.paid, next.length, next.tape,
+    ⟨next.ready.pc, ⟨hd.first, hd.m0, hd.m1, hd.m2, hd.m3, hd.pad⟩,
+      next.ready.lo, next.ready.hi, by rw [eq]; exact ix,
+      next.ready.limit⟩, next.target.frame ?_ (fun _ _ => rfl), next.tables⟩
+  intro r hr
+  cases r <;> first | rfl | exact absurd hr (by decide)
+
 /-- The caller supplies exactly the undisturbed scan registers.
 In particular, x28--x30 may be arbitrary at the end of coordinates. -/
 theorem Live.markedSkip (l : Live entry h mark inv (n+1) (k+1) st s)
@@ -123,26 +152,7 @@ theorem Live.markedSkip (l : Live entry h mark inv (n+1) (k+1) st s)
         (h (SaltWire.index entry h (2^25 - (n+1))))))) t 0 := by
   have run := restore_steps pc (Nat.sub_le _ _) ix ((keep _ (by decide)).trans l.ready.limit)
   by_cases more : 0 < n
-  · -- Apply the unmarked tape update to the restored registers at the old index.
-    let u := (restored t).setReg .x25 (s.getReg .x25)
-    have f : Frame s u := by
-      refine ⟨?_, mem⟩
-      intro r hr
-      cases r <;> first | rfl | exact l.target.stride.symm | exact l.target.offset.symm |
-        exact l.target.first.symm | exact absurd hr (by decide) |
-        (refine Eq.trans ?_ (keep _ ?_); rfl; decide)
-    have next := l.more more f
-    have hn := l.fuel.2
-    have eq : 2^25 - n = 2^25 - (n+1) + 1 := by omega
-    rw [eq] at ix run
-    refine ⟨_, .steps run (.next ?_)⟩
-    have hd := next.ready.header
-    refine ⟨next.fuel, next.slot, next.paid, next.length, next.tape,
-      ⟨next.ready.pc, ⟨hd.first, hd.m0, hd.m1, hd.m2, hd.m3, hd.pad⟩,
-        next.ready.lo, next.ready.hi, by rw [eq]; exact ix,
-        next.ready.limit⟩, next.target.frame ?_ (fun _ _ => rfl), next.tables⟩
-    intro r hr
-    cases r <;> first | rfl | exact absurd hr (by decide)
+  · exact ⟨_,.steps run (.next (l.markedNext more ix keep mem))⟩
   · have last : (tested t (2^25 - n)).pc = 0x136c := if_neg (by omega)
     refine ⟨10, .steps (o := 3) run ?_⟩
     exact (reject (h := h) last).bind (b' := 0) (o' := 0) (fun _ no => no.elim)
