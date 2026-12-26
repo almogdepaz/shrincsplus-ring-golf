@@ -2120,6 +2120,7 @@ globs = [
   "HT3FrameRows2752",
   "HT3Frames2752",
   "HT3Launch2752",
+  "HT3LaunchParentFields2752",
   "HT3LaunchRetained2752",
   "HT3LaunchSigner2752",
   "HT3LaunchStatic2752",
