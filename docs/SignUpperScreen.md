@@ -38,3 +38,18 @@ is 1 and memory is unchanged. On refusal only the word at `0x18f8`
 is incremented. The result is 0 if that new word is below 14 and 4
 otherwise. The proof leaves the earlier offer gate, digit generation,
 and caller's response to those values separate.
+
+## Agreement with valid words
+
+[SignUpperScreened](../src/SignUpperScreened.lean) proves
+`Done.accepted` for each upper layer. If the incoming digits agree
+with a valid word for that layer, x10 returns 1 exactly when the
+word satisfies the existing `Screened` predicate.
+
+`count_eq` relates the actual comparison count to the number of
+starts at zero, including the first HT3 digit. `mask_iff` relates
+the machine mask to `Covers`. For each of the nine final chains and
+each bit position it checks the first visit threshold against
+the model's `cap`. For pairs absent from a chain the threshold
+is clipped to that chain's width. All valid digits in the chain
+are strictly below that width.

@@ -2875,6 +2875,7 @@ globs = [
   "SignTopTokens",
   "SignUpperScreen",
   "SignUpperScreenCode",
+  "SignUpperScreened",
   "SignVisitCounters",
   "SignVisitExample",
   "SignVisitPrefix",
