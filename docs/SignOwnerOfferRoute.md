@@ -112,3 +112,20 @@ after a paid callback because the offer count has decreased.
 scan whenever its cursor is reached. `Plan.of_progress` selects the
 correct tree from the decoded height. The initial invariant, segment
 proofs, accounting bound and both terminal obligations remain inputs.
+
+## Starting after a longer prefix
+
+[SignOwnerPrefix](../src/SignOwnerPrefix.lean) lets a caller start
+the loop after a checked prefix from the first initialized seek.
+`funded_seek` certifies the ring charge and loaded offer credit.
+`Prefix.first` supplies the 49-block first menu case.
+`Prefix.of_frame` accepts a longer piece that retains the control
+words, state registers and visit data. That piece and its frame
+proof must be supplied for any other starting point.
+
+`from_seek` passes the plan both the prefix path and the entire
+paying path. It subtracts the exact ring charge and the actual
+prefix charge. For example, with a 99-block prefix allowance the
+combined ring and prefix bounds are 780,242, 794,073 and 807,392
+for heights four, five and six respectively. Offer hashes are
+accounted separately.
