@@ -145,6 +145,17 @@ holds on unrounded physical histories; the scalar boundary passes with an empty 
 
 ## Status against main, 26 December
 
+**Selection revision and referee items closed, evening of 26 December.** The revised [selection](Uniform2754WorkerThreeSelection.md) answers both items the referee left open.
+- **STOP order:** at a successful nonroot join, every final site call is appended before any STOP, discarded entries included. A second-pass hit skips the HASH; a miss advances END before use. STOP is read after the pointer write and the USED update on both paths (HT3 PCs 5d60–5d78).
+- **Owner tips:** each completed entry emits exactly one tag-1280 `Root.packet` HASH (at 6fbc), even after two hits. Chain calls are a separate kind.
+
+This removes the abstract menu premise for the concrete code, under the cache invariant of LowerInputs §3.2. The image checker covers all 11,946 first-walk occurrences, 112 owner roots among them.
+
+Still open:
+- requests never made, which need the separate probability argument;
+- the same correspondence for any replacement menu;
+- identifying the result with the screened judge of UpperCuts §5.
+
 **Upper trace and verifier price, referee points answered, evening of 26 December.** The revised notes now cover:
 - the draw and check code slices;
 - the actual `InputWords` and `Loaded`, via `DrawArithmetic.run` from a state shifted past the three row loads;
