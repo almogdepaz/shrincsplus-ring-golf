@@ -3041,6 +3041,7 @@ globs = [
   "SignPackWire",
   "SignPartialStrict",
   "SignPathAdvance",
+  "SignPathCursor",
   "SignPathDispatch",
   "SignPathHandoff",
   "SignPathReturn",
