@@ -38,6 +38,17 @@ theorem Output.high_nat (out : Output s t w p) (fits : (field s).toNat < 2^(64+w
     Nat.mod_eq_of_lt ((Nat.div_lt_iff_lt_mul (by positivity : 0 < (2 : Nat)^w)).mpr
       (by rw [← pow_add]; exact fits))]
 
+theorem changeAt_bit (s : MachineState) (lim : w < 128) (hp : p ≤ 21032)
+    (hj : j < 354) (hi : i < 64) :
+    (changeAt s w p (word (8*j))).getLsbD i =
+      if p ≤ 64*j+i ∧ 64*j+i < p+w then (field s).getLsbD (64*j+i-p) else false := by
+  rw [changeAt]
+  split
+  · rw [if_neg (by omega : ¬(p ≤ 64*j+i ∧ 64*j+i < p+w))]
+    rw [show (0 : Word) = 0#64 from rfl, BitVec.getLsbD_zero]
+  · rw [patch_bit _ _ hp hj hi, low_bit s lim]
+    split_ifs <;> first | rfl | omega
+
 /-- The OR uses the input field at exactly the requested bit positions.
 A caller with the prior bits there cleared obtains ordinary insertion. -/
 theorem Output.bit (out : Output s t w p) (lim : w < 128) (hp : p ≤ 21032)
@@ -45,12 +56,7 @@ theorem Output.bit (out : Output s t w p) (lim : w < 128) (hp : p ≤ 21032)
     (t.getMem (word (8*j))).getLsbD i =
       ((s.getMem (word (8*j))).getLsbD i ||
         if p ≤ 64*j+i ∧ 64*j+i < p+w then (field s).getLsbD (64*j+i-p) else false) := by
-  rw [out.mem, BitVec.getLsbD_or, changeAt]
-  split
-  · rw [if_neg (by omega : ¬(p ≤ 64*j+i ∧ 64*j+i < p+w))]
-    rw [show (0 : Word) = 0#64 from rfl, BitVec.getLsbD_zero]
-  · rw [patch_bit _ _ hp hj hi, low_bit s lim]
-    split_ifs <;> first | rfl | omega
+  rw [out.mem, BitVec.getLsbD_or, changeAt_bit s lim hp hj hi]
 
 theorem run (pc : s.pc = 0x68e4) (h : room s) (width : (s.getReg .x6).toNat = w)
     (lim : w < 128) (skip : w ≠ 64) (pos : (s.getReg .x4).toNat = p+w)

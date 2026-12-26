@@ -10,7 +10,11 @@ The namespace is `Alias29.U2752.Signer.PackDigit`.
 width `w`, the field divided by `2^w` must be below x7. The old
 accumulator times x7 plus this digit must fit in 1,664 bits. The
 result returns to x31, with that exact accumulator value and the
-OR updates to the low strip. `Return.frame` gives unchanged memory
+OR updates to the low strip. `Return.bit` identifies the new bit at each
+position in the designated interval as the OR of the original bit and
+the corresponding field bit. All other positions in the signature stay
+unchanged. `Return.digit` certifies that the high digit was below x7.
+`Return.frame` gives unchanged memory
 outside the signature and the accumulator. The cycle count is the
 split and insertion price plus 394. The instruction count adds 238.
 

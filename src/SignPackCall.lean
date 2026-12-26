@@ -23,6 +23,7 @@ structure Return (s t : MachineState) (w p : Nat) : Prop where
   cursor : t.getReg .x4 = s.getReg .x4 - s.getReg .x6
   value : PackHorner.high t = nextHigh s w
   carry : t.getReg .x14 = 0
+  digit : (field s).toNat / 2^w < (s.getReg .x7).toNat
   low : ∀ a : Word, a.toNat < 0x72000 ∨ 0x720d0 ≤ a.toNat →
     t.getMem a = s.getMem a ||| changeAt s w p a
 
@@ -31,6 +32,16 @@ theorem Return.frame (out : Return s t w p) (lo : 640 ≤ p) (hi : p ≤ 21032)
     (away : a.toNat < 0x72000 ∨ 0x720d0 ≤ a.toNat) : t.getMem a = s.getMem a := by
   rw [out.low a away, changeAt, Insert.patch_zero lo hi _ _ _ outside, ite_self]
   exact BitVec.or_zero
+
+/-- The returned strip has the same low-bit update as the intermediate
+state at Horner entry. The accumulator stores are disjoint. -/
+theorem Return.bit {i j : Nat} (out : Return s t w p) (lim : w < 128) (hp : p ≤ 21032)
+    (hj : j < 354) (hi : i < 64) :
+    (t.getMem (word (8*j))).getLsbD i =
+      ((s.getMem (word (8*j))).getLsbD i ||
+        if p ≤ 64*j+i ∧ 64*j+i < p+w then (field s).getLsbD (64*j+i-p) else false) := by
+  have low : (word (8*j)).toNat < 0x72000 := by rw [nat_word (by omega)]; omega
+  rw [out.low _ (.inl low), BitVec.getLsbD_or, changeAt_bit s lim hp hj hi]
 
 theorem Output.update (out : Output s u w p) (lo : 640 ≤ p) (hi : p ≤ 21032)
     (fit : (field s).toNat < 2^(64+w)) :
@@ -42,11 +53,13 @@ theorem Output.update (out : Output s u w p) (lo : 640 ≤ p) (hi : p ≤ 21032)
 
 theorem returned (out : Output s u w p) (done : PackHorner.Done u t)
     (width : (s.getReg .x6).toNat = w) (pos : (s.getReg .x4).toNat = p+w)
-    (lo : 640 ≤ p) (hi : p ≤ 21032) (fit : (field s).toNat < 2^(64+w)) :
+    (lo : 640 ≤ p) (hi : p ≤ 21032) (fit : (field s).toNat < 2^(64+w))
+    (digit : (field s).toNat / 2^w < (s.getReg .x7).toNat) :
     Return s t w p := by
   refine ⟨done.pc.trans (out.regs .x31 (by decide)), out.regs.trans ?_,
     (done.regs .x3 (by decide)).trans out.fields, ?_,
-    done.value.trans (out.update lo hi fit), done.carry, fun a ha => (done.frame a ha).trans (out.mem a)⟩
+    done.value.trans (out.update lo hi fit), done.carry, digit,
+    fun a ha => (done.frame a ha).trans (out.mem a)⟩
   · intro r hr
     apply done.regs
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -74,7 +87,7 @@ theorem success (pc : s.pc = 0x68e4) (h : room s) (width : (s.getReg .x6).toNat 
     (by rw [out.high_nat fit, out.regs .x7 (by decide)]; exact digit)
     (by rw [out.update lo hi fit]; exact capacity)
     (by rw [out.regs .x31 (by decide)]; exact link)
-  exact ⟨_, a.trans b, returned out done width pos lo hi fit⟩
+  exact ⟨_, a.trans b, returned out done width pos lo hi fit digit⟩
 
 theorem cost_le (w p : Nat) : cost w p ≤ 38 := by
   unfold cost splitCost Insert.cost
@@ -108,7 +121,9 @@ theorem checkedCall (s : MachineState) (pc : s.pc = 0x68e4)
     · by_cases cap : PackHorner.update u < 2^(64*26)
       · obtain ⟨t,q,done⟩ := PackHorner.run out.pc b z digit cap
           (by rw [out.regs .x31 (by decide)]; exact link)
-        have ans := returned out done rfl pos lo hi fit
+        have ans := returned out done rfl pos lo hi fit (by
+          rw [out.high_nat fit, out.regs .x7 (by decide)] at digit
+          exact digit)
         exact ⟨_,_,_,r.trans q, by omega, by omega, ans.regs .x1 (by decide),
           .inr ⟨_,_,rfl,pos,lo,hi,ans⟩⟩
       · obtain ⟨t,q,fail,_,_,written⟩ := PackHorner.overflow out.pc b z digit (not_lt.mp cap)
@@ -140,6 +155,7 @@ theorem call (s : MachineState) (pc : s.pc = 0x68e4)
   · exact .inr ⟨out.pc, out.fields, out.cursor,
       fun x hx => out.regs x (List.mem_cons.mpr (.inr hx))⟩
 
+#print axioms Return.bit
 #print axioms checkedCall
 #print axioms success
 #print axioms call
