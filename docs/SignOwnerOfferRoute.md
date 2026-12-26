@@ -94,3 +94,21 @@ the beginning of the paying visit, with its measured block count.
 obligations to give `VisitData.Remaining`. The lower leaf and search
 proofs, first-pass owner search, budgets, retry correspondence and
 successful opening are still required.
+
+## First-pass steps
+
+[SignOwnerProgress](../src/SignOwnerProgress.lean) reduces the owner
+search to a finite sequence of individual segments. For each segment
+`Progress` demands a checked piece with one of three outcomes.
+
+* Reach the offer or miss instruction, with the candidate validity
+  and resumption facts needed at a paid offer.
+* Enter the second pass with a `Batch.Ready` cursor.
+* Continue the first pass with a strictly smaller natural rank.
+
+The rank permits zero-block control paths. A new rank is allowed
+after a paid callback because the offer count has decreased.
+`Progress.search` composes these pieces and runs the second-pass
+scan whenever its cursor is reached. `Plan.of_progress` selects the
+correct tree from the decoded height. The initial invariant, segment
+proofs, accounting bound and both terminal obligations remain inputs.
