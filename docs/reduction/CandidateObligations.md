@@ -145,6 +145,27 @@ holds on unrounded physical histories; the scalar boundary passes with an empty 
 
 ## Status against main, 26 December
 
+**Ring trace revision, evening of 26 December.** The revised [ring trace](Uniform2754WorkerThreeRingTrace.md) adds:
+- the memory layout;
+- explicit bit slices for G1 (j < 46, i < 2049, e ≤ 34);
+- G3 recovering ⌊i/2⌋ rather than parity, and G4 recovering p and the ordered children;
+- message low byte 3;
+- the no-RET proof via `symRun_reloc` before and after;
+- the address and PC maps.
+
+A new image checker, [RingImage](scripts/Uniform2754WorkerThreeRingImage.py), covers:
+- all 231 ring words and both merges;
+- 255 synthetic starts through PC 8280;
+- 144 owner cases;
+- 23 guard values;
+- 140,313 ordered requests.
+
+Still open:
+- that these states are reached from a valid signature;
+- the remaining §3.3 implications;
+- release;
+- the signing and payment laws.
+
 **Quiet survivor link proved, evening of 26 December.** `quietSurvivorLink k : QuietSurvivorLink k` is now a theorem with no hypotheses (`Uniform2752QuietAssemble`). With it, `quietHistoryCard_eleven_proved` gives the history-card bound `S.card ≤ 39/40 · (width k − 1) · 2^44` for every `QuietHistory k z 11 S`, with standard axioms, built clean in the full tree. The chain is the `Uniform2752Quiet*` files:
 - the dark-survival DP (`ndp_survivors_le_max`);
 - the start counts (`QuietStart`, `cntSil_start`);
