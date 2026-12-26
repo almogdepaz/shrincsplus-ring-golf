@@ -145,6 +145,14 @@ holds on unrounded physical histories; the scalar boundary passes with an empty 
 
 ## Status against main, 26 December
 
+**Upper inputs revision, evening of 26 December.** The revised [upper inputs](Uniform2754WorkerThreeUpperInputs.md) adds instruction-level traces of the count, half and seek loops, the upper callback PCs, the lower-field replays and the count-bank write checks. It also spells out the bucket, half, count and replay induction, with p < 412·2^28 taken from the paid fields. Its image checker covers:
+- 16 PCs and 35 manifest labels;
+- 130 inherited and 26 startup words;
+- 6,352 count stores;
+- all 5,062 offer gate, adjust and refuse exits, and 96 madd calls.
+
+The assumptions are unchanged: fixed h, the local entry and paid prefix, fuel, and selection. A referee read is in progress.
+
 **Late projection refereed, evening of 26 December.** A referee found no error in the [late projection](Uniform2754WorkerThreeLateProjection.md). Its §§1–2 and the final ceiling match `sharedCharge`, `packedReceipt`, `packedCost`, `leafFactor`, `Shared` and the 447 tariff keys on main. §3 (plan construction) and `Shared.census_sum` are with the referee now. The note's new `--export` writes the 50 integer plans and 447 prices (sum 89,133,172) for the Lean generators. To use 89,133,172 in Lean still needs a projection theorem over those rows: `weightedLateAt` fixes P at 89,609,654 through `DpSharedRows`, whose 25 generated files were regenerated and match the public manifest.
 
 **Lower descent: referee gaps closed, evening of 26 December.** A referee checked the revised [lower descent](Uniform2754WorkerThreeLowerDescent.md).
