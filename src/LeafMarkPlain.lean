@@ -46,9 +46,10 @@ private theorem call (op : fetch m.image s = some (.base .ECALL))
   rfl
 
 /-- The packet and answer scratch, plus the two mark regions in the
-signer. The endpoint array is separate. -/
+signer. The tree index inside the packet is preserved.
+The endpoint array is separate. -/
 def Outside (m : Mode) (a : Word) :=
-  (a.toNat < 0x2000 ∨ 0x2060 ≤ a.toNat) ∧
+  (a.toNat < 0x2000 ∨ 0x2060 ≤ a.toNat ∨ a.toNat = 0x2008) ∧
   (m = .sign → (a.toNat < 0x830000 ∨ 0x830000 + 16*389340 ≤ a.toNat) ∧
     (a.toNat < 0xe40000 ∨ 0xe40000 + 4*389340 ≤ a.toNat))
 
@@ -84,7 +85,7 @@ private theorem one (ready : Ready m s f d k) (hf : f < 412)
   have ports : Ports r := ⟨(before _ (by decide)).trans ready.ports.mode,
     (before _ (by decide)).trans ready.ports.input, (before _ (by decide)).trans ready.ports.len,
     (before _ (by decide)).trans ready.ports.output, (before _ (by decide)).trans ready.ports.radix⟩
-  obtain ⟨q, rq, pq, op, ports', valid, query, qr, mq⟩ := header_run pr ports
+  obtain ⟨q, rq, pq, op, ports', valid, query, qr, mq⟩ := header_tree pr ports
   have blocks : (hashInput q).blocks = 1 := by rw [query, mkQuery_blocks]
   obtain ⟨v, qv, pv, step, _, rv, mv⟩ := answer_run pq ports' (h (hashInput q))
   have all := ((ordinary ((wb.trans br).trans rq)).trans

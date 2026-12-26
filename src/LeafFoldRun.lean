@@ -63,7 +63,7 @@ theorem one (i : Fin 9) (ready : Ready m s f (13+i.val) k)
   have ports : Ports u := ⟨(beforePack _ (by decide)).trans ready.ports.mode,
     (beforePack _ (by decide)).trans ready.ports.input, (beforePack _ (by decide)).trans ready.ports.len,
     (beforePack _ (by decide)).trans ready.ports.output, (beforePack _ (by decide)).trans ready.ports.radix⟩
-  obtain ⟨q, uq, pq, op, ports', valid, query, qr, mq⟩ := header_run pu ports
+  obtain ⟨q, uq, pq, op, ports', valid, query, qr, mq⟩ := header_tree pu ports
   have blocks : (hashInput q).blocks = 1 := by rw [query, mkQuery_blocks]
   obtain ⟨v, qv, pv, step, _, rv, mv⟩ := answer_run pq ports' (h (hashInput q))
   have run : Runs m h s v (roundSteps m i k) (roundCycles m i k) 1 := by
