@@ -24,21 +24,21 @@ theorem initial_data (input : ShrincsGolf.Input images2752.sizes .sign) :
   simp only [db]
   exact hm
 
-private def block (x : Nat) : List (BitVec 8) :=
+def dataBlock (x : Nat) : List (BitVec 8) :=
   List.ofFn fun i : Fin 256 => BitVec.ofNat 8 (x >>> (8 * i.val))
 
-private theorem block_get (xs : List Nat) (b j : Nat) (hb : b < xs.length) (hj : j < 256) :
-    (xs.flatMap block)[256*b+j]? = some (BitVec.ofNat 8 (xs[b] >>> (8*j))) := by
+theorem dataBlock_get (xs : List Nat) (b j : Nat) (hb : b < xs.length) (hj : j < 256) :
+    (xs.flatMap dataBlock)[256*b+j]? = some (BitVec.ofNat 8 (xs[b] >>> (8*j))) := by
   induction xs generalizing b with
   | nil => simp at hb
   | cons x xs ih =>
-    have len : (block x).length = 256 := List.length_ofFn
+    have len : (dataBlock x).length = 256 := List.length_ofFn
     simp only [List.length_cons] at hb
     rw [List.flatMap_cons]
     cases b with
     | zero =>
       rw [Nat.mul_zero, Nat.zero_add, List.getElem?_append_left (by omega),
-        block, List.getElem?_ofFn, dif_pos hj]
+        dataBlock, List.getElem?_ofFn, dif_pos hj]
       rfl
     | succ b =>
       rw [List.getElem?_append_right (by omega), len,
@@ -53,8 +53,8 @@ private theorem prefix_of_words (xs : List Nat)
     (words : ∀ b : Nat, ∀ hb : b < 83, ∀ k : Nat, k < 64 → 64*b+k < 5265 →
       BitVec.ofNat 32 (xs[b]'(Nat.lt_of_lt_of_le hb size) >>> (32*k)) =
         BitVec.ofNat 32 (Alias29.Images.lutWord (64*b+k)))
-    (len : (xs.flatMap block).length = 40960) :
-    (xs.flatMap block).take 21060 = lut := by
+    (len : (xs.flatMap dataBlock).length = 40960) :
+    (xs.flatMap dataBlock).take 21060 = lut := by
   unfold lut
   apply List.ext_getElem
   · rw [List.length_take, List.length_ofFn, len]; rfl
@@ -62,7 +62,7 @@ private theorem prefix_of_words (xs : List Nat)
   rw [List.length_ofFn] at hi'
   have w := words (i/256) (by omega) (i/4%64) (by omega) (by omega)
   rw [show 64*(i/256)+i/4%64 = i/4 by omega] at w
-  have h := block_get xs (i/256) (i%256) (by omega) (by omega)
+  have h := dataBlock_get xs (i/256) (i%256) (by omega) (by omega)
   rw [show 256*(i/256)+i%256=i by omega, List.getElem?_eq_getElem (by omega)] at h
   rw [List.getElem_take, Option.some.inj h, List.getElem_ofFn, ← w]
   apply BitVec.eq_of_getLsbD_eq

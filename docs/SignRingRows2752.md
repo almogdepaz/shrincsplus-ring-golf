@@ -38,3 +38,38 @@ of the packed word at 5184 + 8*j. These words are preserved.
 Each call consumes one block. `commit` checks the three output
 limbs stored per column. No semantic identification of the labels,
 metadata construction or complete signer cost bound is claimed.
+
+## From ring entry to menu clear
+
+[SignRingToMenu](../src/SignRingToMenu.lean) composes
+[metadata setup](SignStoreRingMeta.md), the 44 rows above and the
+[row 2 copies](SignRingRow2.md). Given x2 = `0x18d0`, height d at
+4376 and the cap bytes, `to_menu` runs the signing image from
+`0x69cc` to `0x6d8c` with any fixed HASH function. At menu clear,
+x26 holds the owner count, and the retry words, history bitmaps and
+saved state words from `0x18d0` through `0x1920` are unchanged.
+`MenuReady.copies` supplies the two copy results relative to the
+state at row 2 exit.
+
+[SignRingCaps2752](../src/SignRingCaps2752.lean) reads the 45
+degree bytes at data offset `0x9d38` using the same block extraction
+lemma as the lookup table. The data block and its indexing lemma
+are now public as `Scan.dataBlock` and `Scan.dataBlock_get`.
+`Caps.loaded` checks every loaded signing input. `from_loaded`
+requires only the six aligned words containing those bytes to be
+unchanged from the loaded state at ring entry. The proof checks the
+degree after the neighboring upper digit is inserted and accounts
+for the separate guard at row 45.
+
+`prices` gives equality with `Uniform2754.Calls.cost (fixed w)`
+for the three widths. These are exact compression counts.
+
+| Height | Owners | Blocks |
+| ---: | ---: | ---: |
+| 4 | 16 | 780,143 |
+| 5 | 32 | 793,974 |
+| 6 | 64 | 807,293 |
+
+The run ends before the first menu instruction. It leaves the
+ordinary instruction and cycle totals existential and does not
+identify the resulting labels with an abstract tree.
