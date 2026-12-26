@@ -30,7 +30,8 @@ contents of the input triple still requires the preceding leaf run.
 run through the [twin scan](TopTwins.md) and
 [partner scan](TopSeek2752.md). Equal cursor and destination pointers
 give a zero-length twin range. The END store changes the end of the
-first list to `0x4bbb70`. The machine then restores the parent at heap
+first list to `0x4bbb70` and leaves START at `0x4bbb50`. Both halves of
+the word are available for the next partner scan. The machine restores the parent at heap
 index 256. On this first draw both ends of the partner range are
 `0x4bbcb8`, the start of sibling 513. No partner slot is read.
 
