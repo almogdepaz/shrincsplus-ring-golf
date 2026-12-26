@@ -57,3 +57,11 @@ including any below field 144. `terminal` bounds cycles and HASH
 operations for every fuel value, even with arbitrary profile and
 field contents. It requires opening readiness only when the
 cursor check passes.
+
+## Profile selection
+
+[SignOwnerProfile](../src/SignOwnerProfile.lean) specializes the
+results to the [cursor schedule](SignerPathWire.md). `profile`
+uses the 32, 31, 31 or 30 earlier path fields of profiles 0 through
+3 and their corresponding owner heights. With that same starting
+cursor and a different height, `wrongHeight` proves rejection.
