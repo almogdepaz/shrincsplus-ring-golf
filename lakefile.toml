@@ -2908,6 +2908,7 @@ globs = [
   "SignOwnerOfferCode",
   "SignOwnerOfferHash",
   "SignOwnerOfferReturn",
+  "SignOwnerOfferRun",
   "SignOwnerSeek",
   "SignPackBits",
   "SignPackCall",
