@@ -3044,6 +3044,7 @@ globs = [
   "SignOwnerPathLoop",
   "SignOwnerPathWalk",
   "SignOwnerRootData",
+  "SignOwnerRootProgress",
   "SignOwnerRootRows",
   "SignOwnerRootSearch",
   "SignOwnerSeek",
