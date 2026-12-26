@@ -228,6 +228,17 @@ A referee read §3.3 against Selection, UpperInputs and SignerSlots. Together th
 
 An independent vacuity audit of the chain found no vacuous statement. This removes `QuietSurvivorLink` as a premise of the history-card bound. A second independent audit read the instantiation of `quietSurvivorLink`. It uses `QuietHistory` and `Models` exactly as defined, with no clause weakened; `.dark` at block 4·b′ gives silence at each step through `atSlot` and `slot`. `quietHistoryCard_eleven_proved` is the HCV2 bound with only `hlink` discharged. `coupledPairCard_eleven` still takes `hlink`, and its proved variant is with the writer.
 
+**Ring and owner descent consolidated.** The ring trace's new [§3.4](Uniform2754WorkerThreeRingTrace.md#34-one-owner-history-at-a-fixed-place) proves on paper, from signer data alone, that the last owner offer is the only one accepted. It also proves that this offer is the same on every successful visit at a fixed p, which gives owner first-good, the carry and owner replay at p together. Selection and SignerSlots now order their premises per invocation, so they no longer defer to each other. Still conditional:
+- agreement on examined packets, and the exclusion of unexamined or other-packet hits;
+- the real-log entry, ticket and delivery for release;
+- the lower descent hypotheses;
+- the same message and salt, and the SignerSlots §7 fields;
+- global log and replay conditions;
+- descent above HT0;
+- prices for exceptional uses.
+
+No probability is booked, and the search and visit induction is not in Lean.
+
 **Selection revision and referee items closed, evening of 26 December.** The revised [selection](Uniform2754WorkerThreeSelection.md) answers both items the referee left open.
 - **STOP order:** at a successful nonroot join, every final site call is appended before any STOP, discarded entries included. A second-pass hit skips the HASH; a miss advances END before use. STOP is read after the pointer write and the USED update on both paths (HT3 PCs 5d60–5d78).
 - **Owner tips:** each completed entry emits exactly one tag-1280 `Root.packet` HASH (at 6fbc), even after two hits. Chain calls are a separate kind.
