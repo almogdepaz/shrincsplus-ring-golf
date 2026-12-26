@@ -2107,6 +2107,7 @@ globs = [
   "HT3Launch2752",
   "HT3LaunchRetained2752",
   "HT3LaunchSigner2752",
+  "HT3LaunchVisits2752",
   "HT3LoopCost2752",
   "HT3LoopFull2752",
   "HT3LoopInput2752",
