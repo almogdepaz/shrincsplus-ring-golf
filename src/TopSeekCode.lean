@@ -1,0 +1,125 @@
+import KeygenImageChecks
+import SignImage2752
+
+/-! Shared HT3 instructions of _read in generators/ht3_image_2752.py.
+Index zero is seek, relative to the first instruction after _frames. -/
+
+namespace Alias29.U2752.TopSeek
+open ShrincsGolf ShrincsGolf.Riscv RiscvZkvm.Rv64
+open ShrincsGolfCandidate.M167_2832.Machine.Rv
+open ShrincsGolfCandidate.S2795.Machine.Base
+set_option autoImplicit false
+set_option maxRecDepth 18000
+set_option maxHeartbeats 1800000
+
+def code : List (BitVec 32) :=
+  [0x00620c63, 0x00426403, 0x00826483, 0x26947863, 0x01026403, 0x0e040863,
+   0x01826683, 0x0016f713, 0x00671793, 0x01026403, 0x00f404b3, 0x0407c793,
+   0x00f40433, 0x01c26803, 0x02081463, 0x0a039063, 0x00048213, 0xfbdff06f,
+   0x00020493, 0x01426203, 0x01826683, 0x0016f713, 0x0404c413, 0x00046803,
+   0x0004ea03, 0x0016da93, 0x005a9a93, 0x015a0a33, 0x00046b03, 0x015b0b33,
+   0x00571a93, 0x015b0b33, 0x00038c63, 0x02c4ea83, 0x055a7263, 0x02c46a83,
+   0x015b6463, 0x000a8b13, 0x018a6a83, 0x03687863, 0x01886b83, 0x02080813,
+   0xff7a9ae3, 0x01022e23, 0x00071863, 0x000a0893, 0xfe080913, 0x0d00006f,
+   0xfe080893, 0x000a0913, 0x0c40006f, 0x00168693, 0x00d22c23, 0x00022e23,
+   0xf29ff06f, 0x00046803, 0x02c46a03, 0x410a0a33, 0x02c4ea83, 0x015a0a33,
+   0x0004ea83, 0x415a0a33, 0x005a5a13, 0x1946f063, 0xf61ff06f]
+
+theorem keygen : CodeAt Keygen.Image2752.image 0x137c code :=
+  CodeAt.sub Keygen.Image2752.tree_at 141 65 (by decide)
+
+theorem signer : CodeAt Signer.image 0x5a3c code :=
+  CodeAt.of_take (by decide) (by decide) (by decide) rfl
+
+def part (i n : Nat) := (code.drop i).take n
+
+shrincs_block rootTest := symRun {} (part 0 1) 0x1000 1
+shrincs_block roomTest := symRun {} (part 1 3) 0x1000 3
+shrincs_block tipTest := symRun {} (part 4 2) 0x1000 2
+shrincs_block children := symRun {} (part 6 9) 0x1000 9
+shrincs_block batchTest := symRun {} (part 15 1) 0x1000 1
+shrincs_block descend := symRun {} (part 16 2) 0x1000 2
+shrincs_block parent := symRun {} (part 18 6) 0x1000 6
+shrincs_block starts := symRun {} (part 24 9) 0x1000 9
+shrincs_block checkDraw := symRun {} (part 33 2) 0x1000 2
+shrincs_block checkEnd := symRun {} (part 35 2) 0x1000 2
+shrincs_block clip := symRun {} (part 37 1) 0x1000 1
+shrincs_block drawLabel := symRun {} (part 38 1) 0x1000 1
+shrincs_block exhausted := symRun {} (part 39 1) 0x1000 1
+shrincs_block compareLabel := symRun {} (part 40 3) 0x1000 3
+shrincs_block putCursor := symRun {} (part 43 2) 0x1000 2
+shrincs_block leftDraw := symRun {} (part 45 3) 0x1000 3
+shrincs_block rightDraw := symRun {} (part 48 3) 0x1000 3
+shrincs_block increment := symRun {} (part 51 4) 0x1000 4
+shrincs_block totals := symRun {} (part 55 9) 0x1000 9
+shrincs_block back := symRun {} (part 64 1) 0x1000 1
+
+def loc (base : Word) (i : Nat) := base + BitVec.ofNat 64 (4*i)
+def out (base : Word) (i : Nat) (r : Result) (s : MachineState) :=
+  r.st.toState s (r.pc.eval s + (loc base i - 0x1000#64))
+
+variable {im : Image} {base : Word} {i n j : Nat} {s t : MachineState} {r : Result}
+
+theorem segment (c : CodeAt im base code)
+    (run : symRun {} (part i n) 0x1000 n = some r)
+    (indep : allPcIndep (part i n) = true) (bound : i+n ≤ 65)
+    (pc : s.pc = loc base i) (valid : r.obligs s) :
+    Steps im s r.steps r.cycles (out base i r s) :=
+  symRun_reloc run indep (CodeAt.sub c i n bound) s pc valid
+
+theorem dest {x : Word} (pc : r.pc.eval s = x)
+    (eq : BitVec.ofNat 64 (4*i) + (x - 0x1000#64) = BitVec.ofNat 64 (4*j)) :
+    (out base i r s).pc = loc base j := by
+  change r.pc.eval s + (loc base i - 0x1000#64) = _
+  rw [pc]
+  exact bv_reloc_off base _ _ _ eq
+
+/-- The only store in _read is to the word containing STEP and CUR. -/
+def scratch : List Reg := [.x4,.x8,.x9,.x13,.x14,.x15,.x16,.x17,.x18,.x20,.x21,.x22,.x23]
+
+structure Kept (s t : MachineState) : Prop where
+  regs : RegsPreserved scratch s t
+  mem : t.mem = s.mem
+
+theorem kept (ok : regFilePreserved scratch r.st.regs = true) (empty : r.st.mem = []) :
+    Kept s (out base i r s) := by
+  refine ⟨SymState.regsPreserved (st := r.st) ok s _, ?_⟩
+  change memEval s r.st.mem = _
+  rw [empty]
+  rfl
+
+theorem Kept.trans {u : MachineState} (a : Kept s t) (b : Kept t u) : Kept s u :=
+  ⟨a.regs.trans b.regs (fun _ h => h) (fun _ h => h), b.mem.trans a.mem⟩
+
+/-- A 64-byte frame or a 32-byte slot, aligned on a doubleword. -/
+def Span (p : Word) (n : Nat) := p.toNat % 8 = 0 ∧ p.toNat + n ≤ MEMORY_BYTES
+
+theorem Span.load {p : Word} {size : Nat} (h : Span p size) (off : Word)
+    (al : off.toNat % 4 = 0) (fit : off.toNat + 4 ≤ size) :
+    accessValid (p + off) 4 = true := by
+  obtain ⟨aligned, bound⟩ := h
+  unfold MEMORY_BYTES at bound
+  have val : (p+off).toNat = p.toNat + off.toNat := by
+    rw [BitVec.toNat_add, Nat.mod_eq_of_lt (by omega)]
+  apply accessValid_of_nat <;> simp only [MEMORY_BYTES, val] <;> omega
+
+def word (s : MachineState) (p : Word) (off : Nat) : Word :=
+  (extractWord32 (s.getMem (p + alignToDword (BitVec.ofNat 64 off)))
+    (byteOffset (BitVec.ofNat 64 off) / 4)).zeroExtend 64
+
+theorem word_eq_getWord32 {p : Word} (align : p.toNat % 8 = 0) (s : MachineState) (off : Nat) :
+    word s p off = (s.getWord32 (p + BitVec.ofNat 64 off)).zeroExtend 64 := by
+  change _ = LoadKind.wu.read s (p + BitVec.ofNat 64 off)
+  have a := aligned_add p (BitVec.ofNat 64 off) align
+  rw [LoadKind.read_sub _ _ _ (by decide), a.1, a.2]
+  rfl
+
+#print axioms keygen
+#print axioms signer
+#print axioms segment
+#print axioms dest
+#print axioms kept
+#print axioms Kept.trans
+#print axioms Span.load
+#print axioms word_eq_getWord32
+end Alias29.U2752.TopSeek
