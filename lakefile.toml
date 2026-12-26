@@ -2813,6 +2813,8 @@ globs = [
   "SignInitialZero",
   "SignLookupTable",
   "SignLoopTermination",
+  "SignNarrow2752",
+  "SignNarrowFrame2752",
   "SignPartialStrict",
   "SignPlanOutput",
   "SignReject",
