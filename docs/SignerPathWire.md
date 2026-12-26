@@ -25,3 +25,14 @@ the opening check's expected pointer exactly when its height is
 saved pointer at 0x1908. These statements take the corresponding
 walk outputs as inputs. Preservation across intervening calls is a
 separate obligation.
+
+## Materialized moduli
+
+`SignPathModuli` proves `dst_eq`, `slot_unique` and `cover`. They
+identify the descending destinations with the addresses of fields
+144 through 179 and exhaust those fields. With `PathData.Table` in
+the state being read, `top_modulus`, `lower_modulus` and
+`owner_modulus` give the exact `Wire.pathMod` of each slot. HT3 skips
+the first table entry. Both HT3 and HT1 substitute 1 at the final
+edge even on short paths. `layout` states each slot's low width and
+high radix in `Wire.layout`.

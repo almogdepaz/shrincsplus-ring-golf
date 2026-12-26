@@ -3044,6 +3044,7 @@ globs = [
   "SignPathCursor",
   "SignPathDispatch",
   "SignPathHandoff",
+  "SignPathModuli",
   "SignPathReturn",
   "SignPathTables",
   "SignPlanOutput",
