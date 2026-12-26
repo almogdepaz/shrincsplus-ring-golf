@@ -3060,6 +3060,7 @@ globs = [
   "SignOwnerSelected",
   "SignOwnerTable",
   "SignOwnerWalk",
+  "SignOwnerWinning",
   "SignPackBits",
   "SignPackCall",
   "SignPackClear",
