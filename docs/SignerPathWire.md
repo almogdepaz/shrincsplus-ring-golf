@@ -36,3 +36,25 @@ the state being read, `top_modulus`, `lower_modulus` and
 the first table entry. Both HT3 and HT1 substitute 1 at the final
 edge even on short paths. `layout` states each slot's low width and
 high radix in `Wire.layout`.
+
+## Values at the owner return
+
+`SignPathEncoding.lean` proves `encoded_field`. For a sibling below
+131 × 2¹²⁰ the emitted pair is the low and high words of
+`Wire.pathField`. The proof covers whole-label division and the
+separate high digit, including the high half of the multiplication
+by 131 and the carry when adding that digit.
+
+`SignPathStrip.lean` identifies each sibling in the input to its
+routine and proves earlier fields survive the lower and owner paths.
+`SignPathWire.lean` collects the five output contracts in `Walk`,
+with the loaded table at HT3 and each lower layer and preservation
+of already-written words across the four intervening calls.
+`Walk.at_slot` needs no size bound. With all selected siblings below
+131 × 2¹²⁰, `Walk.fields` gives a path of the dependent type used by
+`Wire.Sig2752`, a source sibling for each field, and the two output
+words at each field address.
+
+`SignPathTriples.lean` proves `initial_zero` for the third word at
+all 36 addresses. `Walk.triples` uses zero third words at the owner
+return to identify the full 192-bit triples read by the packer.
