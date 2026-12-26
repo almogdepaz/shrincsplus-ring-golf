@@ -145,6 +145,16 @@ holds on unrounded physical histories; the scalar boundary passes with an empty 
 
 ## Status against main, 26 December
 
+**Upper trace and verifier price, referee points answered, evening of 26 December.** The revised notes now cover:
+- the draw and check code slices;
+- the actual `InputWords` and `Loaded`, via `DrawArithmetic.run` from a state shifted past the three row loads;
+- the quotient cutoff kept distinct from the rank remainder (`Nat.mod_lt`);
+- the inlined 19 coverage words to PC 8904 (115 instructions, 142 ordinary cycles);
+- `x11` at the last nine digits, `expandSibling` writing nothing, and the `x24` mask and six endpoint loads;
+- `Stage.varying` for all three fields, and the rejection inequality stated explicitly.
+
+The image checker now checks every SYSTEM word from the draw through coverage (4, three of them rejection HALTs), all 1,746 coverage digit tests, the four counts, the six loads and the 15 top words. The totals are unchanged: 204,005 ordinary cycles, 2,257 blocks and 497,415 cycles. Still owed in Lean: the draw glue into `SplitDecoder.fromDraw`, the inline coverage twin of `CoverageRun.run`, and the segment witnesses. Both Lean items are with a writer.
+
 **Trial mean on fourteen cells, evening of 26 December.** [Trial mean](Uniform2754WorkerThreeTrialMean.md): at K = 5713, only width 16, loads 11 to 24, need new ordinary estimates. The other 70 cells reuse the kernel-checked literal cell costs, via `fullTable`, `selectedPlan`, `firstCellRate` and `meanok_pointwise`. The bounds are E ≤ 7,673 and M₀ ≤ 22,924, plus scaled repair ≤ 9,712 and high ≤ 1,090. These give L ≤ 21,190, M ≤ 40,210 and P ≤ 186, with every row margin at least 35 at the same funded constants (`funded2754Off`, `validAtOff_point2752_36`). Loads 12 to 24 suffice with paid repair ≤ 9,623 and high ≤ 982. This removes the 84 separate ordinary-mean premises from the mixed result. Conditional paper: the grid comparisons on those cells, the common physical receipt, and the payment, law and bridge premises remain inputs. Arithmetic reproduced by the note's script.
 
 **Lower descent and opening grant revisions, evening of 26 December.** The notes now answer both referee gaps. On GAP A, an explicit bound E ≤ N, on a counted win with returned key (floor 3, low 1, same compiled tree, paid), gives E ≤ Q − 3 < N = Q − 2, verification included. §1.3 transfers it by prefix induction, and shorter tapes get a separate late first-use event, since fallback agreement alone is not enough. On GAP B, §3.2 gives a direct proof from the address witness, so `owning` is no longer applied to a nonce. The opening grant now cites `Paths.cap`, `GuardWord`, `accessible` and `released`, separates the sibling base from the leaf base, and states the `CoreInv` distinction. Still open from the Selection read: the order of the STOP test and the request in §4.2, and the owner-tip premise of §6 (one final root request per completed entry).
