@@ -145,6 +145,19 @@ holds on unrounded physical histories; the scalar boundary passes with an empty 
 
 ## Status against main, 26 December
 
+**Trial mean refereed and revised, evening of 26 December.** A referee checked by hand:
+- the reuse of the 70 old cells (the old bank contains no K-dependent values);
+- the three-term minimum;
+- every row margin and every P value;
+- the subtotal ceilings.
+
+The revised [note](Uniform2754WorkerThreeTrialMean.md) states the margins row by row (minimum 23 in case 13). It also names which repair bound and high tail each case uses:
+- Rw/168 for cases 14, 18E, 16W, 24A and Raw;
+- Rp/92 for case 13;
+- Rp/168 for case 16E.
+
+Rp, the paid terminal with the late projection, is conditional on FourReceipt's terminal hypotheses. §5.1 removes that dependence if the late projection bound is available: with it, cases 13 and 16E fit after adding 8 to L and M (margins ≥ 15 and ≥ 88). Case 16E also fits the wider bound with the 92 tail (margin 135). The 1150 ceiling relaxes the cited 1,089.996.
+
 **Ring trace revision, evening of 26 December.** The revised [ring trace](Uniform2754WorkerThreeRingTrace.md) adds:
 - the memory layout;
 - explicit bit slices for G1 (j < 46, i < 2049, e ≤ 34);
