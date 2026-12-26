@@ -47,3 +47,14 @@ The continuing endpoint is either a fresh scan after an owner retry
 or the actual selected response, including its child pointers, at
 the opening handoff. The inter-offer search and successful opening
 remain separate obligations.
+
+## Second-pass root scan
+
+[SignOwnerBatchLoop](../src/SignOwnerBatchLoop.lean) discharges the
+inter-offer search for the root's second pass. Starting at a
+`Batch.Ready` cursor, the checked scan preserves the count and all
+memory while looking for a candidate or taking the miss branch.
+A declined offer with credit left restores a valid scan cursor.
+`OwnerLoop.batch` therefore needs only the current number of offers
+as its block allowance. The first-pass search and transitions into
+a valid second-pass cursor remain separate.

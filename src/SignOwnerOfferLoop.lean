@@ -38,13 +38,13 @@ structure Transfer (s t : MachineState) : Prop where
   base : t.getReg .x2 = s.getReg .x2
   ctrl : t.getReg .x3 = s.getReg .x3
   link : t.getMem 0x100000 = s.getMem 0x100000
-  count : t.getMem 0x100010 = s.getMem 0x100010
+  credits : t.getMem 0x100010 = s.getMem 0x100010
   frame : Route.Frame region s t
 
 theorem Transfer.slots (tr : Transfer s t) : OwnerLoop.slots t = OwnerLoop.slots s := by
   change (extractWord32 (t.getMem 0x100010) 0).toNat =
     (extractWord32 (s.getMem 0x100010) 0).toNat
-  rw [tr.count]
+  rw [tr.credits]
 
 theorem miss_pc (caller : h.link = (Route.height p).link) : h.pc 55 = (Route.height p).miss := by
   generalize Route.height p = l at caller ⊢
@@ -86,7 +86,7 @@ private theorem fee_le (t : MachineState) : offerFee t ≤ slots t := by
   · exact Nat.zero_le _
   · next nz => exact Nat.pos_of_ne_zero (fun e => nz (BitVec.eq_of_toNat_eq e))
 
-theorem loop (live : Live entry q mark (inv entry q mark) (n+1) (b+1) st old)
+theorem loop {s : MachineState} {budget : Nat} (live : Live entry q mark (inv entry q mark) (n+1) (b+1) st old)
     (caller : h.link = (Route.height p).link)
     (step : Search q h I entry tree mark old decoded p n b)
     (start : I s budget) (ctx : Context entry tree mark old decoded p n b s) :
@@ -117,6 +117,7 @@ theorem loop (live : Live entry q mark (inv entry q mark) (n+1) (b+1) st old)
     exact add_room ⟨0,.next (.inr ⟨t,i,yes,ok,back,children⟩)⟩ (Nat.zero_le _)
   | resume i _ _ go =>
     have decrease : slots u + 1 = slots t := i.fewer
+    have debit : offerFee t = 1 := by unfold offerFee; rw [if_neg i.more]
     have smaller : slots u < slots s := by omega
     have resume := front.more pc i.more u i.done go
     exact add_room (loop live caller step resume ⟨i.toSaved,i.data,i.control go⟩) (by omega)

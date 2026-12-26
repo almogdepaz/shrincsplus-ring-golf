@@ -3054,6 +3054,7 @@ globs = [
   "SignOfferZeroRow",
   "SignOpening",
   "SignOpeningCode",
+  "SignOwnerBatchLoop",
   "SignOwnerBatchRoot",
   "SignOwnerClosed",
   "SignOwnerCodec",
