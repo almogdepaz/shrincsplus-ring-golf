@@ -132,7 +132,9 @@ theorem layouts_nonempty : ((univ : Finset RawTable).image unpackCoefficients).N
   exact h
 
 /-- The packet stage of the trial of §1: a uniform layout, then a uniform raw packet table
-in its fibre, then the continuation at that table. -/
+in its fibre, then the continuation at that table. It takes no seed and no domain, because
+the two draws are over `RawTable` alone; the seed and the domain enter through `install`
+inside `next`. -/
 def installedDraw {Ω : Type} (next : RawTable → ProbComp Ω) : ProbComp Ω :=
   redraw unpackCoefficients layouts_nonempty next
 
@@ -141,10 +143,11 @@ the installed draw, given the per-raw-table win probability. -/
 theorem idealEqTrial (v : (↥D → BitVec 256) → ℚ) (nn : ∀ h, 0 ≤ v h)
     {Ω : Type} (next : RawTable → ProbComp Ω) (win : Ω → Prop)
     (paid : ∀ r, Pr[win | next r] = ENNReal.ofReal ((rawMean seed D cover v r : ℚ) : ℝ)) :
-    Pr[win | installedDraw seed D cover next] =
+    Pr[win | installedDraw next] =
       ENNReal.ofReal ((∑ u ∈ layouts, layoutPay seed D cover v u : ℚ) / (fieldCount : ℝ)) := by
-  rw [← expectedValue_ite_one, installedDraw,
-    redraw_mean unpackCoefficients layouts_nonempty next (fun z => if win z then 1 else 0)
+  rw [← expectedValue_ite_one]
+  unfold installedDraw
+  rw [redraw_mean unpackCoefficients layouts_nonempty next (fun z => if win z then 1 else 0)
       (rawMean seed D cover v) (rawMean_nonneg seed D cover v nn)
       (fun r => by rw [expectedValue_ite_one]; exact paid r)]
   congr 1
@@ -214,16 +217,16 @@ theorem transfer_of_premises {A : Type} (d : Plan A) (s : Submission) (adv : Adv
     Pr[fun r => r.1 = true ∧ r.2 ≤ Q | s.securityExperiment adv] ≤
       717 / 2 ^ 142 + ENNReal.ofReal (biasFactor : ℝ) *
         expectedValue ($ᵗ SecretKey : ProbComp SecretKey)
-          (fun sk => Pr[win sk | installedDraw (σ sk) D (sites sk) (next sk)]) := by
+          (fun sk => Pr[win sk | installedDraw (next sk)]) := by
   have key (sk : SecretKey) :
       ENNReal.ofReal ((umean (↥D → BitVec 256) (w sk) : ℚ) : ℝ) ≤
         717 / 2 ^ 142 + ENNReal.ofReal (biasFactor : ℝ) *
-          Pr[win sk | installedDraw (σ sk) D (sites sk) (next sk)] := by
+          Pr[win sk | installedDraw (next sk)] := by
     have hind := lostTableMean D d sk (covers sk) (x sk) (onMiss sk)
     have htrial := idealEqTrial (σ sk) D (sites sk) (v sk) (vnn sk) (next sk) (win sk) (paid sk)
     have hbeta : ENNReal.ofReal (𝔼 g, ((v sk g : ℚ) : ℝ)) ≤
         ENNReal.ofReal (biasFactor : ℝ) *
-          Pr[win sk | installedDraw (σ sk) D (sites sk) (next sk)] := by
+          Pr[win sk | installedDraw (next sk)] := by
       rw [htrial]
       exact transferAtKey (σ sk) D (sites sk) (v sk) (vnn sk) _ le_rfl
     have hi : (0 : ℝ) ≤
@@ -257,10 +260,10 @@ theorem transfer_of_premises {A : Type} (d : Plan A) (s : Submission) (adv : Adv
   refine le_trans (expectedValue_mono ($ᵗ SecretKey : ProbComp SecretKey)
     (g := fun sk => ENNReal.ofReal ((umean (↥D → BitVec 256) (w sk) : ℚ) : ℝ))
     (h := fun sk => 717 / 2 ^ 142 + ENNReal.ofReal (biasFactor : ℝ) *
-      Pr[win sk | installedDraw (σ sk) D (sites sk) (next sk)]) key) (le_of_eq ?_)
+      Pr[win sk | installedDraw (next sk)]) key) (le_of_eq ?_)
   have hc : ∀ sk : SecretKey, ENNReal.ofReal (biasFactor : ℝ) *
-      Pr[win sk | installedDraw (σ sk) D (sites sk) (next sk)] =
-      Pr[win sk | installedDraw (σ sk) D (sites sk) (next sk)] *
+      Pr[win sk | installedDraw (next sk)] =
+      Pr[win sk | installedDraw (next sk)] *
         ENNReal.ofReal (biasFactor : ℝ) := fun _ => mul_comm _ _
   rw [expectedValue_add, expectedValue_const (by simp)]
   congr 1
@@ -290,7 +293,7 @@ theorem top_of_premises {A : Type} (d : Plan A) (s : Submission) (adv : Adversar
     Pr[fun r => r.1 = true ∧ r.2 ≤ Q | s.securityExperiment adv] ≤
       ENNReal.ofReal ((1 / 2 ^ 132 : ℚ) : ℝ) + ENNReal.ofReal (biasFactor : ℝ) *
         expectedValue ($ᵗ SecretKey : ProbComp SecretKey)
-          (fun sk => Pr[win sk | installedDraw (σ sk) D (sites sk) (next sk)]) :=
+          (fun sk => Pr[win sk | installedDraw (next sk)]) :=
   (transfer_of_premises D d s adv Q w v σ sites next win eager covers x onMiss wle vnn kept
     paid).trans (add_le_add_right fixedLoss_le _)
 
