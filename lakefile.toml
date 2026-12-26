@@ -4119,6 +4119,7 @@ globs = [
   "Uniform2752QuietBounds",
   "Uniform2752QuietCnt3",
   "Uniform2752QuietDP",
+  "Uniform2752QuietDPFinal",
   "Uniform2752QuietDiff",
   "Uniform2752QuietDoubling",
   "Uniform2752QuietExCnt",
