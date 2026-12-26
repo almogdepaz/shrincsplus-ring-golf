@@ -152,7 +152,15 @@ point is on a private branch (details in the private repository).
 
 **For the 2,752 candidate (K = 5713), the ordered list of obligations between here and a proved security ledger is [reduction/CandidateObligations.md](reduction/CandidateObligations.md)** (25 December): the verdict to keep K and the split, the two named physical statements (the pinned block charge and the common receipt), the boundary repairs with their conditional prices, and seventeen items marked "writer now" or "paper". Its weakest link is the physical input, not K.
 
-### Where the math stands at 2,752 (25 December)
+### Where the math stands at 2,752 (26 December update)
+
+Since the table below (dated 25 December), the math worker put on paper, unrefereed and not yet second-read, the following; see the 26 December paragraphs of [CandidateObligations](reduction/CandidateObligations.md):
+
+* **T1:** a direct bound on the whole interior, Y + C + G < 2,033.778 μG, against an allowance of about 2,754.9; on this direct route items 6 and 8 are not separate bills, so their local claims are not needed (not proved either). Item 3's physical factors are on paper. D < 495.935 μG and E < 1,086.941 μG, all inputs on paper.
+* **T2:** a combined receipt at K = 5713 that passes both K-ledger tests (pool 20,663 ≤ 21,150, high 1,090 ≤ 1,150) even with the old F and E allowances. It is conditional arithmetic over the paper bounds, the per-cell proofs, F's repaired rate being installed and a combined Lean build; the window test is separate.
+* **T3:** item 12 (the Product comparison) complete on paper: guard and `QuietSurvivorLink`, quota and late pairs, the scalar root, the root, and the detailed steps. It needs the full radius tables (cells (7,16)–(11,32) are being regenerated) and the corrected `Pinned4P` clause (being built).
+
+### Where the math stands at 2,752 (25 December) (as of then)
 
 Stages, in order, per part: **approach** (a route is chosen), **estimate** (a figure for the truth), **math** (an argument on paper that a second reader has reproduced), **Lean**. A part is derisked when its math stage is done, whatever the state of its Lean. Nothing below is concluded for the candidate; every figure in the linked notes is conditional.
 
