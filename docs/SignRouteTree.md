@@ -32,6 +32,8 @@ and a live offer. A live offer uses one block. Its `RingRows.Run`
 includes submission, the ECALL with the fixed answer function, the
 draw, any decode and screen, and the caller's register restore and
 branch. A decline with remaining budget can resume either pass.
+The `Again.atOffer` field records that this transition starts at the
+offer PC. At the miss PC this rules out any resume obligation.
 `loop` in `SignRouteOfferLoop` proves termination of this iteration by the
 strict decrease of the 32-bit counter. The allowance adds at most
 the initial offer limit to the leaf and search costs.
