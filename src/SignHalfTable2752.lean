@@ -1,5 +1,6 @@
 import SignHalf2752
 import SignSelectedSetup
+import SignMemoryRetry
 
 /-! The width-54 count table of the selected signer, from startup to
 the scan invariant and through the history update on a paid failure. -/
@@ -21,13 +22,13 @@ attribute [local irreducible] SaltWire.index SaltWire.hide
 
 namespace HalfDecode
 
-/-- The width-54 specialization of the count recurrence used in
-`Uniform2752.StartCounts.cntW_eq_ways`. The induction uses the same
-`row` theorem as the executable decoder. -/
-private theorem count_eq (k j : Nat) : cntW 54 k j = count k j := by
+/-- The same uniform row recurrence for widths 43 and 54.
+This is the count identity from `Uniform2752.StartCounts.cntW_eq_ways`
+with only the decoder dependencies. -/
+theorem uniform_count (w k j : Nat) : cntW w k j = Rank.ways (fun _ : Fin k => w) j := by
   induction k generalizing j with
   | zero =>
-    rw [cntW,count,Rank.ways_eq]
+    rw [cntW,Rank.ways_eq]
     by_cases h : j = 0
     · subst j
       rw [if_pos rfl]
@@ -42,10 +43,14 @@ private theorem count_eq (k j : Nat) : cntW 54 k j = count k j := by
       refine Finset.eq_empty_of_forall_notMem fun d hd => h ?_
       simpa using (Rank.mem_words.mp hd).2.symm
   | succ k ih =>
-    rw [row,cntW]
+    rw [Rank.ways_eq,Rank.by_digit,cntW]
     apply Finset.sum_congr rfl
     intro d _
-    rw [block,ih]
+    rw [Rank.digitBlock,ih]
+    rfl
+
+private theorem count_eq (k j : Nat) : cntW 54 k j = count k j :=
+  uniform_count 54 k j
 
 theorem from_counts {s : MachineState} (ht0 : DpInMem s 0x28000 54 435) : Table s := by
   intro k hk j hj
@@ -77,15 +82,27 @@ namespace Scan
 variable {entry s t : MachineState} {h : Hash} {mark : Mark}
   {n k : Nat} {st : St} {p : Place} {f : Stage}
 
-/-- `Live.more` preserves the projected table on the skip path. -/
-def withCounts (entry : MachineState) (h : Hash) : Invariant := fun fs m =>
-  savedHistory entry h fs m ∧
+/-- The width-54 cells as a predicate on the scan's projected memory. -/
+def countMemory : Projection := fun m =>
   ∀ k (hk : k ≤ 11) j (hj : j ≤ 435),
     (m ⟨HalfDecode.ptr k j, HalfDecode.Cell.outside ⟨k,hk,j,hj,rfl⟩⟩).toNat = HalfDecode.count k j
 
+theorem stable_counts : Stable countMemory HalfDecode.Cell := by
+  constructor
+  · intro a ha
+    have := ha.bounds
+    exact Or.inl (by omega)
+  · intro m m' old frame k hk j hj
+    rw [frame _ ⟨k,hk,j,hj,rfl⟩]
+    exact old k hk j hj
+
+/-- `Live.more` preserves the projected table on the skip path. -/
+def withCounts (entry : MachineState) (h : Hash) : Invariant :=
+  withMemory entry h countMemory
+
 theorem records_withCounts (entry : MachineState) (h : Hash) :
     Records (withCounts entry h) :=
-  fun fs s d => records_saved entry h fs s d.1
+  records_withMemory _ _ _
 
 theorem Live.ht0 (live : Live entry h mark (withCounts entry h) n k st s) :
     HalfDecode.Table s := live.tables.2
@@ -131,64 +148,7 @@ theorem Live.failed_table (live : Live entry h mark (withCounts entry h) (n+1) (
     let a := h (SaltWire.index entry h (2^25 - (n+1)))
     let next : St := ((p,f)::st.1, Function.update st.2 (Refresh.pos (2^25) n) a)
     Piece image h (after entry h mark (withCounts entry h) n k (.retry next)) t 0 := by
-  intro a next
-  obtain ⟨saved,bitmap⟩ := saved_iff.mp live.tables.1
-  have old := Bitmap.preserve (t := t) bitmap (fun b hb => keep b (.inr (.inl hb)))
-  obtain ⟨j,u,r,w⟩ := site.run base old
-  have paid' : (u.getMem 0x18d8).toNat + k = 26 := by
-    rw [w.frame _ (by unfold Bitmap.Region; decide)]
-    exact paid
-  have ix' : 0 < k → u.getMem 0x18d0 = BitVec.ofNat 64 (2^25 - n) := by
-    rw [w.frame _ (by unfold Bitmap.Region; decide)]
-    exact ix
-  have data : Saved entry h u :=
-    saved.keep (fun b hb => (w.frame _ hb.away).trans (keep b (.inl hb)))
-  have table : HalfDecode.Table u := by
-    apply live.ht0.preserve
-    intro b hb
-    have := hb.bounds
-    exact (w.frame b (by unfold Bitmap.Region; omega)).trans (keep b (.inr (.inr hb)))
-  have join : Piece image h (after entry h mark (withCounts entry h) n k (.retry next)) u 0 := by
-    apply retry_piece w.pc w.state paid' ix'
-    intro _ _
-    have bound := live.fuel.2
-    refine ⟨by omega, ?_, ?_, data.message, data.lo, data.hi, ?_, ?_, ?_⟩
-    · change ((p,f)::st.1).length + k = 26
-      rw [List.length_cons]
-      have := live.length
-      omega
-    · intro i hi
-      change Function.update st.2 (Refresh.pos (2^25) n) a i = _
-      by_cases same : i = Refresh.pos (2^25) n
-      · rw [same,Function.update_self]
-        rfl
-      · rw [Function.update_of_ne same]
-        have ne : i.val ≠ 2^25 - (n+1) := fun e => same (Fin.ext e)
-        exact live.tape i (by omega)
-    · intro i hi
-      refine Eq.trans ?_ (live.target.table i hi)
-      unfold MachineState.getWord32
-      rw [w.frame _ (by
-        unfold Bitmap.Region
-        rw [alignToDword_toNat,BitVec.toNat_ofNat,Nat.mod_eq_of_lt
-          (by omega : 16736256+4*i < 2^64)]
-        omega),keep _ (.inl (.inr ?_))]
-      rw [alignToDword_toNat,BitVec.toNat_ofNat,Nat.mod_eq_of_lt
-        (by omega : 16736256+4*i < 2^64)]
-      omega
-    · intro x
-      rw [w.frame _ (by split <;> unfold Bitmap.Region <;> decide),
-        keep _ (.inl (.inl (by split <;> decide)))]
-      exact live.target.tokens x
-    · intro m eq
-      refine ⟨⟨u,data,w.tables,eq⟩,?_⟩
-      intro i hi y hy
-      have cell : HalfDecode.Cell (HalfDecode.ptr i y) := ⟨i,hi,y,hy,rfl⟩
-      have lo := cell.bounds.1
-      rw [eq _ (.inr (show 4160 ≤ (HalfDecode.ptr i y).toNat by omega))]
-      exact table i hi y hy
-  obtain ⟨_,path⟩ := join
-  exact ⟨_,.steps r path⟩
+  exact Live.failed_memory (P:=countMemory) live stable_counts site base paid ix keep
 
 /-- The paid-only interface now provides HT0 counts at every admission.
 Its other obligations, including the visits themselves, remain explicit. -/

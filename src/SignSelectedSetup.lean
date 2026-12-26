@@ -54,12 +54,28 @@ private theorem disjoint {a : Word} (hp : StartupWord a) :
     omega
   · omega
 
+/-- Each retained record occupies three words inside the heap frame.
+The token and table calls do not modify any of them. -/
+theorem saved_preserve {src : Nat → Word} {u : MachineState} {i : Nat}
+    (lo : 2 ≤ i) (hi : i < 824) (saved : SaveTop.Saved s t src i)
+    (frame : ∀ a : Word, 0x50040 ≤ a.toNat → a.toNat < 0x56700 →
+      u.getMem a = t.getMem a) : SaveTop.Saved s u src i := by
+  have b := SaveTop.slot_nat hi
+  have high : u.getMem (SaveTop.slot i + 8) = t.getMem (SaveTop.slot i + 8) := by
+    apply frame <;> rw [BitVec.toNat_add,show (8:Word).toNat = 8 from rfl] <;> omega
+  have last : u.getMem (SaveTop.slot i + 16) = t.getMem (SaveTop.slot i + 16) := by
+    apply frame <;> rw [BitVec.toNat_add,show (16:Word).toNat = 16 from rfl] <;> omega
+  exact ⟨(frame _ (by omega) (by omega)).trans saved.low, high.trans saved.high,
+    fun h => by rw [last]; exact saved.links h, fun h => last.trans (saved.leaf h)⟩
+
 /-- Complete path from the selected branch destination to the return
-of the second count call. Keep the width-54 count table as well as the scan inputs. -/
-theorem Chosen.run_table {input : ShrincsGolf.Input images2752.sizes .sign}
+of the second count call. Keep both tables and the zero
+padding used to narrow the row for HT3, and the relocated heap. -/
+theorem Chosen.run_counts {input : ShrincsGolf.Input images2752.sizes .sign}
     (d : Chosen (initialState images2752 .sign input) mark s) :
     ∃ u j c, j ≤ 51860 ∧ c ≤ 51878 ∧ Steps image (s.setPC 0x1018) j c u ∧
-      Alias29.Images.Dp.DpInMem u 0x28000 54 435 ∧
+      (∃ start, Counts.Done start u) ∧
+      (∀ i, 2 ≤ i → i < 824 → SaveTop.Saved (s.setPC 0x1018) u (SaveTop.source s) i) ∧
       Counted (initialState images2752 .sign input) mark u := by
   have tree := SaveTop.selected d.bounds
   have tree' : SaveTop.Selected (s.setPC 0x1018) (SaveTop.source s) :=
@@ -79,10 +95,14 @@ theorem Chosen.run_table {input : ShrincsGolf.Input images2752.sizes .sign}
     rw [splitDone.frame a (by omega),done.frame a (by omega)]
     exact (d.frame a (.inr ⟨lo,hi⟩)).trans (initial_empty input a lo hi)
   obtain ⟨u,j',c',hj',hc',build,out⟩ := Counts.run splitDone.pc empty
-  refine ⟨_,_,_,?_,?_,(copy.trans splitRun).trans build,out.ht0,out.pc,
+  refine ⟨_,_,_,?_,?_,(copy.trans splitRun).trans build,⟨_,out⟩,?_,out.pc,
     (out.regs _ (by decide)).trans x2,?_,?_⟩
   · omega
   · omega
+  · intro i lo hi
+    apply saved_preserve lo hi (done.saved i lo hi)
+    intro a ha _
+    exact (out.frame a (by omega)).trans (splitDone.frame a (by omega))
   · intro a ha
     obtain ⟨outside,away⟩ := disjoint ha
     rw [out.frame _ (by omega),splitDone.frame _ away,done.frame _ (by omega)]
@@ -90,6 +110,16 @@ theorem Chosen.run_table {input : ShrincsGolf.Input images2752.sizes .sign}
   · intro x
     rw [out.frame _ (by split <;> decide), ← d.selected, ← same]
     exact splitDone.stored.tokens x
+
+/-- Complete path from the selected branch destination to the return
+of the second count call. Keep the width-54 count table as well as the scan inputs. -/
+theorem Chosen.run_table {input : ShrincsGolf.Input images2752.sizes .sign}
+    (d : Chosen (initialState images2752 .sign input) mark s) :
+    ∃ u j c, j ≤ 51860 ∧ c ≤ 51878 ∧ Steps image (s.setPC 0x1018) j c u ∧
+      Alias29.Images.Dp.DpInMem u 0x28000 54 435 ∧
+      Counted (initialState images2752 .sign input) mark u := by
+  obtain ⟨u,j,c,hj,hc,r,⟨_,done⟩,_,counted⟩ := d.run_counts
+  exact ⟨u,j,c,hj,hc,r,done.ht0,counted⟩
 
 /-- Complete path from the selected branch destination to the return
 of the second count call. No query occurs in this interval. -/
@@ -100,6 +130,8 @@ theorem Chosen.run {input : ShrincsGolf.Input images2752.sizes .sign}
   obtain ⟨u,j,c,hj,hc,r,_,counted⟩ := d.run_table
   exact ⟨u,j,c,hj,hc,r,counted⟩
 
+#print axioms saved_preserve
+#print axioms Chosen.run_counts
 #print axioms Chosen.run_table
 #print axioms Chosen.run
 
