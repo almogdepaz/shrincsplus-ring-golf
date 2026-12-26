@@ -116,3 +116,11 @@ the row coordinates, saved reveal cursor and division tables. A match
 leaves x17 and x18 aligned with at least 24 bytes in range. Continuing
 to the path reader still requires the tree to accept a pair and its
 linked children to satisfy the path invariant.
+
+## First draw at a fresh join
+
+`TopSeek.Shared.first_child` starts at instruction 6 after the seek
+tests. In lazy mode with a zero step and cursor, it returns to seek
+after 12 instructions and 12 cycles. Register x4 holds the zero-extended
+left child pointer. The heap base is a parameter, so the same result
+applies to an internal node in any of the checked trees.

@@ -131,6 +131,28 @@ theorem join (c : CodeAt im base code) (pc : s.pc = loc base 6)
       Children s t :=
   Shared.join (Or.inl c) pc span
 
+/-- A lazy draw at a fresh join always selects the left child. -/
+theorem Shared.first_child (c : Shared im base) (pc : s.pc = loc base 6)
+    {p : Word} {q : BitVec 32} (ptr : s.getReg .x4 = p)
+    (mode : s.getReg .x7 = 0) (span : Span p 64) (left : s.getWord32 (p + 16) = q)
+    (step : s.getWord32 (p + 24) = 0) (cur : s.getWord32 (p + 28) = 0) :
+    ∃ t, Steps im s 12 12 t ∧ t.pc = base ∧ t.getReg .x4 = q.zeroExtend 64 ∧ Kept s t := by
+  obtain ⟨t, run, next, pre⟩ := c.join pc (by rw [ptr]; exact span)
+  have read (off : Nat) : field s off =
+      (s.getWord32 (p + BitVec.ofNat 64 off)).zeroExtend 64 := by
+    rw [field, ptr, word_eq_getWord32 span.1]
+  have first : field s 16 = q.zeroExtend 64 := by rw [read]; exact congrArg (BitVec.zeroExtend 64) left
+  have zero : field s 24 = 0 := by rw [read]; exact congrArg (BitVec.zeroExtend 64) step
+  have empty : field s 28 = 0 := by rw [read]; exact congrArg (BitVec.zeroExtend 64) cur
+  have inactive : live s = false := by rw [live, empty]; rfl
+  have lazy : batch s = false := by rw [batch, mode]; rfl
+  have pos := pre.frame
+  simp only [joinCost, joinPC, inactive, lazy, Bool.false_eq_true, Bool.false_or, if_false]
+    at run next pos
+  rw [draw, first, zero, show offset 0 = 0#64 from rfl, BitVec.add_zero] at pos
+  rw [loc, Nat.mul_zero, BitVec.add_zero] at next
+  exact ⟨t, run, next, pos, pre.toKept⟩
+
 /-- At the first descent, the only relevant fields are the left child,
 step and cursor. This applies to either heap base used by the signer. -/
 theorem Shared.initial_root (c : Shared im base) (pc : s.pc = base)
@@ -147,23 +169,8 @@ theorem Shared.initial_root (c : Shared im base) (pc : s.pc = base)
   rw [if_pos atRoot] at here
   have frame : a.getReg .x4 = p := ptr
   have keep : Kept s a := kept rfl rfl
-  obtain ⟨t, run, next, pre⟩ := c.join here (by rw [frame]; exact span)
-  have read (off : Nat) : field a off =
-      (s.getWord32 (p + BitVec.ofNat 64 off)).zeroExtend 64 := by
-    rw [field, frame, word_eq_getWord32 span.1, MachineState.getWord32,
-      MachineState.getMem, keep.mem]
-    rfl
-  have first : field a 16 = q.zeroExtend 64 := by rw [read]; exact congrArg (BitVec.zeroExtend 64) left
-  have zero : field a 24 = 0 := by rw [read]; exact congrArg (BitVec.zeroExtend 64) step
-  have empty : field a 28 = 0 := by rw [read]; exact congrArg (BitVec.zeroExtend 64) cur
-  have inactive : live a = false := by rw [live, empty]; rfl
-  have lazy : batch a = false := by rw [batch, keep.regs _ (by decide), mode]; rfl
-  have pos := pre.frame
-  simp only [joinCost, joinPC, inactive, lazy, Bool.false_eq_true, Bool.false_or, if_false]
-    at run next pos
-  rw [draw, first, zero, show offset 0 = 0#64 from rfl, BitVec.add_zero] at pos
-  rw [loc, Nat.mul_zero, BitVec.add_zero] at next
-  exact ⟨t, start.trans run, next, pos, keep.trans pre.toKept⟩
+  obtain ⟨t,run,next,pos,after⟩ := c.first_child here frame mode span left step cur
+  exact ⟨t,start.trans run,next,pos,keep.trans after⟩
 
 /-- The freshly initialized root frame descends immediately to heap
 index two. These three 32-bit reads are the LEFT, STEP and CUR fields. -/
