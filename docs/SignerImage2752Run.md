@@ -78,6 +78,38 @@ that returns signature bytes.
    significant in both. The two short-branch bits are derived from
    the coordinates and occupy no signature space.
 
+### First scan
+
+[Entry](SignerEntry2752.md) checks the call from the loaded image
+to HT3. A zero return rejects in five cycles. A nonzero return
+branches to the retained-node copy at `0x1018`.
+
+[SignFirstScan](../src/SignFirstScan.lean) checks the other end of
+startup. `Scan.Counted` specifies the state at `0x1114`, the return
+from the second counting-table call. It needs x2 at `0x18d0`, both
+saved tokens and preservation of the startup words. Those words
+include the two counters, the input words used by the seed call,
+the two bitmaps and the image data. The [lookup-table proof](SignLookupTable.md)
+and the initial zero-memory and payload proofs supply their values.
+
+| From | Work | Instructions | Cycles | Compressions |
+|---|---|---:|---:|---:|
+| `0x1114` | [Narrow the HT3 row](SignNarrow2752.md) | 3,589 | 3,589 | 0 |
+| `0x1154` | [Hash the seed and store both limbs](SignSeed2752.md) | 30 | 159 | 1 |
+| `0x11cc` | Resume and enter the scan at `0x1238` | 28 | 28 | 0 |
+| **Total** | | **3,647** | **3,776** | **1** |
+
+`Counted.execute` proves the exact interpreter charge with arbitrary
+remaining fuel. `Counted.first` also accounts for a cutoff inside the
+interval. Both reach the first scan with the saved seed and message,
+an empty history, a fresh tape, all 26 slots and all 2²⁵ salts.
+
+`Counted.cost` applies the pointwise compression bound to the actual
+submission. The setup allowance must cover the tree and one seed
+compression. The remaining premises are the tree path, the zero-hash
+continuation from `0x1018` to `Counted` on selection, and the paid
+visits. Run `lake build +SignFirstScan` to check this composition.
+
 ### History bitmap
 
 [SignHistoryBitmap.lean](../src/SignHistoryBitmap.lean) defines
@@ -179,7 +211,9 @@ recovered pointers for coordinates below 412 and 512.
 Its writes stay inside the two output ranges. Composing all three
 blocks, `Stores.to_attached` reaches `0x1b48` in 310 instructions and
 424 cycles from `0x13c0`, given only the state base in x2. Both tokens,
-the table and all seven words saved by the prologue survive.
+the table, the five words saved in the state (two history pointers,
+the mask and two counters) and the two salt words copied into the
+field buffer survive.
 
 [SignStoreMenu](../src/SignStoreMenu.lean) checks the entire menu
 clear from `0x6d8c` to owner search at `0x7164`. For an owner count
@@ -349,6 +383,32 @@ actual submission. It still needs startup to establish the invariant
 at scan entry or terminate, and the paid path to exit or restore the
 updated invariant at the next scan. Run
 `lake build +SignHistoryPath +SignHistoryRetry` to check both paths.
+
+### Starting the tree walk
+
+[SignHistoryAttached](../src/SignHistoryAttached.lean) connects a
+selected answer in `Live` and the `Paying` state at `0x13c0` to
+`Stores.to_attached`. In 310 ordinary instructions (424 cycles),
+`Live.attached` reaches `0x1b48` with the two bitmap addresses and
+mask saved for failure, the next salt counter and the incremented
+paid count. With `n` salts and `k` slots left, the stored counter is
+`2^25 - n` and the stored paid count plus `k` is 26. The first two
+field words hold the low and high limbs of this attempt's `Loop.nonce`.
+
+`Stores.decoded` checks the packed coordinate word at 4320, the
+four separate coordinates at 4328 through 4352, the profile number
+at `0x1900` and the initial path cursor `0x710e0` at `0x1908`. Profile
+bit zero is set for columns at least 960 and bit one for rows at
+least 312. `AttachedEntry.digest` recovers the four digest words.
+`AttachedEntry.keep` carries the full `RetryWord` and `Bitmap.Region`
+memory guarantee from the live scan, as required by `Live.failed`.
+
+`AttachedOnly.paidOnly` reduces the visit hypothesis of `PaidOnly.cost`
+to the continuation at `0x1b48` with the same remaining compression
+allowance. The caller still supplies the initial scan or setup exit,
+the invariant and skip-fee conditions, a charge of at least one on
+selected answers and the rest of each selected visit through exit
+or retry. Run `lake build +SignHistoryAttached` to check the connection.
 
 ## Standalone check
 
