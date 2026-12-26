@@ -114,13 +114,18 @@ theorem gainOn_nn (v : Network) (T : Table) (d : Tape (Q-2)) :
   · exact le_rfl
   exact flag_nn _
 
-/-- (4): the trimmed integrand of the fee (3). -/
-theorem remaining_adjusted (v : Network) (T : Table) (d : Tape (Q-2)) :
-    remaining (v.observed Q g r h) (v.cells g r h) Q T d
-        (fun U e => max 0 (x.feeOn g r h sk oracle keep v U e)) (x.tag g r h) Network.baseTable =
+/-- (4): the trimmed integrand of the fee (3). `remaining` reads the fee only at `T` and `d`,
+so the fee stays a variable here and only its value there is fixed; that keeps the meter's
+own fee function out of the unification. -/
+theorem remaining_adjusted (v : Network) (T : Table) (d : Tape (Q-2))
+    (fee : Table → Tape (Q-2) → ℚ)
+    (hfee : fee T d = max 0 (x.feeOn g r h sk oracle keep v T d)) :
+    remaining (v.observed Q g r h) (v.cells g r h) Q T d fee (x.tag g r h) Network.baseTable =
       x.gainOn g r h sk oracle keep v T d -
         excess (v.observed Q g r h) (v.cells g r h) Q T d (x.tag g r h) Network.baseTable := by
-  unfold remaining gainOn feeOn charged
+  unfold remaining
+  rw [hfee]
+  unfold gainOn feeOn charged
   exact trim_split _ _ (flag_nn _)
 #print axioms remaining_adjusted
 
@@ -143,6 +148,7 @@ namespace Trial
 variable {Q : ℕ} {xs : Dispatch Q} {g : DigGame} {r : Starts} {h : DigTab}
     (t : Trial Q xs.applyAt g r h) (sk : SecretKey) (oracle : Table → Hash) (keep : Table → Prop)
 
+set_option maxRecDepth 16000 in
 /-- (4) averaged over the tape, inside the `actualSide` of the note's record. -/
 theorem actualSide_adjusted (hf : t.fee = xs.adjustedFee g r h sk oracle keep)
     (ht : t.tag = xs.tag g r h) (T : Table) :
@@ -151,6 +157,7 @@ theorem actualSide_adjusted (hf : t.fee = xs.adjustedFee g r h sk oracle keep)
   rw [hf,ht]
   refine Eq.trans (congrArg (Law.ev (fair (Q-2))) (funext fun d => ?_)) (RootGame.sub _ _ _)
   exact xs.remaining_adjusted g r h sk oracle keep (xs.applyAt T) T d
+    (fun U e => max 0 (xs.adjustedFee g r h sk oracle keep U e)) rfl
 #print axioms actualSide_adjusted
 end Trial
 
