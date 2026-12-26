@@ -202,7 +202,8 @@ class Model:
         def call(i, e, x, y=0, nonce=0):
             serial = (nonce << 32) + (j << 26) + (i << 14) + ((e+1) << 8)
             answer = self.ask(231 + (pos << 8) + (serial << 64) + (y << 254) + (x << 383))
-            return node(answer, 121, 135 if j == 45 and e == 33 else 131)
+            # The first unary call after the guard seed has serial lane 35.
+            return node(answer, 121, 135 if j == 45 and e == 34 else 131)
 
         for j in reversed(range(46)):
             i, other, bit = route[j]
@@ -378,6 +379,14 @@ def test(args):
         m = run(sig, int.from_bytes(pk, "little"), "accept", msg)
         print("signed input accepted on profile", m.profile, "with", len(m.log), "hashes")
     run(bytes(2752), 0, "compare")
+    # With these salts the guard walk starts at lane 34 or 35. The
+    # next unary packet exposes the preceding reduction in its x field.
+    for salt, lane, radix in [(24, 34, 131), (13, 35, 135)]:
+        m = run(salt.to_bytes(2752, "little"), 0, "compare")
+        request, answer = m.log[1]
+        assert bytes.fromhex(request)[9] & 63 == lane
+        x = int.from_bytes(bytes.fromhex(m.log[2][0]), "little") >> 383
+        assert x == node(int.from_bytes(bytes.fromhex(answer), "little"), 121, radix)
     run((4958).to_bytes(2752, "little"), 0, "digest")
     run(bytes(2549) + b"\xff"*203, 0, "noncanonical")
     # The four salts give one instance of each combination of path lengths.
