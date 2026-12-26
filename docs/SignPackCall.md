@@ -14,14 +14,16 @@ OR updates to the low strip. `Return.frame` gives unchanged memory
 outside the signature and the accumulator. The cycle count is the
 split and insertion price plus 394. The instruction count adds 238.
 
-`call` admits arbitrary field values, radix and accumulator contents.
-It reaches either `fail` at `0x68dc` or the return address in at most
+`checkedCall` admits arbitrary field values, radix and accumulator
+contents. It reaches either `fail` at `0x68dc` or the return address in at most
 432 cycles. In either case x1 survives. On return x3 decreases by 24
 and x4 by the width. Registers x2, x5 through x10 and x31 survive.
-Failure can occur before any stores, after updating the low strip,
-or after writing the reduced accumulator.
+The success case includes the same memory and arithmetic result as
+`success`. The register projection `call` supplies a schedule that only
+needs the control and cost facts. Failure can occur before any stores,
+after updating the low strip, or after writing the reduced accumulator.
 
-Both results assume an eight-byte-aligned field pointer in
+All three results assume an eight-byte-aligned field pointer in
 `[0x70000, 0x710c8]`, width below 128 other than 64, the prescribed
 accumulator bounds in x5 and x8, and even x31. The caller supplies
 room for the low bits. For `call` the incoming cursor ranges from

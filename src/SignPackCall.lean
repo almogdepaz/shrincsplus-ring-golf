@@ -82,7 +82,7 @@ theorem cost_le (w p : Nat) : cost w p ≤ 38 := by
 
 /-- A control and price contract for schedules that also admit malformed
 fields, an out-of-range digit or a full accumulator. -/
-theorem call (s : MachineState) (pc : s.pc = 0x68e4)
+theorem checkedCall (s : MachineState) (pc : s.pc = 0x68e4)
     (start : 0x70000 ≤ (s.getReg .x3).toNat) (last : (s.getReg .x3).toNat ≤ 0x710c8)
     (aligned : (s.getReg .x3).toNat % 8 = 0)
     (lim : (s.getReg .x6).toNat < 128) (skip : (s.getReg .x6).toNat ≠ 64)
@@ -90,9 +90,8 @@ theorem call (s : MachineState) (pc : s.pc = 0x68e4)
     (endBit : (s.getReg .x4).toNat ≤ 21032) (base : s.getReg .x5 = 0x72000)
     (stop : s.getReg .x8 = 0x720d0) (link : (s.getReg .x31).toNat % 2 = 0) :
     ∃ t d c, Steps image s d c t ∧ d ≤ c ∧ c ≤ 432 ∧ t.getReg .x1 = s.getReg .x1 ∧
-      (t.pc = 0x68dc ∨ (t.pc = s.getReg .x31 ∧ t.getReg .x3 = s.getReg .x3 - 24 ∧
-        t.getReg .x4 = s.getReg .x4 - s.getReg .x6 ∧
-        ∀ r : Reg, r ∈ [.x2,.x5,.x6,.x7,.x8,.x9,.x10,.x31] → t.getReg r = s.getReg r)) := by
+      (t.pc = 0x68dc ∨ ∃ w p, w = (s.getReg .x6).toNat ∧ (s.getReg .x4).toNat = p+w ∧
+        640 ≤ p ∧ p ≤ 21032 ∧ Return s t w p) := by
   let w := (s.getReg .x6).toNat
   let p := (s.getReg .x4).toNat - w
   have pos : (s.getReg .x4).toNat = p+w := by unfold p w; omega
@@ -110,9 +109,8 @@ theorem call (s : MachineState) (pc : s.pc = 0x68e4)
       · obtain ⟨t,q,done⟩ := PackHorner.run out.pc b z digit cap
           (by rw [out.regs .x31 (by decide)]; exact link)
         have ans := returned out done rfl pos lo hi fit
-        refine ⟨_,_,_,r.trans q, by omega, ?_, ans.regs .x1 (by decide),
-          .inr ⟨ans.pc, ans.fields, ans.cursor, fun x hx => ans.regs x (List.mem_cons.mpr (.inr hx))⟩⟩
-        omega
+        exact ⟨_,_,_,r.trans q, by omega, by omega, ans.regs .x1 (by decide),
+          .inr ⟨_,_,rfl,pos,lo,hi,ans⟩⟩
       · obtain ⟨t,q,fail,_,_,written⟩ := PackHorner.overflow out.pc b z digit (not_lt.mp cap)
         exact ⟨_,_,_, r.trans q, by omega, by omega, (written.regs .x1 (by decide)).trans a, .inl fail⟩
     · exact ⟨_,_,_,r.trans (PackHorner.invalid out.pc (not_lt.mp digit)), le_rfl, by omega, a, .inl rfl⟩
@@ -121,6 +119,28 @@ theorem call (s : MachineState) (pc : s.pc = 0x68e4)
     unfold failureCost
     split_ifs <;> decide
 
+/-- Register projection for schedules that price calls independently of the
+data relation. -/
+theorem call (s : MachineState) (pc : s.pc = 0x68e4)
+    (start : 0x70000 ≤ (s.getReg .x3).toNat) (last : (s.getReg .x3).toNat ≤ 0x710c8)
+    (aligned : (s.getReg .x3).toNat % 8 = 0)
+    (lim : (s.getReg .x6).toNat < 128) (skip : (s.getReg .x6).toNat ≠ 64)
+    (roomLeft : 640 + (s.getReg .x6).toNat ≤ (s.getReg .x4).toNat)
+    (endBit : (s.getReg .x4).toNat ≤ 21032) (base : s.getReg .x5 = 0x72000)
+    (stop : s.getReg .x8 = 0x720d0) (link : (s.getReg .x31).toNat % 2 = 0) :
+    ∃ t d c, Steps image s d c t ∧ d ≤ c ∧ c ≤ 432 ∧ t.getReg .x1 = s.getReg .x1 ∧
+      (t.pc = 0x68dc ∨ (t.pc = s.getReg .x31 ∧ t.getReg .x3 = s.getReg .x3 - 24 ∧
+        t.getReg .x4 = s.getReg .x4 - s.getReg .x6 ∧
+        ∀ r : Reg, r ∈ [.x2,.x5,.x6,.x7,.x8,.x9,.x10,.x31] → t.getReg r = s.getReg r)) := by
+  obtain ⟨t,d,c,run,dc,cap,ra,exit⟩ :=
+    checkedCall s pc start last aligned lim skip roomLeft endBit base stop link
+  refine ⟨t,d,c,run,dc,cap,ra,?_⟩
+  rcases exit with bad | ⟨w,p,_,_,_,_,out⟩
+  · exact .inl bad
+  · exact .inr ⟨out.pc, out.fields, out.cursor,
+      fun x hx => out.regs x (List.mem_cons.mpr (.inr hx))⟩
+
+#print axioms checkedCall
 #print axioms success
 #print axioms call
 end Alias29.U2752.Signer.PackDigit
