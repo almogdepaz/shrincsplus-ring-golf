@@ -62,3 +62,20 @@ The proof leaves establishment of the saved heap and table to the
 caller. It gives the machine values computed from the supplied labels
 and saved words. Their agreement with the abstract path encoding and
 execution of HT2 are separate obligations.
+
+## From a paid scan to the HT2 entry
+
+[SignHistoryToHT2](../src/SignHistoryToHT2.lean) joins the selected
+[history path](../src/SignHistoryAttached.lean) to the walk above.
+`Scan.Live.to_ht2` starts at the paid branch at `0x13c0` for an
+actual selected digest. The caller supplies the heap links and
+modulus table at the preceding live scan. Neither the HASH reply
+nor the decoder touches a link word. The transfer lemma for the
+table uses only the two aligned words in [`0xffb360`, `0xffb370`).
+
+The decoded coordinate supplies the row and its bound. The decoder
+also establishes the initial cursor, PC and state register. The
+combined execution reaches `0x4d18` in at most 5,833 instructions
+and 6,058 cycles with no further HASH. It exposes both the attached
+entry and its resulting HT3 output, and preserves the retry words
+and bitmap relative to the original live scan.
