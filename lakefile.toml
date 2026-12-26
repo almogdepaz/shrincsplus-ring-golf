@@ -2896,6 +2896,7 @@ globs = [
   "SignPackBits",
   "SignPackCall",
   "SignPackClear",
+  "SignPackCodec",
   "SignPackCommon",
   "SignPackCommonCode",
   "SignPackDigit",
