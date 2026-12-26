@@ -39,6 +39,7 @@ private structure Draw (u v : MachineState) : Prop where
   finish : (extractWord32 (v.getMem (addr 512)) 1).toNat = 0x4bbb70
   sibling : word v (addr 513) 0 = 0x4bbcb8
   mem : ∀ q, q ≠ addr 512 → v.getMem q = u.getMem q
+  retained : ∀ r ∈ persistent, v.getReg r = u.getReg r
 
 private theorem reload (ins : CodeAt im p TopTwins.code) (seekCode : CodeAt im b code)
     (rel : p - 496 = loc b 18) (pc : u.pc = p) (h : Stored s u a) :
@@ -75,7 +76,7 @@ private theorem reload (ins : CodeAt im p TopTwins.code) (seekCode : CodeAt im b
   rw [sib, first_eq, other] at cursor
   rw [st] at step side'
   refine ⟨v,_,run.trans next,by omega,dest,frame.trans parent,?_,left.trans tp,right.trans sib,
-    cursor,step,side',?_,?_,?_,?_,?_,fun q ne => (same q).trans (keep q ne)⟩
+    cursor,step,side',?_,?_,?_,?_,?_,fun q ne => (same q).trans (keep q ne),?_⟩
   · exact (kept.regs _ (by decide)).trans ((out.regs _ (by decide)).trans h.mode)
   · exact (kept.regs _ (by decide)).trans (flag.trans (no.1.trans h.flag))
   · exact (kept.regs _ (by decide)).trans (out.regs _ (by decide))
@@ -83,6 +84,10 @@ private theorem reload (ins : CodeAt im p TopTwins.code) (seekCode : CodeAt im b
     exact h.start
   · rw [same]; exact fin
   · rw [← first_eq, first, same]; exact other
+  · intro reg hr
+    simp only [persistent,List.mem_cons,List.not_mem_nil,or_false] at hr
+    rcases hr with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;>
+      exact (kept.regs _ (by decide)).trans (out.regs _ (by decide))
 
 /-- The first scan has an empty partner range. It consumes one draw,
 clears CUR and returns to seek at the parent of the first tip. -/
@@ -95,6 +100,7 @@ structure Parent (u w : MachineState) : Prop where
   step : word w (addr 256) 24 = 1
   cursor : word w (addr 256) 28 = 0
   keep : ∀ q, q ≠ addr 512 → q ≠ addr 256 + 24 → w.getMem q = u.getMem q
+  retained : ∀ r ∈ persistent, w.getReg r = u.getReg r
 
 private theorem empty (c : CodeAt im b code) (pc : v.pc = loc b 24) (d : Draw u v) :
     ∃ w, Steps im v 15 15 w ∧ w.pc = b ∧ Parent u w := by
@@ -124,7 +130,7 @@ private theorem empty (c : CodeAt im b code) (pc : v.pc = loc b 24) (d : Draw u 
   have state := store.stored
   rw [stateAddr, frame, incWord, count] at state
   refine ⟨_, (row.trans call).trans skip, dest, store.frame.trans frame, ?_, ?_, ?_, ?_,
-    ?_, ?_, fun q a e => (mem q e).trans (d.mem q a)⟩
+    ?_, ?_, fun q a e => (mem q e).trans (d.mem q a),?_⟩
   · exact (store.regs _ (by decide)).trans ((keep.regs _ (by decide)).trans
       ((r.regs _ (by decide)).trans d.mode))
   · exact (store.regs _ (by decide)).trans ((keep.regs _ (by decide)).trans
@@ -139,6 +145,12 @@ private theorem empty (c : CodeAt im b code) (pc : v.pc = loc b 24) (d : Draw u 
   · change (extractWord32 (w.getMem (addr 256 + 24)) 1).zeroExtend 64 = 0
     rw [state, (WordMem.extractWord32_replaceWord32_same _ _).2]
     rfl
+  · intro reg hr
+    have eq := d.retained reg hr
+    simp only [persistent,List.mem_cons,List.not_mem_nil,or_false] at hr
+    rcases hr with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;>
+      exact (store.regs _ (by decide)).trans ((keep.regs _ (by decide)).trans
+        ((r.regs _ (by decide)).trans eq))
 
 def Back (base : Word) (s w : MachineState) (a : BitVec 256) (cost : ExecCost) : Prop :=
   w.pc = base ∧ (∃ u, Stored s u a ∧ Parent u w) ∧

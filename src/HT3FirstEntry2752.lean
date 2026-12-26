@@ -106,6 +106,15 @@ private theorem request (port : TopCall.Ports b s t) (e : First p t v) :
   | _+8 => rfl
 
 /-- Before comparing twins there are no earlier records. -/
+structure Snapshot (u : MachineState) : Prop where
+  control : u.getReg .x3 = 0xb2000
+  root : u.getReg .x6 = 0x92040
+  ports : TopHash.Ports u
+  init : ∃ s v, Frames.Heap 823 s v ∧
+    ∀ p : Word, 0x92040 ≤ p.toNat → p.toNat < 0x9ee00 → u.getMem p = v.getMem p
+
+def persistent : List Reg := [.x3,.x5,.x6,.x10,.x11,.x12,.x27]
+
 structure Stored (s u : MachineState) (a : BitVec 256) : Prop where
   record : u.getReg .x8 = 0x4bbb50
   cursor : u.getReg .x16 = 0x4bbb50
@@ -123,6 +132,7 @@ structure Stored (s u : MachineState) (a : BitVec 256) : Prop where
   sibling : TopSeek.word u (addr 513) 0 = 0x4bbcb8
   siblingEnd : TopSeek.word u (addr 513) 4 = 0x4bbcb8
   start : TopSeek.word u (addr 512) 0 = 0x4bbb50
+  snapshot : Snapshot u
 
 private theorem stored (port : TopCall.Ports b s t) (e : First p t v) {a : BitVec 256}
     (h : TopHash.Saved v u a 0 0 1) : Stored s u a := by
@@ -151,8 +161,19 @@ private theorem stored (port : TopCall.Ports b s t) (e : First p t v) {a : BitVe
     rw [← TopSeek.word_eq_getWord32 al, TopSeek.word, TopSeek.word, preserve _ lo hi]
   have next := e.heap.readback 513 (by decide) (by decide)
   have nextPos : ((lists 513).truncate 32).zeroExtend 64 = 0x4bbcb8 := by decide +kernel
+  have retained (r : Reg) (hr : r ∈ persistent) : u.getReg r = v.getReg r := by
+    simp only [persistent,List.mem_cons,List.not_mem_nil,or_false] at hr
+    rcases hr with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;>
+      exact (entry.kept _ (by decide)).trans (out.regs _ (by decide))
+  have input := (ready port e).toPorts
+  have snapshot : Snapshot u :=
+    ⟨(retained _ (by decide)).trans ((e.kept _ (by decide)).trans port.control),
+     (retained _ (by decide)).trans e.start,
+     ⟨(retained _ (by decide)).trans input.mode, (retained _ (by decide)).trans input.src,
+      (retained _ (by decide)).trans input.bytes, (retained _ (by decide)).trans input.dst,
+      (retained _ (by decide)).trans input.radix⟩, t,v,e.heap,preserve⟩
   refine ⟨entry.out.trans dst, entry.scan.trans start, val, lab, twin, ?_, ?_, ?_, ?_, ?_,
-    ?_, ?_, ?_, ?_, ?_⟩
+    ?_, ?_, ?_, ?_, ?_, snapshot⟩
   · exact (entry.kept _ (by decide)).trans ((out.regs _ (by decide)).trans
       ((e.kept _ (by decide)).trans (port.regs _ (by decide))))
   · exact (entry.mem _ (.inl (by rw [dst]; decide))).trans
