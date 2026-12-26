@@ -2833,6 +2833,7 @@ globs = [
   "SignSaveTopCode",
   "SignSaveTopStep",
   "SignSeed2752",
+  "SignSelectedSetup",
   "SignSharedLinks",
   "SignStartInvariant",
   "SignStartupGuard",
