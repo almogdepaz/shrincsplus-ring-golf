@@ -55,10 +55,11 @@ private theorem disjoint {a : Word} (hp : StartupWord a) :
   · omega
 
 /-- Complete path from the selected branch destination to the return
-of the second count call. No query occurs in this interval. -/
-theorem Chosen.run {input : ShrincsGolf.Input images2752.sizes .sign}
+of the second count call. Keep the width-54 count table as well as the scan inputs. -/
+theorem Chosen.run_table {input : ShrincsGolf.Input images2752.sizes .sign}
     (d : Chosen (initialState images2752 .sign input) mark s) :
     ∃ u j c, j ≤ 51860 ∧ c ≤ 51878 ∧ Steps image (s.setPC 0x1018) j c u ∧
+      Alias29.Images.Dp.DpInMem u 0x28000 54 435 ∧
       Counted (initialState images2752 .sign input) mark u := by
   have tree := SaveTop.selected d.bounds
   have tree' : SaveTop.Selected (s.setPC 0x1018) (SaveTop.source s) :=
@@ -78,7 +79,7 @@ theorem Chosen.run {input : ShrincsGolf.Input images2752.sizes .sign}
     rw [splitDone.frame a (by omega),done.frame a (by omega)]
     exact (d.frame a (.inr ⟨lo,hi⟩)).trans (initial_empty input a lo hi)
   obtain ⟨u,j',c',hj',hc',build,out⟩ := Counts.run splitDone.pc empty
-  refine ⟨_,_,_,?_,?_,(copy.trans splitRun).trans build,out.pc,
+  refine ⟨_,_,_,?_,?_,(copy.trans splitRun).trans build,out.ht0,out.pc,
     (out.regs _ (by decide)).trans x2,?_,?_⟩
   · omega
   · omega
@@ -90,6 +91,16 @@ theorem Chosen.run {input : ShrincsGolf.Input images2752.sizes .sign}
     rw [out.frame _ (by split <;> decide), ← d.selected, ← same]
     exact splitDone.stored.tokens x
 
+/-- Complete path from the selected branch destination to the return
+of the second count call. No query occurs in this interval. -/
+theorem Chosen.run {input : ShrincsGolf.Input images2752.sizes .sign}
+    (d : Chosen (initialState images2752 .sign input) mark s) :
+    ∃ u j c, j ≤ 51860 ∧ c ≤ 51878 ∧ Steps image (s.setPC 0x1018) j c u ∧
+      Counted (initialState images2752 .sign input) mark u := by
+  obtain ⟨u,j,c,hj,hc,r,_,counted⟩ := d.run_table
+  exact ⟨u,j,c,hj,hc,r,counted⟩
+
+#print axioms Chosen.run_table
 #print axioms Chosen.run
 
 /-- From the selected branch to the first scan, including narrowing,

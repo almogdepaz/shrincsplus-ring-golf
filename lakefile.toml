@@ -2848,6 +2848,7 @@ globs = [
   "SignHT3Top",
   "SignHT3Walk",
   "SignHalf2752",
+  "SignHalfTable2752",
   "SignHistoryAttached",
   "SignHistoryBitmap",
   "SignHistoryBitmapSteps",
