@@ -58,3 +58,21 @@ words at each field address.
 `SignPathTriples.lean` proves `initial_zero` for the third word at
 all 36 addresses. `Walk.triples` uses zero third words at the owner
 return to identify the full 192-bit triples read by the packer.
+
+## Padding preservation
+
+`HT3.to_ht2_framed` and `Lower.to_reveal_framed` return the original
+outputs with the same step and cycle bounds. The extra
+`HT3.PathFrame` preserves all words at or above 0x70d80 outside the
+72 low and high word positions. The original run and loop theorems
+are corollaries with unchanged signatures.
+
+In `SignPathPads.lean`, `owner_frame` gives this property at the
+selected owner height from the existing owner frame. Together the
+five path frames protect each third word even inside the active
+strip. `Walk.triples_from_initial` starts with zero initial memory
+and requires equality of those third words up to entry to HT3 and
+across the four caller gaps. The theorem `attached` covers the step
+from a live scan state to the attached entry. The earlier scan
+history and the intervening callers still need their own memory
+preservation proofs.

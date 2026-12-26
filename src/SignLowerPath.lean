@@ -259,15 +259,15 @@ theorem Output.keep (out : Output l r k p s t) (hk : k ≤ 32) (x : Word)
 
 /-- Starting immediately after the successful result dispatch, use
 the two returned pointers to emit the path and reach the reveal. -/
-theorem to_reveal (pc : s.pc = entry l) (base : s.getReg .x2 = 0x18d0)
+theorem to_reveal_framed (pc : s.pc = entry l) (base : s.getReg .x2 = 0x18d0)
     (hr : r < limit l) (row : s.getMem (rowSlot l) = word r) (path : s.getMem 0x1908 = dst k)
     (room : k + depth l r ≤ 32) (left : s.getReg .x17 = (p (depth l r)).1)
     (right : s.getReg .x18 = (p (depth l r)).2) (tr : Trail l r p s) (table : Table l s) :
     ∃ t n c, Steps image s n c t ∧ n ≤ 684*depth l r+679 ∧ c ≤ 699*depth l r+685 ∧
-      Output l r k p s t := by
+      Output l r k p s t ∧ HT3.PathFrame s t := by
   obtain ⟨v,a,go,cap,cur,mem⟩ := start pc base hr row path left right
   have same : Frame k s v := fun x _ => congrFun mem x
-  obtain ⟨u,n,c,body,lim,clim,loaded,mid,strip⟩ := iterate (i := 0) (k := k) (depth l r)
+  obtain ⟨u,n,c,body,lim,clim,loaded,mid,preserved,strip⟩ := iterate_framed (i := 0) (k := k) (depth l r)
     cur (Nat.zero_add _) room (same.trail (by omega) tr) (same.table (by omega) table)
   obtain ⟨t,b,d,last,bc,dc,done⟩ := loaded.finish (tr.child _ (Nat.zero_le _))
   have frame : Frame k s u := fun x hx => (mid x hx).trans (congrFun mem x)
@@ -276,8 +276,22 @@ theorem to_reveal (pc : s.pc = entry l) (base : s.getReg .x2 = 0x18d0)
     rw [strip q hq]
     have := depth_bound l r
     exact same.record_eq (by omega) tr (by omega) (by omega)
-  exact ⟨_,a+n+b,a+c+d,(go.trans body).trans last,by omega,by omega,combine tr room frame first done⟩
+  refine ⟨_,a+n+b,a+c+d,(go.trans body).trans last,by omega,by omega,combine tr room frame first done,?_⟩
+  intro x high away
+  refine (done.frame x ?_).trans ((preserved x high away).trans (congrFun mem x))
+  simp only [List.mem_cons,List.not_mem_nil,or_false]
+  rintro (rfl|rfl|rfl|rfl|rfl) <;> cases l <;> exact absurd high (by decide)
 
+theorem to_reveal (pc : s.pc = entry l) (base : s.getReg .x2 = 0x18d0)
+    (hr : r < limit l) (row : s.getMem (rowSlot l) = word r) (path : s.getMem 0x1908 = dst k)
+    (room : k + depth l r ≤ 32) (left : s.getReg .x17 = (p (depth l r)).1)
+    (right : s.getReg .x18 = (p (depth l r)).2) (tr : Trail l r p s) (table : Table l s) :
+    ∃ t n c, Steps image s n c t ∧ n ≤ 684*depth l r+679 ∧ c ≤ 699*depth l r+685 ∧
+      Output l r k p s t := by
+  obtain ⟨t,n,c,go,cap,cycles,out,_⟩ := to_reveal_framed pc base hr row path room left right tr table
+  exact ⟨t,n,c,go,cap,cycles,out⟩
+
+#print axioms to_reveal_framed
 #print axioms to_reveal
 
 end

@@ -3046,6 +3046,7 @@ globs = [
   "SignPathEncoding",
   "SignPathHandoff",
   "SignPathModuli",
+  "SignPathPads",
   "SignPathReturn",
   "SignPathStrip",
   "SignPathTables",
