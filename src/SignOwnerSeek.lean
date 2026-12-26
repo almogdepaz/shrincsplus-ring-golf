@@ -23,7 +23,7 @@ variable {base : Word} {i n : Nat} {r : Result} {s : MachineState}
 theorem Site.code (site : Site base) : CodeAt Signer.image base ownerCode := by
   cases site <;> exact CodeAt.of_take (by decide) (by decide) (by decide) rfl
 
-theorem Site.shared (site : Site base) : Shared Signer.image base := Or.inr site.code
+theorem Site.shared (site : Site base) : Shared Signer.image base := Or.inr (Or.inl site.code)
 
 def slice (i n : Nat) := (ownerCode.drop i).take n
 
@@ -150,27 +150,8 @@ theorem Site.initial_root (site : Site base) (pc : s.pc = base)
     (ptr : s.getReg .x4 = 0x101040) (ref : s.getReg .x6 = 0x101040)
     (mode : s.getReg .x7 = 0) (left : s.getWord32 (0x101040 + 16) = 0x101080)
     (step : s.getWord32 (0x101040 + 24) = 0) (cur : s.getWord32 (0x101040 + 28) = 0) :
-    ∃ t, Steps Signer.image s 13 13 t ∧ t.pc = base ∧ t.getReg .x4 = 0x101080 ∧ Kept s t := by
-  obtain ⟨a,start,here,ap,keep⟩ := site.seek pc (by rw [ptr]; unfold Span; decide)
-  have atRoot : root s = true := by rw [root,ptr,ref]; decide
-  simp only [seekCost,seekPC,atRoot,if_true] at start here
-  have frame := ap.trans ptr
-  obtain ⟨t,run,next,pre⟩ := site.shared.join here (by rw [frame]; unfold Span; decide)
-  have read (off : Nat) : field a off =
-      (s.getWord32 (0x101040 + BitVec.ofNat 64 off)).zeroExtend 64 := by
-    rw [field,frame,word_eq_getWord32 (by decide),MachineState.getWord32,
-      MachineState.getMem,keep.mem]
-    rfl
-  have first : field a 16 = 0x101080 := by rw [read]; exact congrArg (BitVec.zeroExtend 64) left
-  have zero : field a 24 = 0 := by rw [read]; exact congrArg (BitVec.zeroExtend 64) step
-  have empty : field a 28 = 0 := by rw [read]; exact congrArg (BitVec.zeroExtend 64) cur
-  have inactive : live a = false := by rw [live,empty]; rfl
-  have lazy : batch a = false := by rw [batch,keep.regs _ (by decide),mode]; rfl
-  have pos := pre.frame
-  simp only [joinCost,joinPC,inactive,lazy,Bool.false_eq_true,Bool.false_or,if_false] at run next pos
-  rw [draw,first,zero] at pos
-  rw [loc,Nat.mul_zero,BitVec.add_zero] at next
-  exact ⟨t,start.trans run,next,pos,keep.trans pre.toKept⟩
+    ∃ t, Steps Signer.image s 13 13 t ∧ t.pc = base ∧ t.getReg .x4 = 0x101080 ∧ Kept s t :=
+  site.shared.initial_root pc ptr ref mode (by unfold Span; decide) left step cur
 
 #print axioms Site.code
 #print axioms Site.seek

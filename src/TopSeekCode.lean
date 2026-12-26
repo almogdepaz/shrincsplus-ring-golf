@@ -72,10 +72,25 @@ instructions earlier. These are the four instructions that refer to them. -/
 def ownerCode : List (BitVec 32) :=
   ((((code.set 3 0x24947663).set 47 0x0ac0006f).set 50 0x0a00006f).set 63 0x1546fe63)
 
-/-- A common block can use either checked layout. Its entire instruction
+/-- HT1 and HT2 use the longer, two-query tip. The four owner jump
+words do not occur in HT3, so retargeting them leaves HT3 fixed. -/
+private def retarget (x : BitVec 32) : BitVec 32 :=
+  if x == 0x24947663 then 0x2a947863 else
+  if x == 0x0ac0006f then 0x1100006f else
+  if x == 0x0a00006f then 0x1040006f else
+  if x == 0x1546fe63 then 0x1d46f063 else x
+
+def middleCode : List (BitVec 32) := ownerCode.map retarget
+
+private theorem middle_slice (same : (ownerCode.drop i).take n = part i n) :
+    (middleCode.drop i).take n = part i n := by
+  rw [middleCode,← List.map_drop,← List.map_take,same,part,List.map_take,List.map_drop,
+    show code.map retarget = code from rfl]
+
+/-- A common block can use any checked layout. Its entire instruction
 slice must agree, even for a path that exits early. -/
 def Shared (im : Image) (base : Word) : Prop :=
-  CodeAt im base code ∨ CodeAt im base ownerCode
+  CodeAt im base code ∨ CodeAt im base ownerCode ∨ CodeAt im base middleCode
 
 theorem Shared.segment (c : Shared im base)
     (run : symRun {} (part i n) 0x1000 n = some r)
@@ -83,12 +98,16 @@ theorem Shared.segment (c : Shared im base)
     (same : (ownerCode.drop i).take n = part i n)
     (pc : s.pc = loc base i) (valid : r.obligs s) :
     Steps im s r.steps r.cycles (out base i r s) := by
-  rcases c with h | h
+  rcases c with h | h | h
   · exact TopSeek.segment h run indep bound pc valid
   · have atOwner : CodeAt im (loc base i) (part i n) := by
       rw [← same]
       exact CodeAt.sub h i n bound
     exact symRun_reloc run indep atOwner s pc valid
+  · have atMiddle : CodeAt im (loc base i) (part i n) := by
+      rw [← middle_slice same]
+      exact CodeAt.sub h i n bound
+    exact symRun_reloc run indep atMiddle s pc valid
 
 theorem dest {x : Word} (pc : r.pc.eval s = x)
     (eq : BitVec.ofNat 64 (4*i) + (x - 0x1000#64) = BitVec.ofNat 64 (4*j)) :

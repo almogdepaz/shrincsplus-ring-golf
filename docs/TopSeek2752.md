@@ -84,3 +84,35 @@ first-match and exhaustion argument to the owner's matched address.
 to x4 = 0x101080 using x7 = 0 and the three initial LEFT, STEP and CUR
 field values. The frame and slot span assumptions for subsequent
 visits remain local to their respective path theorems.
+
+## Lower-layer seek in the signer
+
+[SignLowerSeek](../src/SignLowerSeek.lean) checks all three lower-layer
+copies of `_read`. HT0 uses the 65 HT3 words. The two-query tip on HT1
+and HT2 moves matched and full sixteen instructions later.
+
+| Layer | Seek | Resume | Tip | Matched | Full |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| HT0 | `0x3954` | `0x399c` | `0x3a58` | `0x3ae0` | `0x3bd0` |
+| HT1 | `0x4428` | `0x4470` | `0x452c` | `0x45f4` | `0x46e4` |
+| HT2 | `0x4f2c` | `0x4f74` | `0x5030` | `0x50f8` | `0x51e8` |
+
+`TopSeek.middleCode` maps the four distinct owner jumps to their HT1
+and HT2 encodings. The map fixes every word of `TopSeek.code`. It
+therefore also fixes any owner slice identical to the corresponding
+HT3 slice. `LowerSeek.Site.either` and `LowerSeek.ht0_at` verify all
+three complete slices against the signer image. As for the owners,
+`site.shared` provides the common join, resume, range and scan proofs.
+`TopSeek.Shared.initial_root` handles the first 13-cycle descent for
+all layouts. The lower layers use the same 0x92040 root and 0x92080
+first child as HT3.
+
+`LowerSeek.Site.partners` checks the first matching label or an
+exhausted row with the same 4n + 5 cycle bound. It assumes the current
+frame lies in [0x92000,0xb2000), the draw is an aligned entry, and the
+cursor and end bound an aligned row of n 32-byte slots at or above
+0x80000. It preserves x2 and memory outside the frame region, including
+the row coordinates, saved reveal cursor and division tables. A match
+leaves x17 and x18 aligned with at least 24 bytes in range. Continuing
+to the path reader still requires the tree to accept a pair and its
+linked children to satisfy the path invariant.
