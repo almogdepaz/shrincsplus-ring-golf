@@ -3703,6 +3703,7 @@ globs = [
   "Uniform2752QuietDoubling",
   "Uniform2752QuietIterate",
   "Uniform2752QuietLinear",
+  "Uniform2752QuietLoop",
   "Uniform2752QuietMono",
   "Uniform2752QuietSeg",
   "Uniform2752QuietTotal",
