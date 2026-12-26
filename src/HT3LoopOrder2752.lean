@@ -53,7 +53,7 @@ def Current (g : Layout) (t : MachineState) (ys : Items) :=
   ∀ ptr val, (ptr,val) ∈ ys →
     g.a ≤ ptr ∧ Valid (ptr+28) ∧ ptr+32 ≤ g.d ∧ read t (ptr+28) = val
 
-private theorem final_flags (e : Entries g s q xs)
+theorem final_flags (e : Entries g s q xs)
     (keep : ∀ z, Valid z → g.a ≤ z → z < g.d → read t z = read s z) :
     Current g t xs := by
   induction xs generalizing q with
