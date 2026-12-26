@@ -4242,6 +4242,7 @@ globs = [
   "Uniform2752QuietLoopList",
   "Uniform2752QuietMatch",
   "Uniform2752QuietMatchLt",
+  "Uniform2752QuietModes",
   "Uniform2752QuietMoment",
   "Uniform2752QuietMono",
   "Uniform2752QuietNear",
