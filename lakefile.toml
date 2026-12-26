@@ -3718,6 +3718,7 @@ globs = [
   "Uniform2752QuietSilent",
   "Uniform2752QuietTotal",
   "Uniform2752QuietTotalBound",
+  "Uniform2752QuietTwoBand",
   "Uniform2752QuietUnroll",
   "Uniform2752QuietUpper",
   "Uniform2752R1Allowance",
