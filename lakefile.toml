@@ -2853,6 +2853,8 @@ globs = [
   "SignOwnerSeek",
   "SignPackCommon",
   "SignPackCommonCode",
+  "SignPackExit",
+  "SignPackHigh",
   "SignPartialStrict",
   "SignPlanOutput",
   "SignReject",

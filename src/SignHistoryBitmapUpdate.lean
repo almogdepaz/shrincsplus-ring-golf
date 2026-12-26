@@ -39,7 +39,7 @@ private theorem replaced (w : Word) (b : BitVec 8) {j k : Nat} (hj : j < 8) :
         BitVec.getLsbD_of_ge b _ h]
       simp [small, sm, Nat.not_lt.mpr h]
 
-private theorem byte_store (s : MachineState) (a c : Word) (b : BitVec 8) :
+theorem byte_store (s : MachineState) (a c : Word) (b : BitVec 8) :
     (s.setByte c b).getByte a = if a = c then b else s.getByte a := by
   unfold MachineState.getByte MachineState.setByte
   by_cases e : alignToDword a = alignToDword c
