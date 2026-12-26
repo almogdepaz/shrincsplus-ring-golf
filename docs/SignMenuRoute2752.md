@@ -104,3 +104,21 @@ each other owner, and `Result.other_price` also checks that the byte
 table and the two flags still give the same price for that owner.
 `priced_saved` preserves the route state, projection and cursor while
 charging the actual price of the call.
+
+## First owner call
+
+[SignMenuRouteFirst](../src/SignMenuRouteFirst.lean) uses
+`Search.descend` to run the installed owner tree to the first empty
+list. Its `Search.first` charges 49 blocks because both halves of
+owner zero start clear. The endpoint `First` includes the exact
+`Owner.Resumed` state with the new 32-byte record, the advanced path
+cursor and the route's saved data. Each remaining owner still has all
+128 flags clear. The interval `[0x2060,0x80000)` agrees with the
+initial seek memory, as do all other owner slices.
+
+`Ring.first` starts before the ring and adds its exact price.
+`to_first` starts at the paid decoder and preserves the live
+projection at the endpoint. The three lower tree contracts and
+their individual budgets are the same as for `to_seek_storage`.
+Lower misses use their original layer-specific retry logic. The
+remaining owner traversal starts at the resume PC.
