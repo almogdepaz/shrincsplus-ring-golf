@@ -5,6 +5,14 @@ Paper proof for T4 at K = 5713. Source links fix the public tree at
 including the count on a winning path. It leaves the proof of the
 price of the observed wins open.
 
+Inequality (1) of §1 is stated in Lean in
+[`src/Uniform2752MachineTransfer.lean`](../../src/Uniform2752MachineTransfer.lean),
+with the premises of §1 and §2 as named hypotheses. The fixed loss, the
+change of measure and the identification of the ideal mean (2) with the
+win probability of the installed draw are proved there; the eager step,
+the top-miss cover and the per-table win probability are the hypotheses.
+Nothing in §3 to §5 is in Lean.
+
 **Use the actual machine on every table outside the top miss.**
 Assume the traced signing path there, including its rejecting exits.
 The fixed loss then fits **one** allowance of 2^−132. The
