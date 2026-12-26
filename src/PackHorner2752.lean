@@ -70,6 +70,7 @@ theorem high_congr (h : ∀ z : Word, 0x72000 ≤ z.toNat → z.toNat < 0x720d0 
   limbs_congr (by decide) h
 
 theorem high_zero (h : ∀ i < 26, s.getMem (w (0x72000 + 8*i)) = 0) : high s = 0 := by
+  unfold high limbs
   apply Finset.sum_eq_zero
   intro i hi
   rw [h i (Finset.mem_range.mp hi)]
