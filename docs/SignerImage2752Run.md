@@ -53,6 +53,8 @@ that returns signature bytes.
    its HT3 coordinate. A failed HT1 scan disables the HT3 and HT2 pair.
    Other misses retry with the next salt. The bounds are 2²⁵ salts
    and 26 paid visits.
+   See [history bitmap](#history-bitmap) for the checked encoding
+   and the two failure paths.
 3. Open HT3 and use its leaf sibling's remainder as the desired carry
    for HT2 root offers. Continue down through HT1 and HT0. Each accepted
    pair determines the digits to disclose one layer above. The
@@ -75,6 +77,52 @@ that returns signature bytes.
    2,549-byte low strip followed by 203 high bytes, field zero least
    significant in both. The two short-branch bits are derived from
    the coordinates and occupy no signature space.
+
+### History bitmap
+
+[SignHistoryBitmap.lean](../src/SignHistoryBitmap.lean) defines
+`Scan.Bitmap.inv` on the memory visible to `Scan.Live`. For HT3 index
+`i < 412`, byte `0x58000 + i` is one exactly when a third-stage failure
+at `i` occurs in the history, and zero otherwise. For HT2 index
+`j < 512`, bit `j % 8` of byte `0x59000 + 64*i + j/8` records a
+second-stage failure at the pair. `initial` proves the empty encoding
+for every signing input to `images2752`. `preserve` transports it
+across unchanged table words. Under this invariant, `blocked` equates
+the two nonzero tests with `Uniform2752.Digest.blocked`.
+
+[SignHistoryBitmapUpdate.lean](../src/SignHistoryBitmapUpdate.lean)
+proves that inserting any failure preserves the encoding, including
+repeated failures and updates sharing a byte or a doubleword. Owner
+and first-stage failures leave the tables unchanged.
+
+[SignHistoryBitmapSteps.lean](../src/SignHistoryBitmapSteps.lean)
+checks the failure instructions against the image. With x2 at
+`0x18d0` and the invariant still true, `failed3` starts at `0x142c`
+and uses the address saved at `0x1910`. It reaches retry at `0x1450`
+in four cycles. `failed2` starts at `0x143c` and uses the address
+and mask saved at `0x1918` and `0x1920`. It takes five cycles.
+Both prove the updated invariant and preservation of all words outside
+the tables. Their callers must establish the saved values for the
+selected place and show the tables survive setup and the paid visit.
+
+[SignHistoryCoordinates](../src/SignHistoryCoordinates.lean) checks
+the 94-word routine at `0x1564` against the existing coordinates proof.
+For a digest with `pick = some p`, the eight words starting at
+`0xfffc70` and the four digest words determine the accepted result,
+including the column, slot and row of `p`.
+[SignHistoryLimits](../src/SignHistoryLimits.lean) reads all eight
+constants from block 156 of the actual image after loading the inputs.
+The invariant `recorded` combines those values with the bitmaps.
+It holds for the initial signing state and after either checked
+failure update given the corresponding preconditions. A caller can
+use a stronger invariant via `Records`.
+
+[SignHistoryReads](../src/SignHistoryReads.lean) executes the tests
+from `0x1384`. A row hit takes four cycles. A row miss takes 15 cycles
+including the pair test. Both hits jump to `0x1220`. Otherwise the
+proof gives x18, x19 and x20 at `0x13c0` as the exact row address,
+pair address and mask for the saved words. These checks preserve
+all memory and agree with `Digest.select`.
 
 ### Retained marks
 
@@ -238,10 +286,15 @@ The exponential moment of these charges remains a separate bound.
 ### Return from the coordinates call
 
 [SignReject](../src/SignReject.lean) checks the call at `0x1378` to
-`0x1564`, with return address `0x137c` in x1. By inspection the
-coordinates routine reads the digest and tables from memory, writes
-x12 and x13 on success and sets x10 to zero on rejection. The Lean
-proof of these internal paths remains open.
+`0x1564`, with return address `0x137c` in x1.
+[SignHistoryPath](../src/SignHistoryPath.lean)
+uses the digest reply and `Records` to prove that a marked answer
+with `pick = some p` always returns through a success path, with x10
+equal to one and x11, x16, x13 and x12 holding the token, column,
+slot and row respectively. From `0x1378` the call, advance and
+history checks take at most 137 cycles. On the last salt, either
+history hit reaches `0x136c` in at most 144 cycles, then rejects
+in three more with no further hash.
 
 On return, `advanceMarked_steps` proves that x25 advances once. A zero
 in x10 branches directly to `restore_target` at `0x1220`. Otherwise
@@ -274,10 +327,28 @@ These paths add zero compressions. The exact failure results include
 the HALT instruction. The `Piece` proofs cover instruction cutoffs too.
 For a continuing retry, `retry_piece` uses `ResumeData` for the message,
 saved seed, table, tokens, updated tape and history invariant. It needs
-none of those facts for either terminal case. The caller still needs
-to establish the inputs to these paths and account for the work before
-them to prove `Marked`. Run `lake build +SignRejectRetry` to check both
-modules.
+none of those facts for either terminal case.
+
+[SignHistoryRetry](../src/SignHistoryRetry.lean) supplies that
+continuation for `savedHistory`, which adds the four source message
+words and saved seed limbs to the bitmap and limits. The invariant
+ignores the header rewritten on resume. `Live.failed` handles all
+four stages from their failure sites. Given the old bitmaps, surviving
+message, seed, tokens and table, the updated counters and the relevant
+failure pointers, it executes any bitmap update and the retry tail.
+It supplies the extended history and tape at the next scan or proves
+the terminal case, with no further hash. The visit still has to reach
+the right failure site with those words intact.
+
+`PaidOnly.marked` discharges the skipped answers in `Marked` given
+`Records`, the loaded message and a skip fee of one. Only an answer
+admitted by both tests needs a visit proof, starting at `0x13c0`
+with the advanced counter, the actual coordinates and bitmap arguments
+and the reply memory. `PaidOnly.cost` applies this reduction to the
+actual submission. It still needs startup to establish the invariant
+at scan entry or terminate, and the paid path to exit or restore the
+updated invariant at the next scan. Run
+`lake build +SignHistoryPath +SignHistoryRetry` to check both paths.
 
 ## Standalone check
 
