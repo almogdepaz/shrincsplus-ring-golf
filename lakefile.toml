@@ -3681,6 +3681,7 @@ globs = [
   "Uniform2752OwnerTape",
   "Uniform2752OwnerTreeFacts",
   "Uniform2752PackedFull",
+  "Uniform2752PacketClassifier",
   "Uniform2752PaidBridge",
   "Uniform2752PaidFacts2Ends",
   "Uniform2752PaidFacts2Tape",
