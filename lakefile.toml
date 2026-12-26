@@ -2805,6 +2805,7 @@ globs = [
   "SignHistoryPriceExample",
   "SignHistoryReads",
   "SignHistoryRetry",
+  "SignHistoryTrace",
   "SignImage2752",
   "SignImagePlan2752",
   "SignInitialData",
