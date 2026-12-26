@@ -22,7 +22,7 @@ variable {im : Image} {p : Word} {s t : MachineState} {seed : BitVec 128} {g j n
 def Answer (s : MachineState) (j : Nat) (a : BitVec 256) : Prop :=
   ∀ i < 4, s.getMem (BitVec.ofNat 64 (0x4000 + 32*j + 8*i)) = a.extractLsb' (64*i) 64
 
-private theorem write_answer (a : BitVec 256) (out : s.getReg .x12 = dst j) (hj : j < 13) :
+theorem write_answer (a : BitVec 256) (out : s.getReg .x12 = dst j) (hj : j < 13) :
     Answer (writeHash s a) j a ∧
     ∀ z : Word, (z.toNat < 0x4000 + 32*j ∨ 0x4000 + 32*(j+1) ≤ z.toNat) →
       (writeHash s a).getMem z = s.getMem z := by
