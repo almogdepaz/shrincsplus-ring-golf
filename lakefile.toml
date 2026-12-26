@@ -2322,6 +2322,8 @@ globs = [
   "LowerLeafCall",
   "LowerLeafChain",
   "LowerLeafConversion",
+  "LowerLeafDispatch",
+  "LowerLeafExport",
   "LowerLeafFirstMark",
   "LowerLeafPacket",
   "LowerLeafPrf",
