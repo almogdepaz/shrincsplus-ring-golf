@@ -46,3 +46,26 @@ the old halves preserved by partial writes. `Heap.outside` preserves
 all memory outside `[0x92040, 0x9ee00)`. `Heap.readback` gives the
 individual fields through 32-bit loads and the header through a
 64-bit load. The run ends before the first instruction of `seek`.
+
+## From frame installation to the first tip
+
+[HT3Descent2752](../src/HT3Descent2752.lean) connects the initializer to
+[seek](TopSeek2752.md) in both images. The only hypothesis of each
+corollary is the starting PC.
+
+| Theorem | Start | First tip | Cycle bound |
+|---|---|---|---:|
+| `keygen_firstTip` | `0x117c` | `0x1480` | 61,078 |
+| `signer_firstTip` | `0x583c` | `0x5b40` | 61,078 |
+
+After the root descends in 13 cycles, seek visits heap indices 2, 4, 8,
+16, 32, 64, 128 and 256 in 18 cycles each. Frame readback shows that
+END is below LIMIT, STEP and CUR are zero, and LEFT names the next
+child in each case. At index 512 there is still room but LEFT is zero,
+so six more cycles reach the tip handler. The 163 cycles after setup
+leave memory unchanged. The final `First` predicate retains the heap
+readback, x4, root, mode, saved count, radix, last frame and register
+preservation outside the two routines' clobber lists.
+
+These steps end before building the first tip packet. The result does
+not require a precondition about the rest of memory or the HASH ports.
