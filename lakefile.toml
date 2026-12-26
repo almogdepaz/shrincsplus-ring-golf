@@ -2841,6 +2841,7 @@ globs = [
   "SignStoreFrame",
   "SignStoreMenu",
   "SignStoreVisit",
+  "SignTopTokens",
   "SignVisitCounters",
   "SignVisitExample",
   "SignVisitPrefix",
