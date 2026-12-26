@@ -241,6 +241,15 @@ An independent vacuity audit of the chain found no vacuous statement. This remov
 
 No probability is booked, and the search and visit induction is not in Lean.
 
+**Accepted bytes premises supplied.** An independent reader found that five premises of the ring trace's memory table were assumed rather than derived. [Accepted bytes](Uniform2754WorkerThreeBytes.md) now derives all five on paper:
+- the actual store order of p, d and lf0..lf3, with token and profile at 4384/4392;
+- an interval for every verifier write up to PC 6496;
+- owner-first moduli from pathRow and use by cursor;
+- D45 ≤ 13 from validGuard, and the nibble order;
+- all 17,520 earlier source objects unchanged between the pins.
+
+The new [ReadFrames](scripts/Uniform2754WorkerThreeReadFrames.py) check runs the assembled prefix from verifier entry through the first draw, on the published verifier export. Still open: matching an actual issued trace, and any success condition for the rest of the verifier.
+
 **Selection revision and referee items closed, evening of 26 December.** The revised [selection](Uniform2754WorkerThreeSelection.md) answers both items the referee left open.
 - **STOP order:** at a successful nonroot join, every final site call is appended before any STOP, discarded entries included. A second-pass hit skips the HASH; a miss advances END before use. STOP is read after the pointer write and the USED update on both paths (HT3 PCs 5d60–5d78).
 - **Owner tips:** each completed entry emits exactly one tag-1280 `Root.packet` HASH (at 6fbc), even after two hits. Chain calls are a separate kind.
