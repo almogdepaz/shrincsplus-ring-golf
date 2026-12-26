@@ -4251,6 +4251,7 @@ globs = [
   "Uniform2752QuietCnt3",
   "Uniform2752QuietCnt44",
   "Uniform2752QuietCoupled",
+  "Uniform2752QuietCover",
   "Uniform2752QuietDP",
   "Uniform2752QuietDPFinal",
   "Uniform2752QuietDif",
