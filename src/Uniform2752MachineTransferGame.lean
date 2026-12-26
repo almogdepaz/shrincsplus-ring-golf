@@ -134,7 +134,7 @@ theorem transfer_of_machine {A : Type} (d : Plan A) (s : Submission) (adv : Adve
     Pr[fun r => r.1 = true ∧ r.2 ≤ Q | s.securityExperiment adv] ≤
       717 / 2 ^ 142 + ENNReal.ofReal (biasFactor : ℝ) *
         expectedValue ($ᵗ SecretKey : ProbComp SecretKey)
-          (fun sk => Pr[wins Q | installedDraw (σ sk) D (sites sk)
+          (fun sk => Pr[wins Q | installedDraw
             (trialStep (machinePrograms s) adv d (σ sk) D (sites sk) sk)]) := by
   refine transfer_of_premises D d s adv Q
     (winChance (machinePrograms s) adv Q D)
@@ -165,7 +165,7 @@ theorem top_of_machine {A : Type} (d : Plan A) (s : Submission) (adv : Adversary
     Pr[fun r => r.1 = true ∧ r.2 ≤ Q | s.securityExperiment adv] ≤
       ENNReal.ofReal ((1 / 2 ^ 132 : ℚ) : ℝ) + ENNReal.ofReal (biasFactor : ℝ) *
         expectedValue ($ᵗ SecretKey : ProbComp SecretKey)
-          (fun sk => Pr[wins Q | installedDraw (σ sk) D (sites sk)
+          (fun sk => Pr[wins Q | installedDraw
             (trialStep (machinePrograms s) adv d (σ sk) D (sites sk) sk)]) :=
   (transfer_of_machine d s adv Q D ok σ sites covers x onMiss).trans
     (add_le_add_right fixedLoss_le _)
