@@ -30,20 +30,47 @@ theorem stepAdd (s : MachineState) (r : Reg) (x : Nat) (off : BitVec 12)
     Micro.exec, Src.eval, Src.eval, BinOp.eval, delta, h]
   exact congrArg (fun v => some ((s.setReg r v).setPC (s.pc + 4))) (bv_ofNat_add x 4)
 
+/-- The signer also installs the 13 instructions at indices 4–16
+and 52–64 in six other trees. Their surrounding branches differ. -/
+abbrev Slice (im : Image) (p : Word) (start : Nat) :=
+  CodeAt im (atPC p start) ((code.drop start).take 13)
+
+theorem sliceOp {start : Nat} (hc : Slice im p start) (k : Nat) {inst : Instr}
+    (pc : s.pc = atPC p k) (step : ordinaryStep s (.base inst) = some t)
+    (dec : ((code.drop start).take 13)[k-start]?.bind decodeInstruction = some (.base inst))
+    (cost : instructionCycles (.base inst) = 1) (le : start ≤ k := by decide) :
+    Steps im s 1 1 t := by
+  have here : s.pc = atPC (atPC p start) (k-start) := by
+    rw [pc,atPC,atPC,atPC,BitVec.add_assoc,bv_ofNat_add,← Nat.mul_add,Nat.add_sub_of_le le]
+  cases e : ((code.drop start).take 13)[k-start]? with
+  | none => rw [e] at dec; cases dec
+  | some x =>
+    rw [e] at dec
+    have hf : fetch im s = some (.base inst) := (CodeAt.fetch_at hc _ _ e s here).trans dec
+    exact (Steps.step hf step (.refl _)).of_eq rfl cost
+
+theorem sliceNext {start : Nat} (hc : Slice im p start) (k : Nat) {inst : Instr}
+    (pc : s.pc = atPC p k) (step : ordinaryStep s (.base inst) = some (t.setPC (s.pc+4)))
+    (dec : ((code.drop start).take 13)[k-start]?.bind decodeInstruction = some (.base inst))
+    (cost : instructionCycles (.base inst) = 1) (le : start ≤ k := by decide) :
+    Steps im s 1 1 (t.setPC (atPC p (k+1))) := by
+  rw [← plusPC, ← pc]
+  exact sliceOp hc k pc step dec cost le
+
 def filterClob : List Reg := [.x8,.x13,.x14,.x15]
 
-private theorem checkEnd (hc : CodeAt im p code) (pc : s.pc = atPC p 55)
+private theorem checkEnd (hc : Slice im p 52) (pc : s.pc = atPC p 55)
     (cur : s.getReg .x8 = w i) (stop : s.getReg .x9 = w n)
     (hi : i ≤ 2^24) (hn : n ≤ 2^24) :
     Steps im s 1 1 (s.setPC (if i < n then atPC p 56 else atPC p 63)) := by
-  refine op hc 55 (inst := .BGEU .x8 .x9 32) pc ?_ rfl rfl
+  refine sliceOp hc 55 (inst := .BGEU .x8 .x9 32) pc ?_ rfl rfl
   rw [classify_sound (m := .branch .geu .x8 .x9 32) rfl, Micro.exec, CmpOp.eval, cur, stop,
     BitVec.ult, small hi, small hn, pc, plusPC]
   have jump : atPC p 55 + 32 = atPC p 63 := by unfold atPC; rw [BitVec.add_assoc]; rfl
   rw [jump]
   split_ifs <;> simp_all
 
-private theorem scan (hc : CodeAt im p code) (pc : s.pc = atPC p 55)
+private theorem scan (hc : Slice im p 52) (pc : s.pc = atPC p 55)
     (cur : s.getReg .x8 = w i) (stop : s.getReg .x9 = w n)
     (lt : i < n) (hn : n ≤ 2^24) (hi : Valid i) (ha : Valid (a+28))
     (ptr : read s i = a) (flag : read s (a+28) = v) :
@@ -53,17 +80,17 @@ private theorem scan (hc : CodeAt im p code) (pc : s.pc = atPC p 55)
   have start := checkEnd hc pc cur stop (by omega) hn
   rw [if_pos lt] at start
   let u := s.setPC (atPC p 56)
-  have readPtr := stepNext hc 56 (s := u) rfl
+  have readPtr := sliceNext hc 56 (s := u) rfl
     (ld u .x14 .x8 0 (b := i) (k := 0) cur rfl hi) rfl rfl
   let x := (u.setReg .x14 (w (read s i))).setPC (atPC p 57)
-  have add := stepNext hc 57 (s := x) rfl (stepAdd x .x8 i 4 cur rfl) rfl rfl
+  have add := sliceNext hc 57 (s := x) rfl (stepAdd x .x8 i 4 cur rfl) rfl rfl
   let y := (x.setReg .x8 (w (i+4))).setPC (atPC p 58)
   have x14 : y.getReg .x14 = w a := congrArg w ptr
-  have readFlag := stepNext hc 58 (s := y) rfl (ld y .x15 .x14 28 (k := 28) x14 rfl ha) rfl rfl
+  have readFlag := sliceNext hc 58 (s := y) rfl (ld y .x15 .x14 28 (k := 28) x14 rfl ha) rfl rfl
   let z := (y.setReg .x15 (w (read s (a+28)))).setPC (atPC p 59)
   have branch : Steps im z 1 1
       (z.setPC (if v = 0 then atPC p 60 else atPC p 55)) := by
-    refine op hc 59 (inst := .BNE .x15 .x0 (-16)) rfl ?_ rfl rfl
+    refine sliceOp hc 59 (inst := .BNE .x15 .x0 (-16)) rfl ?_ rfl rfl
     rw [classify_sound (m := .branch .ne .x15 .x0 (-16)) rfl, Micro.exec, CmpOp.eval]
     have x15 : z.getReg .x15 = w v := congrArg w flag
     have test : (w v != (0 : Word)) = true ↔ v ≠ 0 := by
@@ -80,16 +107,16 @@ private theorem scan (hc : CodeAt im p code) (pc : s.pc = atPC p 55)
   intro r hr
   cases r <;> first | rfl | exact absurd (by decide) hr
 
-private theorem emit (hc : CodeAt im p code) (pc : s.pc = atPC p 60)
+private theorem emit (hc : Slice im p 52) (pc : s.pc = atPC p 60)
     (out : s.getReg .x13 = w d) (value : s.getReg .x14 = w a) (valid : Valid d) :
     ∃ t, Steps im s 3 3 t ∧ t.pc = atPC p 55 ∧ t.getReg .x13 = w (d+4) ∧
       RegsPreserved [.x13] s t ∧ t.mem = (put s d a).mem := by
-  have write := stepNext hc 60 pc (sw s .x13 .x14 0 (k := 0) out rfl valid value) rfl rfl
+  have write := sliceNext hc 60 pc (sw s .x13 .x14 0 (k := 0) out rfl valid value) rfl rfl
   let u := (put s d a).setPC (atPC p 61)
-  have add := stepNext hc 61 (s := u) rfl (stepAdd u .x13 d 4 out rfl) rfl rfl
+  have add := sliceNext hc 61 (s := u) rfl (stepAdd u .x13 d 4 out rfl) rfl rfl
   let v := (u.setReg .x13 (w (d+4))).setPC (atPC p 62)
   have loop : Steps im v 1 1 (v.setPC (atPC p 55)) := by
-    refine op hc 62 (inst := .JAL .x0 (-28)) rfl ?_ rfl rfl
+    refine sliceOp hc 62 (inst := .JAL .x0 (-28)) rfl ?_ rfl rfl
     change some (v.setPC (atPC p 62 + signExtend21 (-28))) = _
     unfold atPC; rw [BitVec.add_assoc]; rfl
   refine ⟨_, (write.trans add).trans loop, rfl, rfl, ?_, rfl⟩
@@ -156,7 +183,7 @@ def price (xs : Items) := 1 + 5*xs.length + 3*(survivors xs).length
 
 /-- From `lone` to `filtered`. The output cursor never passes the
 input cursor. Both 4-byte alignments of a pointer word are permitted. -/
-theorem compact (hc : CodeAt im p code) (pc : s.pc = atPC p 55)
+theorem compact_at (hc : Slice im p 52) (pc : s.pc = atPC p 55)
     {xs : Items} (h : Listed s d i xs) (hi : i % 4 = 0) (hd : d % 4 = 0)
     (order : d ≤ i) (bound : i + 4*xs.length ≤ 2^24)
     (cur : s.getReg .x8 = w i) (out : s.getReg .x13 = w d)
@@ -213,6 +240,16 @@ theorem compact (hc : CodeAt im p code) (pc : s.pc = atPC p 55)
       · rw [survivors, if_neg eq]
         exact ⟨result.data, fun q ok away => (result.words q ok away).trans (read_congr mem q),
           fun z away => (result.mem z away).trans (congrFun mem z)⟩
+
+theorem compact (hc : CodeAt im p code) (pc : s.pc = atPC p 55)
+    {xs : Items} (h : Listed s d i xs) (hi : i % 4 = 0) (hd : d % 4 = 0)
+    (order : d ≤ i) (bound : i + 4*xs.length ≤ 2^24)
+    (cur : s.getReg .x8 = w i) (out : s.getReg .x13 = w d)
+    (stop : s.getReg .x9 = w (i + 4*xs.length)) :
+    ∃ t, Steps im s (price xs) (price xs) t ∧ t.pc = atPC p 63 ∧
+      t.getReg .x13 = w (d + 4*(survivors xs).length) ∧
+      RegsPreserved filterClob s t ∧ Compacted s t d (survivors xs) := by
+  exact compact_at (p := p) (CodeAt.sub hc 52 13 (by decide)) pc h hi hd order bound cur out stop
 
 #print axioms compact
 
