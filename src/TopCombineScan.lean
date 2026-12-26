@@ -11,7 +11,7 @@ set_option autoImplicit false
 set_option maxRecDepth 5000
 set_option maxHeartbeats 800000
 
-variable {im : Image} {base : Word} {s t : MachineState}
+variable {cb : Bool} {im : Image} {base : Word} {s t : MachineState}
 
 def slot (s : MachineState) (i : Nat) := s.getReg .x8 + BitVec.ofNat 64 (32*i)
 
@@ -32,8 +32,8 @@ def Present (s : MachineState) (i : Nat) :=
 def Skipped (s : MachineState) (n : Nat) :=
   ∀ i < n, Present s i ∧ ¬ agrees s (slot s i)
 
-theorem skip (c : Code im base) (pc : s.pc = loc base 335) {n : Nat} (no : Skipped s n) :
-    ∃ t, Steps im s (cost s n) (cost s n) t ∧ t.pc = loc base 335 ∧ Stable s t ∧
+theorem skip_shared (c : Flow im base cb) (pc : s.pc = addrAt cb base 335) {n : Nat} (no : Skipped s n) :
+    ∃ t, Steps im s (cost s n) (cost s n) t ∧ t.pc = addrAt cb base 335 ∧ Stable s t ∧
       t.getReg .x8 = slot s n ∧ t.getReg .x9 = s.getReg .x9 := by
   induction n with
   | zero =>
@@ -46,7 +46,7 @@ theorem skip (c : Code im base) (pc : s.pc = loc base 335) {n : Nat} (no : Skipp
       rw [agrees, pos, same.read, same.read, same.ptrL, same.ptrR]
       exact diff
     obtain ⟨v, run, next, frame, inc, last⟩ :=
-      old_skip c here (by rw [before, pos, lim]; exact more) (by rw [pos]; exact valid) miss
+      old_skip_shared c here (by rw [before, pos, lim]; exact more) (by rw [pos]; exact valid) miss
     have count : ticks u (u.getReg .x8) = ticks s (slot s n) := by
       rw [ticks, pos, same.read, same.ptrL]; rfl
     rw [count] at run
@@ -54,16 +54,21 @@ theorem skip (c : Code im base) (pc : s.pc = loc base 335) {n : Nat} (no : Skipp
     rw [inc, pos, slot, slot, Nat.mul_succ, BitVec.ofNat_add, BitVec.add_assoc]
     rfl
 
+theorem skip (c : Code im base) (pc : s.pc = loc base 335) {n : Nat} (no : Skipped s n) :
+    ∃ t, Steps im s (cost s n) (cost s n) t ∧ t.pc = loc base 335 ∧ Stable s t ∧
+      t.getReg .x8 = slot s n ∧ t.getReg .x9 = s.getReg .x9 :=
+  skip_shared c.flow pc no
+
 /-- Search terminates either at matched (a new pair) or at use with
 the address of the first matching old slot. The former does not read
 past COMPLETE, even for an empty range. -/
-theorem scan (c : Code im base) (pc : s.pc = loc base 335)
+theorem scan_shared (c : Flow im base cb) (pc : s.pc = addrAt cb base 335)
     (n : Nat) (space : span (s.getReg .x8) (32*n))
     (last : (s.getReg .x9).toNat = (s.getReg .x8).toNat + 32*n) :
     ∃ t k, Steps im s k k t ∧ k ≤ 7*n+1 ∧ Stable s t ∧
-      ((Skipped s n ∧ k = cost s n + 1 ∧ t.pc = loc base 240 ∧ t.getReg .x8 = slot s n) ∨
+      ((Skipped s n ∧ k = cost s n + 1 ∧ t.pc = addrAt cb base 240 ∧ t.getReg .x8 = slot s n) ∨
        ∃ i < n, Skipped s i ∧ agrees s (slot s i) ∧ k = cost s i + 5 ∧
-         t.pc = loc base 342 ∧ t.getReg .x8 = slot s i) := by
+         t.pc = addrAt cb base 342 ∧ t.getReg .x8 = slot s i) := by
   classical
   obtain ⟨align, bound⟩ := space
   unfold MEMORY_BYTES at bound
@@ -78,24 +83,33 @@ theorem scan (c : Code im base) (pc : s.pc = loc base 335)
     obtain ⟨hi, hit⟩ := Nat.find_spec someHit
     have prev : Skipped s i := fun j hj =>
       ⟨present j (lt_trans hj hi), fun eq => Nat.find_min someHit hj ⟨lt_trans hj hi,eq⟩⟩
-    obtain ⟨u, st, here, same, pos, lim⟩ := skip c pc prev
+    obtain ⟨u, st, here, same, pos, lim⟩ := skip_shared c pc prev
     obtain ⟨more, valid⟩ := present i hi
     have found : agrees u (u.getReg .x8) := by
       rw [agrees, pos, same.read, same.read, same.ptrL, same.ptrR]
       exact hit
     obtain ⟨v, run, next, frame, chosen⟩ :=
-      old_hit c here (by rw [before, pos, lim]; exact more) (by rw [pos]; exact valid) found
+      old_hit_shared c here (by rw [before, pos, lim]; exact more) (by rw [pos]; exact valid) found
     have upper := (bounds s i).2
     exact ⟨v, _, st.trans run, by unfold i at *; omega, same.trans frame,
       .inr ⟨i, hi, prev, hit, rfl, next, chosen.trans pos⟩⟩
   · have prev : Skipped s n := fun j hj => ⟨present j hj, fun eq => someHit ⟨j,hj,eq⟩⟩
-    obtain ⟨u, st, here, same, pos, lim⟩ := skip c pc prev
+    obtain ⟨u, st, here, same, pos, lim⟩ := skip_shared c pc prev
     have stop : before u = false := by
       simp [before, BitVec.ult, pos, lim, addr n le_rfl, last]
     have upper := (bounds s n).2
-    exact ⟨_, _, st.trans (new_pair c here stop), by omega,
+    exact ⟨_, _, st.trans (new_pair_shared c here stop), by omega,
       ⟨⟨⟨⟨same.regs,same.mem⟩,same.mode,same.kids,same.limit⟩,same.left⟩,
         same.right,same.ptrL,same.ptrR⟩, .inl ⟨prev,rfl,rfl,pos⟩⟩
+
+theorem scan (c : Code im base) (pc : s.pc = loc base 335)
+    (n : Nat) (space : span (s.getReg .x8) (32*n))
+    (last : (s.getReg .x9).toNat = (s.getReg .x8).toNat + 32*n) :
+    ∃ t k, Steps im s k k t ∧ k ≤ 7*n+1 ∧ Stable s t ∧
+      ((Skipped s n ∧ k = cost s n + 1 ∧ t.pc = loc base 240 ∧ t.getReg .x8 = slot s n) ∨
+       ∃ i < n, Skipped s i ∧ agrees s (slot s i) ∧ k = cost s i + 5 ∧
+         t.pc = loc base 342 ∧ t.getReg .x8 = slot s i) :=
+  scan_shared c.flow pc n space last
 
 #print axioms bounds
 #print axioms skip
