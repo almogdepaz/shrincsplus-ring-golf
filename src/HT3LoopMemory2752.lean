@@ -41,8 +41,18 @@ private theorem dword (h : Matched.Table s n m) (out : Matched.Inserted b s t a 
     rw [f.cursor] at addr
     rw [mark,f.record,if_neg (diff _ (by omega) le_rfl),if_neg (diff _ (by omega) (by omega)),orig]
 
+/-- The memory facts needed to append a new pointer do not depend
+on how the branch to use was encoded. -/
+structure InsertFrame (s t : MachineState) : Prop where
+  regs : RegsPreserved Matched.changed s t
+  startEq : start t = start s
+  endEq : (slot t).toNat = (slot s).toNat + 32
+  cursor : TopCombine.used t = TopCombine.used s
+  mem : ∀ q : Word, (q.toNat < 0x2000 ∨ 0x2060 ≤ q.toNat) → q ≠ s.getReg .x4 →
+    (q.toNat < (start s).toNat ∨ (slot s).toNat+32 ≤ q.toNat) → t.getMem q = s.getMem q
+
 private theorem insert_word (h : Bounds g p m) (v : Live g p m n s xs i j)
-    (out : Matched.Inserted b s t a n m)
+    (out : InsertFrame s t)
     (valid : Valid z) (pkt : z+4 ≤ 0x2000 ∨ 0x2060 ≤ z)
     (ne : z ≠ g.f+4) (away : z < g.a ∨ g.d ≤ z) :
     read t z = read s z := by
@@ -79,10 +89,10 @@ private theorem insert_word (h : Bounds g p m) (v : Live g p m n s xs i j)
     rw [first,slotEq,small (by omega),small (by omega)]
     omega
   rw [TopBatch.read,TopBatch.read,WordMem.getWord32_eq,WordMem.getWord32_eq,
-    dword table out _ (by omega) different boundary]
+    out.mem _ (by omega) different boundary]
 
 private theorem after_use (h : Bounds g p m) (v : Live g p m n s xs i j)
-    (ins : Matched.Inserted b s u a n m) (saved : TopCombine.Saved u t (slot s))
+    (ins : InsertFrame s u) (saved : TopCombine.Saved u t (slot s))
     (valid : Valid z) (ne : z ≠ g.f+52) (away : z ≠ g.pos xs) :
     read t z = read u z := by
   have af := h.aligned.1
@@ -94,18 +104,17 @@ private theorem after_use (h : Bounds g p m) (v : Live g p m n s xs i j)
   have up := valid.2
   have ptr := (ins.regs .x4 (by decide)).trans v.cur.ready.ctl.frame
   have same := saved.keep (w z) (by rw [small (by omega)]; exact valid.1)
-  rw [(ins.cursors (v.table h).1).1,v.cur.ready.position,ptr,
+  rw [ins.cursor,v.cur.ready.position,ptr,
     show w g.f + 52 = w (g.f+52) from bv_ofNat_add _ _] at same
   apply congrArg BitVec.toNat
   apply same
   · rw [Ne,← BitVec.toNat_inj,small (by omega),small (by omega)]; exact away
   · rw [Ne,← BitVec.toNat_inj,small (by omega),small (by omega)]; exact ne
 
-theorem unchanged (h : Bounds g p m) (v : Live g p m n s xs i j)
-    (out : Matched.Appended b s t a n m) :
+theorem unchanged_shared (h : Bounds g p m) (v : Live g p m n s xs i j)
+    (ins : InsertFrame s u) (saved : TopCombine.Saved u t (slot s)) :
     Keep g s t ∧ (∀ z, Valid z → g.d ≤ z → z < g.pos xs → read t z = read s z) ∧
     read t (g.f+4) = g.a+32*(n+1) := by
-  obtain ⟨u,ins,_,saved⟩ := out.prior
   obtain ⟨lo,_,before⟩ := h.parent
   have af := h.aligned.1
   have fk := g.frame.2.2
@@ -130,6 +139,15 @@ theorem unchanged (h : Bounds g p m) (v : Live g p m n s xs i j)
       Nat.mod_eq_of_lt (by have := size u; omega),
       Nat.mod_eq_of_lt (by have := size s; omega),v.fields.endEq] at endEq
     omega
+
+theorem unchanged (h : Bounds g p m) (v : Live g p m n s xs i j)
+    (out : Matched.Appended b s t a n m) :
+    Keep g s t ∧ (∀ z, Valid z → g.d ≤ z → z < g.pos xs → read t z = read s z) ∧
+    read t (g.f+4) = g.a+32*(n+1) := by
+  obtain ⟨u,ins,_,saved⟩ := out.prior
+  have table := (v.table h).1
+  exact unchanged_shared h v ⟨ins.regs,ins.startEq,ins.endEq,(ins.cursors table).1,
+    dword table ins⟩ saved
 
 #print axioms unchanged
 end Alias29.U2752.HT3.Loop

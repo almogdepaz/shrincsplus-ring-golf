@@ -1,5 +1,5 @@
 import LowerLeafPacket
-import LeafAllChain
+import LowerLeafExact
 
 /-! One PRF request in a lower signer leaf group. Its second word is
 the tree index saved by the subroutine, including for a nonzero tree. -/
@@ -34,7 +34,7 @@ private def store (l : Layer) (s : MachineState) (g j : Nat) :=
   (s.setMem 0x2000 (header l g j)).setPC (prf l + 4)
 
 private theorem issue (h : Hash) (c : Calling l s seed tree g j n) (hj : j < 13) :
-    Runs .sign h s (writeHash (store l s g j) (reply h l seed tree g j)) 2 131 1 := by
+    Exact h s (writeHash (store l s g j) (reply h l seed tree g j)) 2 131 1 := by
   have hc := remaining_at l
   have sd : fetch Signer.image s = some (.base (.SD .x10 .x20 0)) :=
     (CodeAt.fetch_at hc 0 _ rfl s (by simpa using c.pc)).trans rfl
@@ -66,13 +66,13 @@ private theorem issue (h : Hash) (c : Calling l s seed tree g j n) (hj : j < 13)
     · exact q.pad₃
   have ecall : fetch Signer.image u = some (.base .ECALL) :=
     (CodeAt.fetch_at hc 1 _ rfl u rfl).trans decode_ecall
-  have call : Runs .sign h u (writeHash u (reply h l seed tree g j)) 1 130 1 := by
-    intro fuel
-    change evalWithAnswerFn h (Riscv.execute Signer.image (fuel+1) u) = _
-    rw [execute_hash fuel ecall c.zero valid,evalWithAnswerFn_bind,evalWithAnswerFn_map,input]
-    rfl
+  have call : Exact h u (writeHash u (reply h l seed tree g j)) 1 130 1 := by
+    have blocks : (hashInput u).blocks = 1 := by rw [input]; rfl
+    have path := Exact.hash (h := h) ecall c.zero valid blocks
+    rw [input] at path
+    exact path
   have steps : Steps Signer.image s 1 1 u := .step sd op (.refl _)
-  exact LeafAll.join (LeafAll.steps (m := .sign) steps) call
+  exact Exact.trans (Exact.steps steps) call
 
 def Before (l : Layer) (s : MachineState) (seed : BitVec 128) (tree : Word) (g j n : Nat) : Prop :=
   if n = 0 then s.pc = prf l + 24 ∧ s.getReg .x12 = dst j else Calling l s seed tree g j n
@@ -88,8 +88,8 @@ private theorem header_next (l : Layer) (g : Nat) (hj : j < 13) :
   refine congrArg (BitVec.ofNat 64) ?_
   omega
 
-theorem turn (h : Hash) (c : Calling l s seed tree g j (n+1)) (hj : j+n < 13) :
-    ∃ t, Runs .sign h s t 6 135 1 ∧ Before l t seed tree g (j+1) n ∧
+theorem turn_exact (h : Hash) (c : Calling l s seed tree g j (n+1)) (hj : j+n < 13) :
+    ∃ t, Exact h s t 6 135 1 ∧ Before l t seed tree g (j+1) n ∧
       RegsPreserved prfClob s t ∧ Answer t j (reply h l seed tree g j) ∧ CallFrame s t j 1 := by
   let a := reply h l seed tree g j
   let u := writeHash (store l s g j) a
@@ -121,7 +121,7 @@ theorem turn (h : Hash) (c : Calling l s seed tree g j (n+1)) (hj : j+n < 13) :
       simpa using bv_reloc_off (prf l) 8 4088 0 rfl
   have kept : RegsPreserved prfClob s t := fun r hr =>
     (SymState.regsPreserved (st := tailBlock.res.st) (clob := prfClob) rfl u _ r hr).trans (regs r)
-  refine ⟨t,LeafAll.join (issue h c (by omega)) (LeafAll.steps (m := .sign) steps),?_,kept,ans,frame⟩
+  refine ⟨t,Exact.trans (issue h c (by omega)) (Exact.steps steps),?_,kept,ans,frame⟩
   unfold Before
   split
   · rename_i eq
@@ -136,6 +136,12 @@ theorem turn (h : Hash) (c : Calling l s seed tree g j (n+1)) (hj : j+n < 13) :
           t.getMem z = s.getMem z := frame z (by rintro rfl; exact absurd lo (by decide)) (by omega)
       obtain ⟨h1,h2,h3,h4,h5,h6,h7⟩ := c.packet
       constructor <;> rw [same _ (by decide) (by decide)] <;> assumption
+
+theorem turn (h : Hash) (c : Calling l s seed tree g j (n+1)) (hj : j+n < 13) :
+    ∃ t, Runs .sign h s t 6 135 1 ∧ Before l t seed tree g (j+1) n ∧
+      RegsPreserved prfClob s t ∧ Answer t j (reply h l seed tree g j) ∧ CallFrame s t j 1 := by
+  obtain ⟨t,r,result⟩ := turn_exact h c hj
+  exact ⟨t,r.runs,result⟩
 
 #print axioms turn
 
