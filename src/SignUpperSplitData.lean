@@ -62,8 +62,10 @@ structure Filled (l : Level) (s t : MachineState) : Prop where
   mem : ∀ a : Word, a.toNat < 0x42000 ∨ 0x42000+8*(11+rightN l) ≤ a.toNat →
     t.getMem a = s.getMem a
 
+def limit (b : Nat) := if b = 0x10000 then 397 else 435
+
 def Ordinary (b w : Nat) (s : MachineState) : Prop :=
-  ∀ n, n ≤ 11 → ∀ j, j ≤ 435 →
+  ∀ n, n ≤ 11 → ∀ j, j ≤ limit b →
     (s.getMem (ptr b n j)).toNat = ways (fun _ : Fin n => w) j
 
 structure Table (l : Level) (s : MachineState) : Prop where
@@ -75,7 +77,7 @@ def Half : Prop :=
   ∀ (b w : Nat), (b = 0x10000 ∨ b = 0x28000) →
     ∀ (s : MachineState) (n sum rank out : Nat) (ws : Fin n → Nat),
     (∀ i : Fin n, 0 < i.val → ws i = w) →
-    n ≤ 11 → 0 < n → sum ≤ 435 → rank < ways ws sum →
+    n ≤ 11 → 0 < n → sum ≤ limit b → rank < ways ws sum →
     0x42000 ≤ out → out + 8*n ≤ 0x420b0 → out % 8 = 0 →
     Ordinary b w s → s.pc = 0x20b0 → s.getReg .x10 = BitVec.ofNat 64 rank →
     s.getReg .x11 = ptr b n sum → s.getReg .x13 = BitVec.ofNat 64 out →
@@ -92,6 +94,8 @@ variable {s t : MachineState} {l : Level} {n j r b : Nat}
 theorem geometry (l : Level) : total l ≤ 435 ∧ 0 < rightN l ∧ rightN l ≤ 11 ∧
     (base l = 0x10000 ∨ base l = 0x28000) ∧ leftBase l ≤ 0x28000 ∧
     leftBase l % 8 = 0 := by cases l <;> decide
+
+theorem total_le (l : Level) : total l ≤ limit (base l) := by cases l <;> decide
 
 theorem left_width (l : Level) : ∀ i : Fin 11, 0 < i.val → left l i = width l := by
   cases l <;> decide +kernel
@@ -111,14 +115,14 @@ theorem Table.keep (tab : Table l s) (keep : Kept s t) : Table l t := by
 
 theorem Table.left (tab : Table l s) (hj : j ≤ total l) :
     (s.getMem (ptr (leftBase l) 11 j)).toNat = lcount l j := by
-  have small := hj.trans (geometry l).1
+  have small := hj.trans (total_le l)
   cases l with
   | one | two =>
     have e := tab.ordinary 11 (by decide) j small
     exact e
   | three => exact tab.narrow rfl j hj
 
-theorem Table.right (tab : Table l s) (hj : j ≤ 435) :
+theorem Table.right (tab : Table l s) (hj : j ≤ limit (base l)) :
     (s.getMem (ptr (base l) (rightN l) j)).toNat = rcount l j := by
   rw [rcount, right_width]
   exact tab.ordinary _ (geometry l).2.2.1 _ hj
