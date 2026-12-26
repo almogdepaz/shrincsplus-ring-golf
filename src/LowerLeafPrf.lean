@@ -25,19 +25,19 @@ structure Collected (h : Hash) (l : Layer) (s t : MachineState) (seed : BitVec 1
   data : ∀ i < n, Answer t (j+i) (reply h l seed tree g (j+i))
   frame : CallFrame s t j n
 
-theorem collect (h : Hash) (c : Before l s seed tree g j n) (hj : j+n ≤ 13) :
-    ∃ t, Runs .sign h s t (6*n) (135*n) n ∧ Collected h l s t seed tree g j n := by
+theorem collect_exact (h : Hash) (c : Before l s seed tree g j n) (hj : j+n ≤ 13) :
+    ∃ t, Exact h s t (6*n) (135*n) n ∧ Collected h l s t seed tree g j n := by
   induction n generalizing j s with
   | zero =>
     rw [Before,if_pos rfl] at c
-    refine ⟨s,LeafAll.steps (m := .sign) (.refl s),c.1,c.2,RegsPreserved.refl _ _,?_,fun _ _ _ => rfl⟩
+    refine ⟨s,Exact.steps (.refl s),c.1,c.2,RegsPreserved.refl _ _,?_,fun _ _ _ => rfl⟩
     intro i hi
     omega
   | succ n ih =>
     rw [Before,if_neg (by omega)] at c
-    obtain ⟨u,r,head,regs,ans,frame⟩ := turn h c (by omega)
+    obtain ⟨u,r,head,regs,ans,frame⟩ := turn_exact h c (by omega)
     obtain ⟨t,q,rest⟩ := ih head (by omega)
-    refine ⟨t,LeafAll.price_eq (LeafAll.join r q) (by omega) (by omega) (by omega),rest.pc,?_,
+    refine ⟨t,Exact.price_eq (Exact.trans r q) (by omega) (by omega) (by omega),rest.pc,?_,
       regs.trans rest.regs (fun _ h => h) (fun _ h => h),?_,?_⟩
     · rw [rest.out,show j+1+n = j+(n+1) by omega]
     · rintro (_|i) hi
@@ -52,6 +52,11 @@ theorem collect (h : Hash) (c : Before l s seed tree g j n) (hj : j+n ≤ 13) :
         exact rest.data i (by omega)
     · intro z hz away
       exact (rest.frame z hz (by omega)).trans (frame z hz (by omega))
+
+theorem collect (h : Hash) (c : Before l s seed tree g j n) (hj : j+n ≤ 13) :
+    ∃ t, Runs .sign h s t (6*n) (135*n) n ∧ Collected h l s t seed tree g j n := by
+  obtain ⟨t,r,result⟩ := collect_exact h c hj
+  exact ⟨t,r.runs,result⟩
 
 /-- First coefficient loop head, with the exact answer in each slot. -/
 structure Coefficients (h : Hash) (l : Layer) (t : MachineState) (seed : BitVec 128)
@@ -88,13 +93,13 @@ private theorem keep_answer {a : BitVec 256} (q : Answer s j a)
     (mem : ∀ p, t.getMem p = s.getMem p) : Answer t j a :=
   fun i hi => (mem _).trans (q i hi)
 
-theorem run_group (h : Hash) (ready : Ready l s g tree) (hg : g < groups l)
+theorem run_group_exact (h : Hash) (ready : Ready l s g tree) (hg : g < groups l)
     (sk : TreeLeaf.Seed s seed) :
-    ∃ t, Runs .sign h s t (prfSteps l g) (prfCycles l g) (calls l g) ∧
+    ∃ t, Exact h s t (prfSteps l g) (prfCycles l g) (calls l g) ∧
       Coefficients h l t seed tree g ∧ Preserved l s t g := by
   obtain ⟨u,setup,prepared⟩ := setup_run ready hg sk
   have before : Before l u seed tree g 0 (calls l g) := prepared.call
-  obtain ⟨v,r,result⟩ := collect h before (by unfold calls size; omega)
+  obtain ⟨v,r,result⟩ := collect_exact h before (by unfold calls size; omega)
   have init := symRun_reloc initBlock rfl (CodeAt.sub (remaining_at l) 6 8 (by decide)) v result.pc trivial
   have x7 := (result.regs .x7 (by decide)).trans prepared.length
   have regs : RegsPreserved TreeLeaf.setupClob s v :=
@@ -109,8 +114,8 @@ theorem run_group (h : Hash) (ready : Ready l s g tree) (hg : g < groups l)
     rw [Nat.zero_add] at q
     exact q
   have initRun : Steps Signer.image v 8 8 _ := init
-  have all := LeafAll.join (LeafAll.join (LeafAll.steps (m := .sign) setup) r) (LeafAll.steps (m := .sign) initRun)
-  refine ⟨_,LeafAll.price_eq all (by unfold prfSteps; omega) (by unfold prfCycles; omega)
+  have all := Exact.trans (Exact.trans (Exact.steps setup) r) (Exact.steps initRun)
+  refine ⟨_,Exact.price_eq all (by unfold prfSteps; omega) (by unfold prfCycles; omega)
     (by omega),⟨bv_reloc_off (prf l) 24 4128 56 rfl,
     (regs .x3 (by decide)).trans ready.dst,(regs .x4 (by decide)).trans ready.leaf,
     (regs .x5 (by decide)).trans ready.zero,x7,rfl,
@@ -126,6 +131,13 @@ theorem run_group (h : Hash) (ready : Ready l s g tree) (hg : g < groups l)
     · rintro rfl
       exact absurd lo (by decide)
     · simpa using hi
+
+theorem run_group (h : Hash) (ready : Ready l s g tree) (hg : g < groups l)
+    (sk : TreeLeaf.Seed s seed) :
+    ∃ t, Runs .sign h s t (prfSteps l g) (prfCycles l g) (calls l g) ∧
+      Coefficients h l t seed tree g ∧ Preserved l s t g := by
+  obtain ⟨t,r,result⟩ := run_group_exact h ready hg sk
+  exact ⟨t,r.runs,result⟩
 
 /-- Actual entry through coefficient setup, for any initial tree and key. -/
 theorem run (h : Hash) (pc : s.pc = base l) :
