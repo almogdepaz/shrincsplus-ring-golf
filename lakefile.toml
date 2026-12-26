@@ -3090,6 +3090,7 @@ globs = [
   "SignOwnerNextSeek",
   "SignOwnerOffer",
   "SignOwnerOfferCall",
+  "SignOwnerOfferClose",
   "SignOwnerOfferCode",
   "SignOwnerOfferFrame",
   "SignOwnerOfferHash",
