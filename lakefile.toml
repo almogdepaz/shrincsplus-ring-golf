@@ -2811,6 +2811,7 @@ globs = [
   "SignInitialScratch",
   "SignInitialValid",
   "SignInitialZero",
+  "SignLookupTable",
   "SignLoopTermination",
   "SignPartialStrict",
   "SignPlanOutput",
