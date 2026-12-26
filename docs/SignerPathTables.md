@@ -29,3 +29,8 @@ special top edge. `Table.lower` discharges the checks for each
 The exact table includes the special zero. The HT3 positivity
 result excludes that entry. Earlier execution still needs to
 preserve these words through each call.
+
+[SignOwnerTable](../src/SignOwnerTable.lean) discharges the exact
+`OwnerPath.Table` premise of the [owner walk](SignerOwnerPath.md)
+for all three heights from the same `Table`. It includes the final
+halfword of each row, used at the last sibling before opening.
