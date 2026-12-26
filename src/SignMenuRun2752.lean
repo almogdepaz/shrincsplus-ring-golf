@@ -94,19 +94,19 @@ private theorem selected (v : Valid g) (hi : i < 2) (s : MachineState) :
 
 private theorem returned {k : Nat} (c : Cached.Side g i s)
     (out : MenuMiss.Filled g.owner.toNat i k s t) :
-    Cached.Side g i t ∧ t.getReg .x26 = s.getReg .x26 :=
+    Cached.Side g i t ∧ Cached.WalkRegs s t :=
   ⟨⟨⟨⟨(out.regs _ (by decide)).trans c.state,(out.regs _ (by decide)).trans c.mode,
     (out.regs _ (by decide)).trans c.src,(out.regs _ (by decide)).trans c.len,
     (out.regs _ (by decide)).trans c.dst⟩,(out.regs _ (by decide)).trans c.radix,
     (out.regs _ (by decide)).trans c.owner,(out.regs _ (by decide)).trans c.base,
     (out.regs _ (by decide)).trans c.dest⟩,(out.regs _ (by decide)).trans c.side,
-    (out.regs _ (by decide)).trans c.table⟩,out.regs _ (by decide)⟩
+    (out.regs _ (by decide)).trans c.table⟩,⟨out.regs _ (by decide),out.regs _ (by decide)⟩⟩
 
 private theorem miss (q : Hash) (pc : t.pc = 0x6e30) (v : Valid g)
     (b : Bounds g s) (hi : i < 2) (c : Cached.Side g i t) (w : Cached.Write g i s t)
     (x : t.getReg .x31 = ptr g s i) (y : t.getReg .x8 = (s.getByte (g.table i)).zeroExtend 64) :
     ∃ u, Path q t u 24 ∧ u.pc = 0x6f50 ∧ Cached.Side g i u ∧
-      MenuMiss.FrameAt g.owner.toNat i t u ∧ u.getReg .x26 = t.getReg .x26 := by
+      MenuMiss.FrameAt g.owner.toNat i t u ∧ Cached.WalkRegs t u := by
   let k := (s.getByte (g.table i)).toNat
   have hk : k < 25 := b.half_index i hi
   have r : MenuMiss.Input g.owner.toNat i k t :=
@@ -124,20 +124,20 @@ private structure Advanced (g : Args) (i : Nat) (s t : MachineState) : Prop wher
   pc : t.pc = if i = 0 then 0x6e00 else 0x6f60
   side : Cached.Side g (i+1) t
   mem : ∃ a, Cached.Write g i s a ∧ MenuMiss.FrameAt g.owner.toNat i a t
-  x26 : t.getReg .x26 = s.getReg .x26
+  walk : Cached.WalkRegs s t
 
 private theorem advance (q : Hash) (pc : s.pc = 0x6e00) (v : Valid g)
     (b : Bounds g s) (hi : i < 2) (c : Cached.Side g i s) :
     ∃ t, Path q s t (halfPrice g s i) ∧ Advanced g i s t := by
-  obtain ⟨a,ea,pa,ca,w,x,y,xa⟩ := Cached.side pc v c hi
+  obtain ⟨a,ea,pa,ca,w,x,y,xa⟩ := Cached.side_walk pc v c hi
   have route : ∃ u, Path q a u (halfPrice g s i) ∧ u.pc = 0x6f50 ∧ Cached.Side g i u ∧
-      MenuMiss.FrameAt g.owner.toNat i a u ∧ u.getReg .x26 = a.getReg .x26 := by
+      MenuMiss.FrameAt g.owner.toNat i a u ∧ Cached.WalkRegs a u := by
     unfold halfPrice
     split
     next cold => exact miss q (pa.trans (if_pos cold)) v b hi ca w x y
-    next hot => exact ⟨a,.steps (Steps.refl _),pa.trans (if_neg hot),ca,fun _ _ => rfl,rfl⟩
+    next hot => exact ⟨a,.steps (Steps.refl _),pa.trans (if_neg hot),ca,fun _ _ => rfl,⟨rfl,rfl⟩⟩
   obtain ⟨u,run,pu,cu,f,xu⟩ := route
-  obtain ⟨t,et,pt,ct,m,xt⟩ := Cached.next pu cu hi
+  obtain ⟨t,et,pt,ct,m,xt⟩ := Cached.next_walk pu cu hi
   refine ⟨_,?_,pt,ct,⟨a,w,?_⟩,xt.trans (xu.trans xa)⟩
   · simpa only [Nat.zero_add,Nat.add_zero] using ((Path.steps ea).trans run).trans (.steps et)
   · intro z hz
@@ -210,14 +210,14 @@ private structure Linked (g : Args) (s t : MachineState) : Prop where
   left : t.getWord32 (g.link 0) = (ptr g s 0).truncate 32
   right : t.getWord32 (g.link 1) = (ptr g s 1).truncate 32
   frame : Frame g s t
-  x26 : t.getReg .x26 = s.getReg .x26
+  walk : Cached.WalkRegs s t
 
 private theorem linked (q : Hash) (pc : s.pc = 0x6da8) (p : Ports s)
     (v : Valid (Cached.args s)) (bounds : Bounds (Cached.args s) s) :
     ∃ t, Path q s t (halfPrice (Cached.args s) s 0 + halfPrice (Cached.args s) s 1) ∧
       Linked (Cached.args s) s t := by
   let g := Cached.args s
-  obtain ⟨a,r,pa,ca,sa,ma,xa⟩ := Cached.prepare pc p
+  obtain ⟨a,r,pa,ca,sa,ma,xa⟩ := Cached.prepare_walk pc p
   have f : Stable s a := fun z hz => ma z (by omega)
   have paid (j : Nat) (hj : j < 2) : halfPrice g a j = halfPrice g s j := by
     have h := v.half hj s
@@ -233,7 +233,7 @@ private theorem linked (q : Hash) (pc : s.pc = 0x6da8) (p : Ports s)
   rw [hb.right v,paid 1 (by decide)] at et
   rw [paid 0 (by decide)] at eb
   refine ⟨_,?_,ht.pc.trans rfl,ht.side.toReady,(ht.saved v (by decide)).trans
-    ((hb.saved v (by decide)).trans sa),?_,?_,?_,ht.x26.trans (hb.x26.trans xa)⟩
+    ((hb.saved v (by decide)).trans sa),?_,?_,?_,ht.walk.trans (hb.walk.trans xa)⟩
   · simpa only [Nat.zero_add] using ((Path.steps r).trans eb).trans et
   · rw [ht.preserve v,hb.word v (by decide),f.ptr v (by decide)]
   · rw [ht.word v (by decide),fb.ptr v (by decide),f.ptr v (by decide)]
@@ -279,7 +279,7 @@ private theorem combine {z : MachineState} {a : BitVec 256} (v : Valid g)
     rw [done.frame _ (v.link_away hi).1 (v.link_away hi).2]
   refine ⟨done.pc.trans (congrArg (· &&& ~~~1#64) ra),done.ports,done.regs.trans store,
     ⟨_,done.root⟩,(links 0 (by decide)).trans start.left,(links 1 (by decide)).trans start.right,
-    ?_,?_,done.x26.trans (x.trans start.x26)⟩
+    ?_,?_,done.x26.trans (x.trans start.walk.x26)⟩
   · exact done.position.trans ((f _ (.inl (by decide))).trans
       (start.frame _ (by decide) (.inl (by decide)) (link_ne v _ (by decide))))
   · intro p hp ok away other
@@ -291,24 +291,33 @@ cache fills. Its link addresses already follow from the entry state. -/
 def rootRequest (g : Args) (s u : MachineState) :=
   Cached.query u g (ptr g s 0) (ptr g s 1)
 
-theorem call (q : Hash) (pc : s.pc = 0x6da8) (p : Ports s)
+theorem call_walk (q : Hash) (pc : s.pc = 0x6da8) (p : Ports s)
     (v : Valid (Cached.args s)) (bounds : Bounds (Cached.args s) s) :
     ∃ u t, Path q s u (halfPrice (Cached.args s) s 0 + halfPrice (Cached.args s) s 1) ∧
       u.pc = 0x6f60 ∧ Path q u t 1 ∧ Returned (Cached.args s) s t ∧
-      Cached.Root (Cached.args s) (q (rootRequest (Cached.args s) s u)) t := by
+      Cached.Root (Cached.args s) (q (rootRequest (Cached.args s) s u)) t ∧
+      t.getReg .x27 = s.getReg .x27 := by
   obtain ⟨u,head,ready⟩ := linked q pc p v bounds
-  obtain ⟨a,ea,op,pa,ca,fa,xa⟩ := Cached.root_packet ready.pc v ready.ready
+  obtain ⟨a,ea,op,pa,ca,fa,xa⟩ := Cached.root_packet_walk ready.pc v ready.ready
     (v.half (show 0<2 by decide) s) (v.half (show 1<2 by decide) s) ready.left ready.right
   have call : Path q a (writeHash a (q (hashInput a))) 1 := by
     have one : (hashInput a).blocks = 1 := by rw [op.input]; rfl
     rw [← one,← Nat.add_zero (hashInput a).blocks]
     exact ⟨0,.hash op.op op.mode op.valid (.next rfl)⟩
-  obtain ⟨t,et,out⟩ := Cached.answer pa v ca (q (hashInput a))
+  obtain ⟨t,et,out,r27⟩ := Cached.answer_walk pa v ca (q (hashInput a))
   refine ⟨u,t,head,ready.pc,((Path.steps ea).trans call).trans (.steps et),
-    combine v ready fa xa out,?_⟩
+    combine v ready fa xa.x26 out,?_,r27.trans (xa.x27.trans ready.walk.x27)⟩
   have query : hashInput a = rootRequest (Cached.args s) s u := op.input
   rw [← query]
   exact out.root
+
+theorem call (q : Hash) (pc : s.pc = 0x6da8) (p : Ports s)
+    (v : Valid (Cached.args s)) (bounds : Bounds (Cached.args s) s) :
+    ∃ u t, Path q s u (halfPrice (Cached.args s) s 0 + halfPrice (Cached.args s) s 1) ∧
+      u.pc = 0x6f60 ∧ Path q u t 1 ∧ Returned (Cached.args s) s t ∧
+      Cached.Root (Cached.args s) (q (rootRequest (Cached.args s) s u)) t := by
+  obtain ⟨u,t,head,pc,tail,out,root,_⟩ := call_walk q pc p v bounds
+  exact ⟨u,t,head,pc,tail,out,root⟩
 
 theorem priced (q : Hash) (pc : s.pc = 0x6da8) (p : Ports s)
     (v : Valid (Cached.args s)) (bounds : Bounds (Cached.args s) s) :
