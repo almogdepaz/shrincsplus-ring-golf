@@ -26,15 +26,15 @@ theorem Read.ready (a : Read s t) (h : Ready s n) : Ready t n := by
   constructor <;> simp only [a.regs .x16 (by decide), a.regs .x8 (by decide)]
   exacts [h.aligned, h.entries, h.room]
 
-theorem Ready.probe (h : Ready s (n+1)) (block : CodeAt im base code) (pc : s.pc = base) :
+theorem Ready.probe_shared (h : Ready s (n+1)) (block : ScanAt im base) (pc : s.pc = base) :
     ∃ t k, Steps im s k k t ∧ Read s t ∧
       ((k ≤ 5 ∧ ¬ Twin s (s.getReg .x16) ∧ t.pc = base+36) ∨
        (k = 5 ∧ Twin s (s.getReg .x16) ∧ t.pc = base+20)) := by
-  have testRun := testSteps block pc
+  have testRun := testSteps_shared block pc
   rw [if_neg h.ne] at testRun
   let a := test.res.st.toState s (base+4)
   have aRead : Read s a := ⟨SymState.regsPreserved rfl s _, fun _ => rfl⟩
-  have lo := (aRead.ready h).lowSteps block rfl
+  have lo := (aRead.ready h).lowSteps_shared block rfl
   rw [aRead.mem, aRead.regs .x16 (by decide), aRead.regs .x13 (by decide)] at lo
   by_cases l : s.getMem (s.getReg .x16) ≠ s.getReg .x13
   · rw [if_pos l] at lo
@@ -44,7 +44,7 @@ theorem Ready.probe (h : Ready s (n+1)) (block : CodeAt im base code) (pc : s.pc
   rw [if_neg l] at lo
   let b := low.res.st.toState a (base+12)
   have bRead : Read s b := aRead.trans ⟨SymState.regsPreserved rfl a _, fun _ => rfl⟩
-  have hi := (bRead.ready h).highSteps block rfl
+  have hi := (bRead.ready h).highSteps_shared block rfl
   rw [bRead.mem, bRead.regs .x16 (by decide), bRead.regs .x15 (by decide)] at hi
   by_cases r : s.getMem (s.getReg .x16 + 8) ≠ s.getReg .x15
   · rw [if_pos r] at hi
@@ -55,6 +55,12 @@ theorem Ready.probe (h : Ready s (n+1)) (block : CodeAt im base code) (pc : s.pc
   exact ⟨_, 5, (testRun.trans lo).trans hi,
     bRead.trans ⟨SymState.regsPreserved rfl b _, fun _ => rfl⟩,
     .inr ⟨rfl, ⟨not_ne_iff.mp l, not_ne_iff.mp r⟩, rfl⟩⟩
+
+theorem Ready.probe (h : Ready s (n+1)) (block : CodeAt im base code) (pc : s.pc = base) :
+    ∃ t k, Steps im s k k t ∧ Read s t ∧
+      ((k ≤ 5 ∧ ¬ Twin s (s.getReg .x16) ∧ t.pc = base+36) ∨
+       (k = 5 ∧ Twin s (s.getReg .x16) ∧ t.pc = base+20)) :=
+  h.probe_shared (scanAt block) pc
 
 def flag (w : Word) : Word := replaceWord32 w 1 1
 
@@ -91,24 +97,31 @@ theorem Next.ready (a : Next s t) (h : Ready s (n+1)) : Ready t n := by
     rfl
   constructor <;> simp only [cursor, a.regs .x8 (by decide)] <;> omega
 
-theorem Ready.step (h : Ready s (n+1)) (block : CodeAt im base code) (pc : s.pc = base) :
+theorem Ready.step_shared (h : Ready s (n+1)) (block : ScanAt im base) (pc : s.pc = base) :
     ∃ t k, Steps im s k k t ∧
       ((k ≤ 7 ∧ ¬ Twin s (s.getReg .x16) ∧ t.pc = base ∧ Next s t) ∨
        (k = 9 ∧ Twin s (s.getReg .x16) ∧ t.pc = base+44 ∧
         RegsPreserved [.x16,.x19,.x26] s t ∧ Marked s t (s.getReg .x16))) := by
-  obtain ⟨u,k,run,a,(⟨bound,miss,p⟩ | ⟨hitCost,hit,p⟩)⟩ := h.probe block pc
-  · have tailRun := olderSteps block p
+  obtain ⟨u,k,run,a,(⟨bound,miss,p⟩ | ⟨hitCost,hit,p⟩)⟩ := h.probe_shared block pc
+  · have tailRun := olderSteps_shared block p
     have regs : RegsPreserved [.x16,.x19] u (older.res.st.toState u base) :=
       SymState.regsPreserved rfl u _
     refine ⟨_,_,run.trans tailRun,.inl ⟨by omega,miss,rfl,?_,a.mem,?_⟩⟩
     · exact a.regs.trans regs (by simp) (by simp)
     · rw [← a.regs .x16 (by decide)]
       rfl
-  · have tailRun := (a.ready h).markSteps block p
+  · have tailRun := (a.ready h).markSteps_shared block p
     have regs : RegsPreserved [.x16,.x19,.x26] u (mark.res.st.toState u (base+44)) :=
       SymState.regsPreserved rfl u _
     exact ⟨_,_,run.trans tailRun,.inr ⟨by omega, hit, rfl,
       a.regs.trans regs (by simp) (by simp), a.marked _⟩⟩
+
+theorem Ready.step (h : Ready s (n+1)) (block : CodeAt im base code) (pc : s.pc = base) :
+    ∃ t k, Steps im s k k t ∧
+      ((k ≤ 7 ∧ ¬ Twin s (s.getReg .x16) ∧ t.pc = base ∧ Next s t) ∨
+       (k = 9 ∧ Twin s (s.getReg .x16) ∧ t.pc = base+44 ∧
+        RegsPreserved [.x16,.x19,.x26] s t ∧ Marked s t (s.getReg .x16))) :=
+  h.step_shared (scanAt block) pc
 
 #print axioms Ready.step
 end Alias29.U2752.TopTwins

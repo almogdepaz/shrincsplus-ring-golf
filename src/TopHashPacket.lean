@@ -101,20 +101,24 @@ theorem TipReady.call (h : TipReady s) (block : CodeAt im base code) (pc : s.pc 
     Addr.eval, E.eval, h.src]
   interval_cases j <;> rfl
 
-theorem PairReady.call (h : PairReady s) (block : CodeAt im base code) (pc : s.pc = base+136) :
+theorem PairReady.call_shared (h : PairReady s) (block : PairBlock im base) (pc : s.pc = base+136) :
     Call im s (pairState s base) 13 (pairWords s) := by
   have f : Frame s (pairState s base) := by
     apply prepFrame _ _ _ rfl
     simp only [pair.res, List.mem_cons, List.not_mem_nil, or_false]
     rintro x (rfl|rfl|rfl|rfl|rfl|rfl|rfl) <;> simp only [Addr.eval, E.eval, h.src] <;> decide
   have ports := f.ports h.toPorts
-  refine ⟨h.prep block pc, (CodeAt.fetch_at block 47 0x73 rfl _ rfl).trans decode_ecall,
+  refine ⟨h.prep_shared block pc, block.hash _ rfl,
     ports, ?_, f⟩
   apply hashInput_eq_mkQuery _ 0x2000 1 le_rfl _ ports.src ports.bytes (by decide) (by decide)
   intro j hj
   simp only [pairState, SymState.toState_getMem, pair.res, memEval_cons, memEval_nil,
     Addr.eval, E.eval, h.src]
   interval_cases j <;> rfl
+
+theorem PairReady.call (h : PairReady s) (block : CodeAt im base code) (pc : s.pc = base+136) :
+    Call im s (pairState s base) 13 (pairWords s) :=
+  h.call_shared (.full block) pc
 
 theorem Call.valid (call : Call im s t k w) : hashArgumentsValid t = true :=
   hashArgumentsValid_of _ _ _ 1 call.ports.src call.ports.bytes call.ports.dst

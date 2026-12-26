@@ -70,7 +70,16 @@ theorem Ready.validMark (h : Ready s (n+1)) : mark.res.obligs s := by
   refine ⟨sep, h.alignedEnd, valid _ h.alignedEnd h.room 28 4 ?_ ?_ ?_,
     h.aligned, valid _ h.aligned h.bound 28 4 ?_ ?_ ?_⟩ <;> decide
 
-theorem testSteps (block : CodeAt im base code) (pc : s.pc = base) :
+/-- Only the first eleven instructions are needed for the twin loop.
+The owner and lower trees change the subsequent dispatch targets. -/
+abbrev ScanAt (im : Image) (base : Word) := CodeAt im base (code.take 11)
+
+theorem scanAt (block : CodeAt im base code) : ScanAt im base := by
+  have h := CodeAt.sub block 0 11 (by decide)
+  rw [show BitVec.ofNat 64 (4*0) = 0#64 from rfl, BitVec.add_zero] at h
+  exact h
+
+theorem testSteps_shared (block : ScanAt im base) (pc : s.pc = base) :
     Steps im s 1 1 (test.res.st.toState s
       (base + if s.getReg .x16 = s.getReg .x8 then 44 else 4)) := by
   have run := symRun_reloc test rfl (CodeAt.sub block 0 1 (by decide)) s
@@ -87,7 +96,12 @@ theorem testSteps (block : CodeAt im base code) (pc : s.pc = base) :
     rw [if_neg e]
     exact run
 
-theorem Ready.lowSteps (h : Ready s n) (block : CodeAt im base code) (pc : s.pc = base+4) :
+theorem testSteps (block : CodeAt im base code) (pc : s.pc = base) :
+    Steps im s 1 1 (test.res.st.toState s
+      (base + if s.getReg .x16 = s.getReg .x8 then 44 else 4)) :=
+  testSteps_shared (scanAt block) pc
+
+theorem Ready.lowSteps_shared (h : Ready s n) (block : ScanAt im base) (pc : s.pc = base+4) :
     Steps im s 2 2 (low.res.st.toState s
       (base + if s.getMem (s.getReg .x16) ≠ s.getReg .x13 then 36 else 12)) := by
   have run := symRun_reloc low rfl (CodeAt.sub block 1 2 (by decide)) s pc h.validLow
@@ -103,7 +117,12 @@ theorem Ready.lowSteps (h : Ready s n) (block : CodeAt im base code) (pc : s.pc 
     rw [if_neg e]
     exact run
 
-theorem Ready.highSteps (h : Ready s n) (block : CodeAt im base code) (pc : s.pc = base+12) :
+theorem Ready.lowSteps (h : Ready s n) (block : CodeAt im base code) (pc : s.pc = base+4) :
+    Steps im s 2 2 (low.res.st.toState s
+      (base + if s.getMem (s.getReg .x16) ≠ s.getReg .x13 then 36 else 12)) :=
+  h.lowSteps_shared (scanAt block) pc
+
+theorem Ready.highSteps_shared (h : Ready s n) (block : ScanAt im base) (pc : s.pc = base+12) :
     Steps im s 2 2 (high.res.st.toState s
       (base + if s.getMem (s.getReg .x16 + 8) ≠ s.getReg .x15 then 36 else 20)) := by
   have run := symRun_reloc high rfl (CodeAt.sub block 3 2 (by decide)) s pc h.validHigh
@@ -120,17 +139,30 @@ theorem Ready.highSteps (h : Ready s n) (block : CodeAt im base code) (pc : s.pc
     rw [if_neg e]
     exact run
 
-theorem Ready.markSteps (h : Ready s (n+1)) (block : CodeAt im base code) (pc : s.pc = base+20) :
+theorem Ready.highSteps (h : Ready s n) (block : CodeAt im base code) (pc : s.pc = base+12) :
+    Steps im s 2 2 (high.res.st.toState s
+      (base + if s.getMem (s.getReg .x16 + 8) ≠ s.getReg .x15 then 36 else 20)) :=
+  h.highSteps_shared (scanAt block) pc
+
+theorem Ready.markSteps_shared (h : Ready s (n+1)) (block : ScanAt im base) (pc : s.pc = base+20) :
     Steps im s 4 4 (mark.res.st.toState s (base+44)) := by
   have run := symRun_reloc mark rfl (CodeAt.sub block 5 4 (by decide)) s pc h.validMark
   rw [bv_reloc_off _ _ _ 44 (by simp [mark.res, E.eval])] at run
   exact run
 
-theorem olderSteps (block : CodeAt im base code) (pc : s.pc = base+36) :
+theorem Ready.markSteps (h : Ready s (n+1)) (block : CodeAt im base code) (pc : s.pc = base+20) :
+    Steps im s 4 4 (mark.res.st.toState s (base+44)) :=
+  h.markSteps_shared (scanAt block) pc
+
+theorem olderSteps_shared (block : ScanAt im base) (pc : s.pc = base+36) :
     Steps im s 2 2 (older.res.st.toState s base) := by
   have run := symRun_reloc older rfl (CodeAt.sub block 9 2 (by decide)) s pc trivial
   rw [bv_reloc_off _ _ _ 0#64 (by simp [older.res, E.eval]), BitVec.add_zero] at run
   exact run
+
+theorem olderSteps (block : CodeAt im base code) (pc : s.pc = base+36) :
+    Steps im s 2 2 (older.res.st.toState s base) :=
+  olderSteps_shared (scanAt block) pc
 
 #print axioms keygen
 #print axioms signer

@@ -110,18 +110,39 @@ theorem TipReady.prep (h : TipReady s) (block : CodeAt im base code) (pc : s.pc 
   rw [bv_reloc_off _ _ _ 120 (by simp [tip.res, E.eval])] at run
   exact run
 
-theorem PairReady.prep (h : PairReady s) (block : CodeAt im base code) (pc : s.pc = base+136) :
+/-- Instructions used by a matched pair. The owner and lower trees
+have a different tip prefix and a different jump to the root offer. -/
+structure PairBlock (im : Image) (base : Word) : Prop where
+  branch : ∀ s : MachineState, s.pc = base+136 →
+    ∃ off, fetch im s = some (.base (.BEQ .x4 .x6 off))
+  prepare : CodeAt im (base+140) ((code.drop 35).take 12)
+  hash : ∀ s : MachineState, s.pc = base+188 → fetch im s = some (.base .ECALL)
+  tail : CodeAt im (base+192) ((code.drop 48).take 1)
+  reduce : CodeAt im (base+196) ((code.drop 49).take 10)
+  store : CodeAt im (base+236) ((code.drop 59).take 18)
+
+theorem PairBlock.full (h : CodeAt im base code) : PairBlock im base :=
+  ⟨fun s pc => ⟨512,(CodeAt.fetch_at h 34 _ rfl s pc).trans rfl⟩,
+    CodeAt.sub h 35 12 (by decide),
+    fun s pc => (CodeAt.fetch_at h 47 0x73 rfl s pc).trans decode_ecall,
+    CodeAt.sub h 48 1 (by decide),CodeAt.sub h 49 10 (by decide),
+    CodeAt.sub h 59 18 (by decide)⟩
+
+theorem PairReady.prep_shared (h : PairReady s) (block : PairBlock im base) (pc : s.pc = base+136) :
     Steps im s 13 13 (pairState s base) := by
-  have branch : fetch im s = some (.base (.BEQ .x4 .x6 512)) :=
-    (CodeAt.fetch_at block 34 _ rfl s pc).trans rfl
-  have step : ordinaryStep s (.base (.BEQ .x4 .x6 512)) = some (s.setPC (base+140)) := by
+  obtain ⟨off,branch⟩ := block.branch s pc
+  have step : ordinaryStep s (.base (.BEQ .x4 .x6 off)) = some (s.setPC (base+140)) := by
     simp only [ordinaryStep, memoryArgumentsValid, memAccess, execInstrBr, if_true, pc,
       BitVec.add_assoc, beq_false_of_ne h.nonroot, Bool.false_eq_true, if_false]
     rfl
-  have run := symRun_reloc pair rfl (CodeAt.sub block 35 12 (by decide)) (s.setPC (base+140))
+  have run := symRun_reloc pair rfl block.prepare (s.setPC (base+140))
     rfl ((Oblig.all_setPC s _ _).mpr h.valid)
   rw [bv_reloc_off _ _ _ 188 (by simp [pair.res, E.eval]), SymState.toState_setPC_base] at run
   exact .step branch step run
+
+theorem PairReady.prep (h : PairReady s) (block : CodeAt im base code) (pc : s.pc = base+136) :
+    Steps im s 13 13 (pairState s base) :=
+  h.prep_shared (.full block) pc
 
 #print axioms keygen
 #print axioms signer

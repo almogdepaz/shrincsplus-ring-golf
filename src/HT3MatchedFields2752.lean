@@ -58,11 +58,14 @@ def Twins (s t : MachineState) (a : BitVec 256) (n : Nat) :=
     extractWord32 (t.getMem (old s i+24)) 1 = 1 ∧
     extractWord32 (t.getMem (slot s+24)) 1 = 1
 
-theorem Inserted.fields (h : Table s n m) (out : Inserted b s t a n m) :
+/-- The record and the first matching flag depend on the scan outcome,
+independently of the final branch targets. -/
+theorem Fresh.fields (h : Table s n m) (f : Fresh s u a n m)
+    (scan : ∃ y, TopTwins.Outcome u y n ∧ t.getReg .x26 = y.getReg .x26 ∧
+      ∀ p, p ≠ u.getReg .x4 → t.getMem p = y.getMem p) :
     Record s t a m ∧ Twins s t a n := by
-  obtain ⟨u,f,done⟩ := out.scan
   obtain ⟨v,data,pos,e⟩ := f.saved
-  obtain ⟨y,result,x26,mem⟩ := done.scan
+  obtain ⟨y,result,x26,mem⟩ := scan
   have upper := h.space.dest.hi
   have sep := h.before
   have count := h.count
@@ -120,6 +123,11 @@ theorem Inserted.fields (h : Table s n m) (out : Inserted b s t a n m) :
       exact (WordMem.extractWord32_replaceWord32_same _ _).2
     · rw [edge,mark,f.record,if_pos rfl]
       exact (WordMem.extractWord32_replaceWord32_same _ _).2
+
+theorem Inserted.fields (h : Table s n m) (out : Inserted b s t a n m) :
+    Record s t a m ∧ Twins s t a n := by
+  obtain ⟨u,f,done⟩ := out.scan
+  exact f.fields h done.scan
 
 #print axioms Fresh.twin
 #print axioms Inserted.fields
