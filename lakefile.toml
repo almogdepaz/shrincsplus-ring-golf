@@ -3120,6 +3120,7 @@ globs = [
   "SignOwnerSeek",
   "SignOwnerSelected",
   "SignOwnerSibling",
+  "SignOwnerSiblings",
   "SignOwnerSources",
   "SignOwnerTable",
   "SignOwnerWalk",
