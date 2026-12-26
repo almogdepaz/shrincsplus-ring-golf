@@ -92,3 +92,15 @@ in `RingRows.Storage`. On entry to the owner search they retain the
 initialized tree, all decoded fields needed by the route, and the
 advanced path cursor. `Search.memory` transports the projection from
 the live scan. A lower tree miss still follows the retry path.
+
+## Storage across owner tips
+
+[SignOwnerMenuStorage](../src/SignOwnerMenuStorage.lean) extends the
+frame to an arbitrary valid owner tip. The terminal label store and
+any earlier matched label are bounded by the list in the tip's entry
+record. `OwnerMenu.Result.storage` preserves even the label buffer used
+by the ring copy. `Result.other` retains the entire cache slice of
+each other owner, and `Result.other_price` also checks that the byte
+table and the two flags still give the same price for that owner.
+`priced_saved` preserves the route state, projection and cursor while
+charging the actual price of the call.
