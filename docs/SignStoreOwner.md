@@ -44,6 +44,41 @@ at each row setup, frame write and loop guard. The relation
 owner counter and hash registers. Later readback proofs can use these
 witnesses without an assumption about the incoming frame memory.
 
-These are separate execution results. They leave open the traversal
-between the initial seek and those return sites, including the menu
-and offer callbacks, the search cost, and the selected-pair path.
+## First owner descent
+
+[SignOwnerFirstMenu](../src/SignOwnerFirstMenu.lean) proves
+`Owner.to_tip` from `0x7164` with the same state base and height word
+as `Owner.to_seek`. The initial contents of the frame area are arbitrary.
+The stronger setup lemmas retain the actual states during frame writes.
+[SignOwnerFrameLoads](../src/SignOwnerFrameLoads.lean) and
+[SignOwnerFrameRows](../src/SignOwnerFrameRows.lean) read back the
+first frame of each row and show that later stores preserve it. Each
+frame reserves 72 bytes per capacity slot across its four arrays.
+
+[SignOwnerDescent](../src/SignOwnerDescent.lean) applies the shared
+[seek and join proofs](TopSeek2752.md). The root takes 13 instructions,
+each other internal node takes six for seek and twelve for join,
+and the tip takes six. The descent takes exactly `18*h+1` instructions
+and cycles and leaves memory unchanged.
+
+| Height | First tip PC | Frame | First list | Steps from `0x7164` | Resume PC |
+| --- | --- | --- | --- | ---: | --- |
+| 4 | `0x789c` | `0x101400` | `0x3a1450` | 881 | `0x77e0` |
+| 5 | `0x8080` | `0x101800` | `0x3ced50` | 1,675 | `0x7fc4` |
+| 6 | `0x88e4` | `0x102000` | `0x3fa250` | 3,238 | `0x8828` |
+
+## First menu
+
+`Owner.from_ring` starts at `0x69cc` with x2, the height word and
+`Menu.Parameters` (table, degree bounds and ring capacities). It carries
+the ring records, cleared flags and saved words to the tip. Owner zero
+has an empty list. Both requested halves are cold. The 49-block menu
+allowance consists of 24 for each half and one for the root.
+
+`Owner.first_menu` composes this prefix with the
+[owner menu](OwnerMenu2752.md) using the same hash function. It gives
+a paid segment with the ring allowance plus 49. At resume the list
+contains its first entry, with zero twin marker. The result retains
+the root, both opening links and the menu frame guarantees.
+The subsequent search, further menu requests, offers, failure exits
+and selected-pair path still need composition with this segment.
