@@ -60,3 +60,25 @@ input is a bounded simulation from the first leaf to the terminal offer
 or miss. That simulation must justify the selected values, pointer
 bounds and saved link. The leaf computation, frame setup, pair search
 and their costs remain open.
+
+## First group from the callers
+
+[TopFirstGroup2752](../src/TopFirstGroup2752.lean) connects the entry
+proof to the [ordered PRF calls](TreeLeafPrf2752.md). Both intervals
+reach the first coefficient with all 13 answers in memory. They use
+the high 128 bits of the key as the seed. The saved link and zero tree
+index survive at `0xb2000` and `0xb2008`.
+
+| Theorem | Start | End PC | Instructions | Cycles | Queries | Blocks |
+|---|---|---|---:|---:|---:|---:|
+| `keygen_first` | Loaded keygen | `0x17fc` | 130 | 1,813 | 13 | 13 |
+| `signer_first` | HT3 entry `0x5808` | `0x5ebc` | 122 | 1,805 | 13 | 13 |
+
+The keygen result takes any secret key and the other two images.
+The signer result needs the tree entry PC, zero index in x11 and the
+key in the input buffer. In both cases the postcondition also records
+the return PC in x1 and the preserved stack value in x2.
+
+Run `lake build +TopFirstGroup2752 +TopReturn2752` to check the two ends
+of this execution. The coefficient loop and the intervening tree
+simulation are separate obligations.
