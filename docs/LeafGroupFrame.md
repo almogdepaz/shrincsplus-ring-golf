@@ -44,5 +44,5 @@ proved by [Group.ret](../src/LeafAllGroup.lean).
 
 The PRF uses the existing oracle simulation interface. The complete
 post-PRF group has an interpreter equality for a fixed hash function.
-A single interpreter equality covering all 35 groups still requires
-a corresponding fixed-hash PRF trace.
+[The complete leaf run](LeafTreeRun.md) uses the fixed-hash PRF
+trace to compose all 35 groups into a single interpreter equality.
