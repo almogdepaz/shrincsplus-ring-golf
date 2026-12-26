@@ -16,7 +16,7 @@ def limbRegs : List Reg := [.x16,.x28] ++ callRegs
 def limbPC (sign : Bool) (i : Nat) := if i = 0 then coefficient sign + 36 else coefficient sign + 16
 def OutsideAnswers (a : Word) := a.toNat < 0x4000 ∨ 0x41a0 ≤ a.toNat
 
-variable {sign : Bool} {s : MachineState} {i : Nat}
+variable {sign : Bool} {site : Site} {s : MachineState} {i : Nat}
 
 theorem limb_nat (hi : i ≤ 104) : (limb i).toNat = 0x4000 + 4*i := by
   rw [limb, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
@@ -27,58 +27,62 @@ private theorem valid (hi : i < 104) : accessValid (limb i) 4 = true := by
     omega
   · omega
 
+namespace Site
+
+def limbPC (site : Site) (i : Nat) := if i = 0 then coefficient site + 36 else coefficient site + 16
+
 private theorem advance (hi : i < 104)
-    (pc : s.pc = coefficient sign + 16) (ptr : s.getReg .x28 = limb (i+1)) :
-    ∃ t, Steps (image sign) s 2 2 t ∧ t.pc = callPC sign false ∧
+    (pc : s.pc = coefficient site + 16) (ptr : s.getReg .x28 = limb (i+1)) :
+    ∃ t, Steps (image site) s 2 2 t ∧ t.pc = callPC site false ∧
       t.getReg .x28 = limb i ∧ t.getReg .x16 = (s.getWord32 (limb i)).zeroExtend 64 ∧
       RegsPreserved [.x16,.x28] s t ∧ t.mem = s.mem := by
-  let u := (s.setReg .x28 (limb i)).setPC (coefficient sign + 20)
-  have f : fetch (image sign) s = some (.base (.ADDI .x28 .x28 (-4))) :=
-    (CodeAt.fetch_at (coef_at sign) 4 0xffce0e13 rfl s pc).trans rfl
-  have step : Steps (image sign) s 1 1 u := by
+  let u := (s.setReg .x28 (limb i)).setPC (coefficient site + 20)
+  have f : fetch (image site) s = some (.base (.ADDI .x28 .x28 (-4))) :=
+    (CodeAt.fetch_at (coef_at site) 4 0xffce0e13 rfl s pc).trans rfl
+  have step : Steps (image site) s 1 1 u := by
     refine .step f ?_ (.refl _)
     rw [classify_sound (m := .alu .x28 .add (.reg .x28) (.imm (-4))) rfl, Micro.exec,
-      BinOp.eval, Src.eval, Src.eval, pc, ptr, BitVec.add_assoc (coefficient sign)]
+      BinOp.eval, Src.eval, Src.eval, pc, ptr, BitVec.add_assoc (coefficient site)]
     have sub : limb (i+1) + (-4) = limb i := by
       rw [limb, Nat.mul_add, ← Nat.add_assoc, BitVec.ofNat_add, BitVec.add_assoc]
       exact BitVec.add_zero _
     rw [sub]
     rfl
-  have g : fetch (image sign) u = some (.base (.LWU .x16 .x28 0)) :=
-    (CodeAt.fetch_at (coef_at sign) 5 0x000e6803 rfl u rfl).trans rfl
-  let t := (u.setReg .x16 ((s.getWord32 (limb i)).zeroExtend 64)).setPC (callPC sign false)
-  have load : Steps (image sign) u 1 1 t := by
+  have g : fetch (image site) u = some (.base (.LWU .x16 .x28 0)) :=
+    (CodeAt.fetch_at (coef_at site) 5 0x000e6803 rfl u rfl).trans rfl
+  let t := (u.setReg .x16 ((s.getWord32 (limb i)).zeroExtend 64)).setPC (callPC site false)
+  have load : Steps (image site) u 1 1 t := by
     refine .step g ?_ (.refl _)
     rw [classify_sound (m := .load .wu .x16 .x28 0) rfl, Micro.exec, add_zero,
       show u.getReg .x28 = limb i by rfl, LoadKind.width, if_pos (valid hi),
-      show u.pc = coefficient sign + 20 by rfl, BitVec.add_assoc]
+      show u.pc = coefficient site + 20 by rfl, BitVec.add_assoc]
     rfl
   refine ⟨t, step.trans load, rfl, rfl, rfl, ?_, rfl⟩
   intro r hr
   cases r <;> first | rfl | exact absurd hr (by decide)
 
-private theorem write (hi : i < 104) (pc : s.pc = callPC sign false + 4)
+private theorem write (hi : i < 104) (pc : s.pc = callPC site false + 4)
     (ptr : s.getReg .x28 = limb i) (beg : s.getReg .x29 = 0x4000) :
-    ∃ t, Steps (image sign) s 2 2 t ∧ t.pc = limbPC sign i ∧
+    ∃ t, Steps (image site) s 2 2 t ∧ t.pc = limbPC site i ∧
       (∀ r, t.getReg r = s.getReg r) ∧
       t.mem = (s.setWord32 (limb i) ((s.getReg .x25).truncate 32)).mem ∧
       ∀ a, OutsideAnswers a → t.getMem a = s.getMem a := by
-  let u := (s.setWord32 (limb i) ((s.getReg .x25).truncate 32)).setPC (coefficient sign + 32)
-  have p : s.pc = coefficient sign + 28 := pc.trans (by cases sign <;> rfl)
-  have f : fetch (image sign) s = some (.base (.SW .x28 .x25 0)) :=
-    (CodeAt.fetch_at (coef_at sign) 7 0x019e2023 rfl s p).trans rfl
-  have step : Steps (image sign) s 1 1 u := by
+  let u := (s.setWord32 (limb i) ((s.getReg .x25).truncate 32)).setPC (coefficient site + 32)
+  have p : s.pc = coefficient site + 28 := pc.trans (by rw [callPC, if_neg (by decide), BitVec.add_assoc]; rfl)
+  have f : fetch (image site) s = some (.base (.SW .x28 .x25 0)) :=
+    (CodeAt.fetch_at (coef_at site) 7 0x019e2023 rfl s p).trans rfl
+  have step : Steps (image site) s 1 1 u := by
     refine .step f ?_ (.refl _)
     rw [classify_sound (m := .store .w .x28 .x25 0) rfl, Micro.exec, add_zero, ptr,
       StoreKind.width, if_pos (valid hi), p, BitVec.add_assoc]
     rfl
-  have g : fetch (image sign) u = some (.base (.BNE .x28 .x29 (-16))) :=
-    (CodeAt.fetch_at (coef_at sign) 8 0xffde18e3 rfl u rfl).trans rfl
-  have jump : Steps (image sign) u 1 1 (u.setPC (limbPC sign i)) := by
+  have g : fetch (image site) u = some (.base (.BNE .x28 .x29 (-16))) :=
+    (CodeAt.fetch_at (coef_at site) 8 0xffde18e3 rfl u rfl).trans rfl
+  have jump : Steps (image site) u 1 1 (u.setPC (limbPC site i)) := by
     refine .step g ?_ (.refl _)
     rw [classify_sound (m := .branch .ne .x28 .x29 (-16)) rfl, Micro.exec,
       show u.getReg .x28 = limb i from ptr, show u.getReg .x29 = 0x4000 from beg,
-      show u.pc = coefficient sign + 32 from rfl, CmpOp.eval, limbPC]
+      show u.pc = coefficient site + 32 from rfl, CmpOp.eval, limbPC]
     by_cases h : i = 0
     · subst i
       rw [if_neg (by decide), if_pos rfl, BitVec.add_assoc]
@@ -99,6 +103,8 @@ private theorem write (hi : i < 104) (pc : s.pc = callPC sign false + 4)
     rw [alignToDword_toNat, limb_nat (by omega)] at ha
     omega
   exact MachineState.getMem_setMem_ne ne
+
+end Site
 
 abbrev Mem := Word → Word
 def getLimb (m : Mem) (i : Nat) :=
@@ -145,9 +151,11 @@ theorem Constants.keep {t : MachineState} {clob : List Reg} (h : Constants s)
     (r _ (kept _ (by decide))).trans h.mid, (r _ (kept _ (by decide))).trans h.hi,
     (r _ (kept _ (by decide))).trans h.radix⟩
 
-theorem limbs_run (n : Nat) (bound : n ≤ 104) (pc : s.pc = limbPC sign n)
+namespace Site
+
+theorem limbs_run (n : Nat) (bound : n ≤ 104) (pc : s.pc = limbPC site n)
     (ptr : s.getReg .x28 = limb n) (h : Constants s) :
-    ∃ t, Steps (image sign) s (45*n) (66*n) t ∧ t.pc = coefficient sign + 36 ∧
+    ∃ t, Steps (image site) s (45*n) (66*n) t ∧ t.pc = coefficient site + 36 ∧
       RegsPreserved limbRegs s t ∧ (∀ a, OutsideAnswers a → t.getMem a = s.getMem a) ∧
       (t.mem, acc t) = pass n s.mem (acc s) := by
   induction n generalizing s with
@@ -184,6 +192,15 @@ theorem limbs_run (n : Nat) (bound : n ≤ 104) (pc : s.pc = limbPC sign n)
       have result : acc w = acc v := by unfold acc; rw [wr, wr, wr]
       rw [data, written, vm, um, result]
       exact descend_step (f := digit) (i := i) (m := s.mem) (a := acc s) out
+
+end Site
+
+theorem limbs_run (n : Nat) (bound : n ≤ 104) (pc : s.pc = limbPC sign n)
+    (ptr : s.getReg .x28 = limb n) (h : Constants s) :
+    ∃ t, Steps (image sign) s (45*n) (66*n) t ∧ t.pc = coefficient sign + 36 ∧
+      RegsPreserved limbRegs s t ∧ (∀ a, OutsideAnswers a → t.getMem a = s.getMem a) ∧
+      (t.mem, acc t) = pass n s.mem (acc s) :=
+  Site.limbs_run (site := .top sign) n bound pc ptr h
 
 #print axioms limbs_run
 end Alias29.U2752.LeafPoly

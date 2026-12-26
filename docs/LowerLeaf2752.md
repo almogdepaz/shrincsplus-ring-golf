@@ -29,3 +29,51 @@ The tree is saved at 0x2008. The register and memory frame preserves
 x1, x2 and all memory outside the 64-byte request and the actual answer
 array at 0x4000. This includes the saved caller words at 0xb2000 and
 0xb2008.
+
+## Conversion and evaluation
+
+`LeafPoly.Site` indexes the HT3 keygen and signer placements and
+the HT0, HT1 and HT2 signer placements. The coefficient and Horner
+slices have different relative JAL offsets at these locations.
+`Site.coef_at`, `Site.chain_at` and `Site.madd_at` check the
+actual words, including the full multiply-add routine. The shared
+`Site.convert_run` and `Site.poly_run` proofs give the interpreter
+costs and the exact memory and register results. The original HT3
+theorem signatures specialize these proofs at `Site.top`.
+
+`LowerLeaf.through_group` extends any valid group PRF run to its
+first leaf. `LowerLeaf.first_leaf` begins at the actual subroutine
+entry, so it takes just the entry PC as a machine premise. In both
+theorems `AtLeaf.values` identifies every coefficient triple with the
+corresponding base-`P_F` digit of the PRF replies joined in call
+order. The quotient buffer occupies at most 0x4000 through 0x419f,
+and the coefficients occupy at most 0x5000 through 0x5257. The tree
+word survives at 0x2008.
+
+| Leaves in group | 32-bit limbs | Coefficients | Conversion instructions | Conversion cycles |
+| ---: | ---: | ---: | ---: | ---: |
+| 12 | 104 | 25 | 117251 | 171851 |
+| 8 | 72 | 17 | 55251 | 80955 |
+
+The counts include the final ADDI that sets x12 to 0x2040. They
+exclude the preceding PRF calls.
+
+## First chain mark
+
+`LowerLeaf.first_mark` runs from leaf routine entry to the first
+conditional mark store. The additional premise x2 = 0x18d0 fixes the
+stack address used to load the selected leaf. The exit state retains
+the caller's x1, x2, the tree word and the two saved caller words. The
+accumulator equals the polynomial on the group's coefficients evaluated
+at 1. The marker in x6 is the selected leaf index minus the current
+leaf. The mark address in x24 advances only for a zero marker.
+
+| Layer | Selected leaf | Mark base | Chains | Width | First mark PC |
+| --- | --- | --- | ---: | ---: | --- |
+| HT0 | 0x10e8 | 0x800000 | 21 | 54 | 0x3f78 |
+| HT1 | 0x10f0 | 0x810000 | 22 | 43 | 0x4a90 |
+| HT2 | 0x10f8 | 0x820000 | 21 | 54 | 0x5594 |
+
+`AtChain.run` makes the same transition for every valid chain
+number from its chain entry. It includes the eleven packet setup
+instructions and clears all four padding words.
