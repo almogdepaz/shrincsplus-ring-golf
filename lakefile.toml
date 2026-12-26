@@ -4099,6 +4099,7 @@ globs = [
   "Uniform2752QuietMatchLt",
   "Uniform2752QuietMono",
   "Uniform2752QuietNear",
+  "Uniform2752QuietParent",
   "Uniform2752QuietSeg",
   "Uniform2752QuietSilent",
   "Uniform2752QuietSumCnt",
