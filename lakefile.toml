@@ -2834,6 +2834,7 @@ globs = [
   "SignMenuCachedLinks",
   "SignMenuCachedRoot",
   "SignMenuMiss2752",
+  "SignMenuRun2752",
   "SignNarrow2752",
   "SignNarrowFrame2752",
   "SignPartialStrict",

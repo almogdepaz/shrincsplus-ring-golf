@@ -80,49 +80,60 @@ def Frame (o : Nat) (s t : MachineState) := ∀ a, Safe o a → t.getMem a = s.g
 theorem Frame.trans (f : Frame o s t) (g : Frame o t u) : Frame o s u :=
   fun a ha => (g a ha).trans (f a ha)
 
+/-- Only the left 45 records can be edited on side zero. In particular
+the right half flags are still the ones seen on menu entry. -/
+def SafeAt (o i : Nat) (a : Word) := Safe o a ∨ i = 0 ∧ menu o + 2880 ≤ a.toNat
+def FrameAt (o i : Nat) (s t : MachineState) := ∀ a, SafeAt o i a → t.getMem a = s.getMem a
+
+theorem FrameAt.trans (f : FrameAt o i s t) (g : FrameAt o i t u) : FrameAt o i s u :=
+  fun a ha => (g a ha).trans (f a ha)
+
+theorem FrameAt.frame (f : FrameAt o i s t) : Frame o s t := fun a ha => f a (.inl ha)
+
 def scratch := [Reg.x1,.x4,.x6,.x7,.x13,.x14,.x15,.x16,.x17,.x18,
   .x22,.x23,.x24,.x28,.x29,.x30]
 
-structure Hold (o : Nat) (s t : MachineState) : Prop where
+structure Hold (o i : Nat) (s t : MachineState) : Prop where
   reg : RegsPreserved scratch s t
-  mem : Frame o s t
+  mem : FrameAt o i s t
   head : t.getMem 0x2000 = s.getMem 0x2000
   pad : t.getMem 0x2010 = s.getMem 0x2010
 
-theorem Hold.trans (f : Hold o s t) (g : Hold o t u) : Hold o s u :=
+theorem Hold.trans (f : Hold o i s t) (g : Hold o i t u) : Hold o i s u :=
   ⟨fun r hr => (g.reg r hr).trans (f.reg r hr),f.mem.trans g.mem,g.head.trans f.head,g.pad.trans f.pad⟩
 
-structure Cell (o : Nat) (x : Word) : Prop where
+structure Cell (o i : Nat) (x : Word) : Prop where
   owner : o < 64
   aligned : x.toNat%8 = 0
   lo : menu o ≤ x.toNat
   hi : x.toNat+64 ≤ menu o + 4480
+  first : i = 0 → x.toNat+64 ≤ menu o + 2880
 
 variable {x a : Word}
 
-theorem Cell.valid (f : Cell o x) (off : Word) (b : Nat) (h : off.toNat+b ≤ 64)
+theorem Cell.valid (f : Cell o i x) (off : Word) (b : Nat) (h : off.toNat+b ≤ 64)
     (al : off.toNat % b = 0) (size : b = 4 ∨ b = 8) : accessValid (x+off) b = true := by
-  obtain ⟨ho,ha,_,hi⟩ := f
+  obtain ⟨ho,ha,_,hi,_⟩ := f
   unfold menu at hi
   apply accessValid_of_nat <;> rw [BitVec.toNat_add]
   · unfold MEMORY_BYTES; omega
   · rcases size with rfl|rfl <;> omega
 
-theorem Cell.excluded (f : Cell o x) (off : Word) (hoff : off.toNat < 64) :
-    ¬ Safe o (x+off) := by
-  obtain ⟨ho,_,lo,hi⟩ := f
-  unfold Safe
-  unfold menu at lo hi ⊢
+theorem Cell.excluded (f : Cell o i x) (off : Word) (hoff : off.toNat < 64) :
+    ¬ SafeAt o i (x+off) := by
+  obtain ⟨ho,_,lo,hi,hf⟩ := f
+  unfold SafeAt Safe
+  unfold menu at lo hi hf ⊢
   rw [BitVec.toNat_add]
   omega
 
-theorem half_cell (ho : o < 64) (hi : i < 2) (hk : k < 25) : Cell o (half o i k) := by
-  refine ⟨ho,?_,?_,?_⟩ <;> rw [half,w,bv_ofNat_toNat_of_lt (by unfold menu; omega)] <;>
+theorem half_cell (ho : o < 64) (hi : i < 2) (hk : k < 25) : Cell o i (half o i k) := by
+  refine ⟨ho,?_,?_,?_,?_⟩ <;> rw [half,w,bv_ofNat_toNat_of_lt (by unfold menu; omega)] <;>
     unfold menu <;> omega
 
 theorem quarter_cell (ho : o < 64) (hi : i < 2) (hj : j < 2) (hn : n < 5) :
-    Cell o (quarter o i j n) := by
-  refine ⟨ho,?_,?_,?_⟩ <;> rw [quarter,w,bv_ofNat_toNat_of_lt (by unfold menu; omega)] <;>
+    Cell o i (quarter o i j n) := by
+  refine ⟨ho,?_,?_,?_,?_⟩ <;> rw [quarter,w,bv_ofNat_toNat_of_lt (by unfold menu; omega)] <;>
     unfold menu <;> omega
 
 theorem separate (ho : o < 64) (hi : i < 2) (hk : k < 25) (hj : j < 2) (hn : n < 5) :
@@ -174,7 +185,7 @@ structure Live (o i k : Nat) (hdr : Word) (s : MachineState) : Prop extends Inpu
   head : s.getMem 0x2000 = hdr
   pad : s.getMem 0x2010 = 0
 
-theorem Live.keep (r : Live o i k hdr s) (f : Hold o s t) : Live o i k hdr t :=
+theorem Live.keep (r : Live o i k hdr s) (f : Hold o i s t) : Live o i k hdr t :=
   ⟨⟨r.ho,r.hi,r.hk,(f.reg _ (by decide)).trans r.state,(f.reg _ (by decide)).trans r.radix,
     (f.reg _ (by decide)).trans r.mode,(f.reg _ (by decide)).trans r.owner,
     (f.reg _ (by decide)).trans r.src,(f.reg _ (by decide)).trans r.len,
@@ -193,9 +204,15 @@ theorem Frame.nonce_eq (f : Frame o s t) (ho : o < 64) (hk : k < 25) (hj : j < 2
   simp only [alignToDword_toNat,table,w,menu,BitVec.toNat_add,BitVec.toNat_ofNat]
   omega
 
+theorem FrameAt.degree_eq (f : FrameAt o i s t) (j : Nat) : degree t j = degree s j :=
+  f.frame.degree_eq j
+
+theorem FrameAt.nonce_eq (f : FrameAt o i s t) (ho : o < 64) (hk : k < 25) (hj : j < 2) :
+    nonce t k j = nonce s k j := f.frame.nonce_eq ho hk hj
+
 theorem prepare (hp : s.pc = pc 0) (r : Input o i k s) (key : s.getReg .x8 = w k) :
     ∃ t, Steps image s 9 9 t ∧ t.pc = pc 9 ∧ Live o i k (header s) t ∧
-      RegsPreserved (.x8 :: scratch) s t ∧ Frame o s t := by
+      RegsPreserved (.x8 :: scratch) s t ∧ FrameAt o i s t := by
   have a := symRun_sound init (here 0 9 (by decide)) s hp (by
     simp only [Result.obligs,init.res,Oblig.all,Oblig.holds,Addr.eval,E.eval,r.state,r.src]
     decide)
@@ -211,13 +228,15 @@ theorem prepare (hp : s.pc = pc 0) (r : Input o i k s) (key : s.getReg .x8 = w k
   · rw [set,if_neg (by decide),if_pos rfl]
   · rw [set,if_pos rfl]
   · intro z hz
-    have small : z.toNat < 0x2000 ∨ 0x2060 ≤ z.toNat := hz.imp_right And.left
+    have small : z.toNat < 0x2000 ∨ 0x2060 ≤ z.toNat := by
+      unfold SafeAt Safe menu at hz
+      omega
     rw [set,if_neg (by rintro rfl; exact absurd small (by decide)),
       if_neg (by rintro rfl; exact absurd small (by decide))]
 
 theorem load (hp : s.pc = pc (9+26*j)) (r : Live o i k hdr s) (hj : j < 2) :
     ∃ t, Steps image s 1 1 t ∧ t.pc = pc (10+26*j) ∧ t.getReg .x24 = w (nonce s k j) ∧
-      Hold o s t ∧ t.mem = s.mem := by
+      Hold o i s t ∧ t.mem = s.mem := by
   have ok : accessValid (s.getReg .x8 + w j) 1 = true := by
     have hk := r.hk
     rw [r.ix]
@@ -241,17 +260,17 @@ def update (j : Nat) := if j = 0 then index0.res else index1.res
 
 def links (o i k : Nat) := half o i k + w 48
 
-theorem changed {x : Word} (c : Cell o x) {f : Word → Word}
+theorem changed {x : Word} (c : Cell o i x) {f : Word → Word}
     (r : RegsPreserved scratch s t)
     (m : ∀ a, t.getMem a = if a = x+w 48 then f (s.getMem a) else s.getMem a) :
-    Hold o s t := by
-  have out : Frame o s t := by
+    Hold o i s t := by
+  have out : FrameAt o i s t := by
     intro a ha
     rw [m,if_neg (by rintro rfl; exact c.excluded _ (by decide) ha)]
   have outside (a : Word) (ha : a.toNat < 0x2060) : t.getMem a = s.getMem a := by
     rw [m,if_neg]
     rintro rfl
-    obtain ⟨ho,_,lo,hi⟩ := c
+    obtain ⟨ho,_,lo,hi,_⟩ := c
     unfold menu at lo hi
     rw [BitVec.toNat_add,show (w 48).toNat = 48 by rfl] at ha
     omega
@@ -261,7 +280,7 @@ theorem index (hp : s.pc = pc (10+26*j)) (r : Live o i k hdr s) (hj : j < 2)
     (key : s.getReg .x24 = w n) :
     let t := (update j).toState s
     Steps image s 8 11 t ∧ t.pc = pc (18+26*j) ∧ t.getReg .x4 = w (2*i+j) ∧
-    t.getReg .x22 = quarter o i j n ∧ t.getReg .x24 = w n ∧ Hold o s t ∧
+    t.getReg .x22 = quarter o i j n ∧ t.getReg .x24 = w n ∧ Hold o i s t ∧
     t.getMem (links o i k) = replaceWord32 (s.getMem (links o i k)) j
       ((quarter o i j n).truncate 32) := by
   intro t
@@ -330,8 +349,8 @@ theorem Path.trans {a b : Nat} (p : Path q s t a) (g : Path q t u b) : Path q s 
   rintro _ rfl
   exact g
 
-theorem Cell.span (c : Cell o x) : MenuChain.Span x 64 ∧ 0x2060 ≤ x.toNat := by
-  obtain ⟨ho,al,lo,hi⟩ := c
+theorem Cell.span (c : Cell o i x) : MenuChain.Span x 64 ∧ 0x2060 ≤ x.toNat := by
+  obtain ⟨ho,al,lo,hi,_⟩ := c
   unfold menu at lo hi
   exact ⟨⟨al,by omega⟩,by omega⟩
 
@@ -339,17 +358,17 @@ theorem Live.ports (r : Live o i k hdr s) : MenuChain.Ports s hdr :=
   ⟨r.radix,r.mode,r.src,r.len,r.dst,r.head,r.pad⟩
 
 theorem after_call {pair : MenuChain.Triple × MenuChain.Triple}
-    (c : Cell o x) (p : MenuChain.Ports s hdr) (r : MenuChain.Done s t hdr x pair) :
-    Hold o s t := by
+    (c : Cell o i x) (p : MenuChain.Ports s hdr) (r : MenuChain.Done s t hdr x pair) :
+    Hold o i s t := by
   refine ⟨?_,?_,r.ports.header.trans p.header.symm,r.ports.pad.trans p.pad.symm⟩
   · intro a ha
     exact r.regs a (by cases a <;> first | exact absurd ha (by decide) | decide)
   · intro a ha
     apply r.frame
-    · unfold Safe at ha; unfold MenuChain.Outside; omega
-    · obtain ⟨_,_,lo,hi⟩ := c
-      unfold Safe at ha
-      unfold menu at lo hi ha
+    · unfold SafeAt Safe menu at ha; unfold MenuChain.Outside; omega
+    · obtain ⟨_,_,lo,hi,hf⟩ := c
+      unfold SafeAt Safe at ha
+      unfold menu at lo hi hf ha
       omega
 
 private def test (j : Nat) := if j = 0 then check0.res else check1.res
@@ -364,13 +383,13 @@ structure Quarter (o i k j n : Nat) (hdr : Word) (s : MachineState) : Prop
   hj : j < 2
   hn : n < 5
 
-theorem Quarter.cell (x : Quarter o i k j n hdr s) : Cell o (quarter o i j n) :=
+theorem Quarter.cell (x : Quarter o i k j n hdr s) : Cell o i (quarter o i j n) :=
   quarter_cell x.ho x.hi x.hj x.hn
 
 private theorem probe (r : Quarter o i k j n hdr s) (hp : s.pc = pc (18+26*j)) :
     ∃ t, Steps image s 2 2 t ∧
       t.pc = (if s.getMem (quarter o i j n + 56) = 0 then pc (20+26*j) else pc (35+26*j)) ∧
-      Quarter o i k j n hdr t ∧ Hold o s t ∧ t.mem = s.mem := by
+      Quarter o i k j n hdr t ∧ Hold o i s t ∧ t.mem = s.mem := by
   let t := (test j).toState s
   have hj := r.hj
   have a : Steps image s 2 2 t := by
@@ -383,7 +402,7 @@ private theorem probe (r : Quarter o i k j n hdr s) (hp : s.pc = pc (18+26*j)) :
         change accessValid (s.getReg .x22 + 56#64) 8 = true
         rw [r.dstQ]
         exact r.cell.valid _ _ (by decide) (by decide) (by decide))
-  have hold : Hold o s t := by
+  have hold : Hold o i s t := by
     obtain rfl | rfl : j=0 ∨ j=1 := by omega
     · exact ⟨SymState.regsPreserved (st:=check0.res.st) rfl _ _,fun _ _ => rfl,rfl,rfl⟩
     · exact ⟨SymState.regsPreserved (st:=check1.res.st) rfl _ _,fun _ _ => rfl,rfl,rfl⟩
@@ -400,7 +419,7 @@ private theorem probe (r : Quarter o i k j n hdr s) (hp : s.pc = pc (18+26*j)) :
 
 private theorem save (r : Quarter o i k j n hdr s) (hp : s.pc = pc (20+26*j)) :
     ∃ t, Steps image s 1 1 t ∧ t.pc = pc (21+26*j) ∧ Quarter o i k j n hdr t ∧
-      Hold o s t ∧ t.getMem (links o i k) = s.getMem (links o i k) ∧
+      Hold o i s t ∧ t.getMem (links o i k) = s.getMem (links o i k) ∧
       extractWord32 (t.getMem (quarter o i j n + w 48)) 0 = (w n).truncate 32 := by
   let t := (mark j).toState s
   have hj := r.hj
@@ -426,7 +445,7 @@ private theorem save (r : Quarter o i k j n hdr s) (hp : s.pc = pc (20+26*j)) :
     split
     · next h => rw [h]
     · rfl
-  have h : Hold o s t := by
+  have h : Hold o i s t := by
     refine changed r.cell (f:=fun x => replaceWord32 x 0 ((w n).truncate 32)) ?_ write
     obtain rfl | rfl : j=0 ∨ j=1 := by omega
     · exact SymState.regsPreserved (st:=mark0.res.st) rfl _ _
@@ -459,7 +478,7 @@ theorem degreeLoad (r : s.getReg .x2 = 0x18d0) (j : Nat) :
 private theorem start (r : Quarter o i k j n hdr s) (hp : s.pc = pc (21+26*j))
     (hd : degree s 1 ≤ 7) :
     ∃ t, Steps image s 14 14 t ∧ MenuChain.Ready t hdr (serial o i j) (degree s 1) n
-      (quarter o i j n) ∧ t.getReg .x1 = pc (35+26*j) ∧ Hold o s t ∧ t.mem = s.mem := by
+      (quarter o i j n) ∧ t.getReg .x1 = pc (35+26*j) ∧ Hold o i s t ∧ t.mem = s.mem := by
   let t := (launch j).toState s
   have hj := r.hj
   have a : Steps image s 14 14 t := by
@@ -470,7 +489,7 @@ private theorem start (r : Quarter o i k j n hdr s) (hp : s.pc = pc (21+26*j))
     · exact symRun_sound launch1 (here 47 14 (by decide)) s hp (by
         simp only [Result.obligs,launch1.res,Oblig.all,Oblig.holds,Addr.eval,E.eval,r.state]
         decide)
-  have hold : Hold o s t := by
+  have hold : Hold o i s t := by
     obtain rfl | rfl : j=0 ∨ j=1 := by omega
     · exact ⟨SymState.regsPreserved (st:=launch0.res.st) rfl _ _,fun _ _ => rfl,rfl,rfl⟩
     · exact ⟨SymState.regsPreserved (st:=launch1.res.st) rfl _ _,fun _ _ => rfl,rfl,rfl⟩
@@ -526,7 +545,7 @@ private theorem start (r : Quarter o i k j n hdr s) (hp : s.pc = pc (21+26*j))
 
 private theorem resolve (chains : Chains q) (r : Quarter o i k j n hdr s)
     (hp : s.pc = pc (18+26*j)) (hd : degree s 1 ≤ 7) :
-    ∃ t b, (b = 0 ∨ b = 8) ∧ Path q s t b ∧ t.pc = pc (35+26*j) ∧ Hold o s t ∧
+    ∃ t b, (b = 0 ∨ b = 8) ∧ Path q s t b ∧ t.pc = pc (35+26*j) ∧ Hold o i s t ∧
       t.getMem (links o i k) = s.getMem (links o i k) ∧
       t.getMem (quarter o i j n + 56) ≠ 0 := by
   obtain ⟨a,ea,pa,ra,ha,ma⟩ := probe r hp
@@ -557,7 +576,7 @@ private theorem resolve (chains : Chains q) (r : Quarter o i k j n hdr s)
 theorem quarterCall (chains : Chains q) (r : Live o i k hdr s)
     (hp : s.pc = pc (9+26*j)) (hj : j < 2) (key : nonce s k j = n) (hn : n < 5)
     (hd : degree s 1 ≤ 7) :
-    ∃ t b, (b = 0 ∨ b = 8) ∧ Path q s t b ∧ t.pc = pc (35+26*j) ∧ Hold o s t ∧
+    ∃ t b, (b = 0 ∨ b = 8) ∧ Path q s t b ∧ t.pc = pc (35+26*j) ∧ Hold o i s t ∧
       t.getMem (links o i k) = replaceWord32 (s.getMem (links o i k)) j
         ((quarter o i j n).truncate 32) ∧ t.getMem (quarter o i j n + 56) ≠ 0 := by
   obtain ⟨a,ea,pa,key',ha,ma⟩ := load hp r hj
@@ -581,15 +600,15 @@ def Points (o i k : Nat) (s : MachineState) (x y : Word) :=
   extractWord32 (s.getMem (links o i k)) 0 = x.truncate 32 ∧
   extractWord32 (s.getMem (links o i k)) 1 = y.truncate 32
 
-theorem Cell.load32 (c : Cell o x) : (x.truncate 32).zeroExtend 64 = x := by
+theorem Cell.load32 (c : Cell o i x) : (x.truncate 32).zeroExtend 64 = x := by
   have lim := c.span.1.2
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_setWidth]
   omega
 
 theorem halfCall (chains : Chains q) (r : Live o i k hdr s) (hp : s.pc = pc 61)
-    (hd : degree s 0 ≤ 7) (cx : Cell o x) (cy : Cell o y) (p : Points o i k s x y) :
-    ∃ t, Path q s t 8 ∧ t.pc = 0x6f50 ∧ Hold o s t ∧ Points o i k t x y ∧
+    (hd : degree s 0 ≤ 7) (cx : Cell o i x) (cy : Cell o i y) (p : Points o i k s x y) :
+    ∃ t, Path q s t 8 ∧ t.pc = 0x6f50 ∧ Hold o i s t ∧ Points o i k t x y ∧
       t.getMem (half o i k + 56) = 131 := by
   have c := half_cell r.ho r.hi r.hk
   have a := symRun_sound join (here 61 11 (by decide)) s hp (by
@@ -597,7 +616,7 @@ theorem halfCall (chains : Chains q) (r : Live o i k hdr s) (hp : s.pc = pc 61)
       true_and]
     repeat' first | apply And.intro | exact c.valid _ _ (by decide) (by decide) (by decide) | decide)
   let u := join.res.toState s
-  have hold : Hold o s u := ⟨SymState.regsPreserved rfl _ _,fun _ _ => rfl,rfl,rfl⟩
+  have hold : Hold o i s u := ⟨SymState.regsPreserved rfl _ _,fun _ _ => rfl,rfl,rfl⟩
   have left : u.getReg .x6 = x := by
     change (extractWord32 (s.getMem (s.getReg .x31+w 48)) 0).zeroExtend 64 = _
     rw [r.ptr,← show links o i k = half o i k + w 48 from rfl,p.1,cx.load32]
@@ -632,6 +651,7 @@ structure Filled (o i k : Nat) (s t : MachineState) : Prop where
   pc : t.pc = 0x6f50
   regs : RegsPreserved (.x8 :: scratch) s t
   frame : Frame o s t
+  precise : FrameAt o i s t
   head : t.getMem 0x2000 = header s
   pad : t.getMem 0x2010 = 0
   links : Points o i k t (left s o i k) (right s o i k)
@@ -661,7 +681,7 @@ theorem fill (chains : Chains q) (r : Input o i k s) (hp : s.pc = 0x6e30)
     (quarter_cell r.ho r.hi (show 1<2 by decide) (hn _ (by decide))) p
   have both := h.trans ht
   refine ⟨_,_,?_,(((Path.steps ea).trans eb).trans ec).trans et,
-    pt,?_,ma.trans both.mem,both.head.trans ra.head,both.pad.trans ra.pad,links,flag⟩
+    pt,?_,(ma.trans both.mem).frame,ma.trans both.mem,both.head.trans ra.head,both.pad.trans ra.pad,links,flag⟩
   · omega
   · intro a ha
     exact (both.reg a (fun h => ha (List.mem_cons_of_mem _ h))).trans (ga a ha)

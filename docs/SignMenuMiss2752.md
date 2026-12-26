@@ -28,5 +28,5 @@ and table remain available to the side loop.
 
 The path has an allowance of 8, 16 or 24 compressions according to
 which quarter checks need a chain call. The theorem `piece` exposes
-the common bound of 24. Establishing the caller's input conditions
-and composing the common chain proof are separate obligations.
+the common bound of 24. [SignMenuRun2752](SignMenuRun2752.md) establishes
+the caller's input conditions and supplies the common chain proof.
