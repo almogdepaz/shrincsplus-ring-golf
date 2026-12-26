@@ -2816,6 +2816,8 @@ globs = [
   "SignInitialValid",
   "SignInitialZero",
   "SignLoopTermination",
+  "SignMenuCachedLinks",
+  "SignMenuCachedRoot",
   "SignMenuMiss2752",
   "SignPartialStrict",
   "SignPlanOutput",
