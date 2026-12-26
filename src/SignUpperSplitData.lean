@@ -77,7 +77,7 @@ def Half : Prop :=
   ∀ (b w : Nat), (b = 0x10000 ∨ b = 0x28000) →
     ∀ (s : MachineState) (n sum rank out : Nat) (ws : Fin n → Nat),
     (∀ i : Fin n, 0 < i.val → ws i = w) →
-    n ≤ 11 → 0 < n → sum ≤ limit b → rank < ways ws sum →
+    n ≤ 11 → 0 < n → sum ≤ limit b → rank < ways ws sum → rank < 2^64 →
     0x42000 ≤ out → out + 8*n ≤ 0x420b0 → out % 8 = 0 →
     Ordinary b w s → s.pc = 0x20b0 → s.getReg .x10 = BitVec.ofNat 64 rank →
     s.getReg .x11 = ptr b n sum → s.getReg .x13 = BitVec.ofNat 64 out →
