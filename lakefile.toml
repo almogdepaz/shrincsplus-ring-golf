@@ -3150,6 +3150,7 @@ globs = [
   "SignUpperStartup",
   "SignUpperTree",
   "SignVisitCounters",
+  "SignVisitData",
   "SignVisitExample",
   "SignVisitPrefix",
   "SignVisitRun",
