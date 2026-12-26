@@ -46,14 +46,14 @@ theorem Call.answer (call : Call im s t k w) (a : BitVec 256) :
 
 def parsed (t : MachineState) (b : Word) := reduce.res.st.toState t (b+236)
 
-private theorem parse {a : BitVec 256} (here : CodeAt im base code)
+private theorem parse {a : BitVec 256} (here : PairBlock im base)
     (pc : t.pc = base+196) (ans : Answer t a) (shift : t.getReg .x19 = 56) (f : Frame s t) :
     Steps im t 10 13 (parsed t base) ∧
     Parsed s (parsed t base) a (t.getReg .x17) (t.getReg .x18) := by
   have valid : reduce.res.obligs t := by
     simp only [Result.obligs, reduce.res, Oblig.all, Oblig.holds, Addr.eval, E.eval, ans.dst]
     decide
-  have run := symRun_reloc reduce rfl (CodeAt.sub here 49 10 (by decide)) t pc valid
+  have run := symRun_reloc reduce rfl here.reduce t pc valid
   rw [bv_reloc_off _ _ _ 236 (by simp [reduce.res, E.eval])] at run
   have result : Frame t (parsed t base) := ⟨SymState.regsPreserved rfl t _, fun _ _ => rfl, rfl⟩
   have w0 : t.getMem (t.getReg .x12) = a.extractLsb' 0 64 := by
@@ -103,6 +103,25 @@ theorem TipReady.reply (h : TipReady s) (block : CodeAt im base code) (pc : s.pc
   rw [bv_reloc_off _ _ _ 196 (by simp [tipTail.res, E.eval])] at step
   have g : Frame t u := tailFrame _ _ _ rfl rfl
   have ready : Answer u a := ⟨g.ports ans.toPorts, ans.words⟩
+  obtain ⟨run,result⟩ := parse (.full block) rfl ready rfl (f.trans g)
+  exact ⟨step.trans run, rfl, result⟩
+
+theorem PairReady.reply_shared (h : PairReady s) (block : PairBlock im base) (pc : s.pc = base+136)
+    (a : BitVec 256) :
+    Steps im (writeHash (pairState s base) a) 11 14 (pairResult s base a) ∧
+    (pairResult s base a).pc = base+236 ∧
+    Parsed s (pairResult s base a) a (s.getReg .x17) (s.getReg .x18) := by
+  let t := writeHash (pairState s base) a
+  let u := pairTail.res.st.toState t (base+196)
+  obtain ⟨ans, f⟩ := (h.call_shared block pc).answer a
+  have start : t.pc = base + 192 := by
+    change base + 188 + 4 = _
+    rw [BitVec.add_assoc]
+    rfl
+  have step := symRun_reloc pairTail rfl block.tail t start True.intro
+  rw [bv_reloc_off _ _ _ 196 (by simp [pairTail.res, E.eval])] at step
+  have g : Frame t u := tailFrame _ _ _ rfl rfl
+  have ready : Answer u a := ⟨g.ports ans.toPorts, ans.words⟩
   obtain ⟨run,result⟩ := parse block rfl ready rfl (f.trans g)
   exact ⟨step.trans run, rfl, result⟩
 
@@ -110,20 +129,8 @@ theorem PairReady.reply (h : PairReady s) (block : CodeAt im base code) (pc : s.
     (a : BitVec 256) :
     Steps im (writeHash (pairState s base) a) 11 14 (pairResult s base a) ∧
     (pairResult s base a).pc = base+236 ∧
-    Parsed s (pairResult s base a) a (s.getReg .x17) (s.getReg .x18) := by
-  let t := writeHash (pairState s base) a
-  let u := pairTail.res.st.toState t (base+196)
-  obtain ⟨ans, f⟩ := (h.call block pc).answer a
-  have start : t.pc = base + 192 := by
-    change base + 188 + 4 = _
-    rw [BitVec.add_assoc]
-    rfl
-  have step := symRun_reloc pairTail rfl (CodeAt.sub block 48 1 (by decide)) t start True.intro
-  rw [bv_reloc_off _ _ _ 196 (by simp [pairTail.res, E.eval])] at step
-  have g : Frame t u := tailFrame _ _ _ rfl rfl
-  have ready : Answer u a := ⟨g.ports ans.toPorts, ans.words⟩
-  obtain ⟨run,result⟩ := parse block rfl ready rfl (f.trans g)
-  exact ⟨step.trans run, rfl, result⟩
+    Parsed s (pairResult s base a) a (s.getReg .x17) (s.getReg .x18) :=
+  h.reply_shared (.full block) pc a
 
 theorem TipReady.sim (h : TipReady s) (block : CodeAt im base code) (pc : s.pc = base) :
     SimRun im s (hQuery (packet (tipWords s))) 44 (fun t a c =>

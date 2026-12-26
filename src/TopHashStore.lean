@@ -94,11 +94,15 @@ theorem Space.valid (space : Space s) : store.res.obligs s := by
     dv 20 4 ?_ ?_ ?_, space.dest.align, dv 16 4 ?_ ?_ ?_, dv 8 8 ?_ ?_ ?_, dv 0 8 ?_ ?_ ?_,
     space.nodeFrame.align, nv 4 4 ?_ ?_ ?_⟩ <;> decide
 
-theorem Space.steps (space : Space s) (block : CodeAt im base code) (pc : s.pc = base+236) :
+theorem Space.steps_shared (space : Space s) (block : PairBlock im base) (pc : s.pc = base+236) :
     Steps im s 18 33 (stored s base) := by
-  have run := symRun_reloc store rfl (CodeAt.sub block 59 18 (by decide)) s pc space.valid
+  have run := symRun_reloc store rfl block.store s pc space.valid
   rw [bv_reloc_off _ _ _ 308 (by simp [store.res, E.eval])] at run
   exact run
+
+theorem Space.steps (space : Space s) (block : CodeAt im base code) (pc : s.pc = base+236) :
+    Steps im s 18 33 (stored s base) :=
+  space.steps_shared (.full block) pc
 
 #print axioms coeff_eq
 #print axioms residue_eq
