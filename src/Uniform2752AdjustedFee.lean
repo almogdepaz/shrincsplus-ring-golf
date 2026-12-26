@@ -118,15 +118,14 @@ theorem adjustedFee_nn (T : Table) (d : Tape (Q-2)) :
     0 ≤ x.adjustedFee g r h sk oracle keep T d :=
   x.feeOn_nn g r h sk oracle keep _ T d
 
-/-- §3: at a kept win the fee is one, in both branches of (3). -/
-theorem adjustedFee_eq_one (R : Table) (k : Mask) (T : Table) (hT : T ∈ chunk x.status R k)
-    (d : Tape (Q-2)) (W : Table)
-    (cp : Coupled ((x.select R k).observed Q g r h) ((x.select R k).cells g r h) T d W)
+/-- §3: at a kept win the fee is one, in both branches of (3). The network is given as `v`
+with `x.applyAt T = v`, so that nothing here elaborates a membership in `chunk`. -/
+theorem feeOn_eq_one (v : Network) (T : Table) (hu : x.applyAt T = v) (d : Tape (Q-2)) (W : Table)
+    (cp : Coupled (v.observed Q g r h) (v.cells g r h) T d W)
     (win : x.wins sk oracle W ∧ keep W) :
     x.adjustedFee g r h sk oracle keep T d = 1 := by
-  have hu : x.applyAt T = x.select R k := x.uniform R k T hT
-  have e : dest ((x.select R k).observed Q g r h) ((x.select R k).cells g r h) T d = W :=
-    (dest_unique _ _ T d W cp).symm
+  have e : dest (v.observed Q g r h) (v.cells g r h) T d = W :=
+    (dest_unique (v.observed Q g r h) (v.cells g r h) T d W cp).symm
   unfold adjustedFee
   rw [hu]
   unfold feeOn moved
@@ -136,6 +135,7 @@ theorem adjustedFee_eq_one (R : Table) (k : Mask) (T : Table) (hT : T ∈ chunk 
   unfold flag
   rw [if_pos win]
 
+set_option maxRecDepth 16000 in
 /-- §3: the record of the note. `valid` stays with the caller. -/
 def adjustedRetained
     (valid : ∀ U, x.wins sk oracle U ∧ keep U → (x.applyAt U).Valid sk oracle U) :
@@ -148,10 +148,14 @@ def adjustedRetained
   valid := valid
   compare := by
     intro R k
-    dsimp only
-    intro T hT d W hW cp _ low win
-    exact absurd (x.adjustedFee_eq_one g r h sk oracle keep R k T hT d W cp win) (ne_of_lt low)
-#print axioms adjustedFee_eq_one
+    have un := x.uniform R k
+    dsimp only at un ⊢
+    -- as in `keptRecord`: keep the chunk opaque, or `whnf` enumerates the finset of tables.
+    generalize chunk x.status R k = S at un ⊢
+    intro T hT d W _ cp _ low win
+    exact absurd
+      (x.feeOn_eq_one g r h sk oracle keep (x.select R k) T (un T hT) d W cp win) (ne_of_lt low)
+#print axioms feeOn_eq_one
 #print axioms adjustedRetained
 end Dispatch
 end Services
