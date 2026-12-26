@@ -145,6 +145,8 @@ holds on unrounded physical histories; the scalar boundary passes with an empty 
 
 ## Status against main, 26 December
 
+**Late projection refereed, evening of 26 December.** A referee found no error in the [late projection](Uniform2754WorkerThreeLateProjection.md). Its §§1–2 and the final ceiling match `sharedCharge`, `packedReceipt`, `packedCost`, `leafFactor`, `Shared` and the 447 tariff keys on main. §3 (plan construction) and `Shared.census_sum` are with the referee now. The note's new `--export` writes the 50 integer plans and 447 prices (sum 89,133,172) for the Lean generators. To use 89,133,172 in Lean still needs a projection theorem over those rows: `weightedLateAt` fixes P at 89,609,654 through `DpSharedRows`, whose 25 generated files were regenerated and match the public manifest.
+
 **Lower descent: referee gaps closed, evening of 26 December.** A referee checked the revised [lower descent](Uniform2754WorkerThreeLowerDescent.md).
 - **GAP A** is closed on the counted path. E ≤ N is now proved from `paid`, `terminal` and `under_exact`; Q ≥ 3 is derived, and the service charge is cost × (Q − 2) on the source table U.
 - **GAP B** is closed on paper. The addresses-only `owning` is the same proof with `hit`, and its Lean twin is with a writer.
