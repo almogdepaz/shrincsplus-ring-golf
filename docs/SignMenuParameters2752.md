@@ -47,3 +47,20 @@ the corresponding memory guarantees. `Clear.price` gives the allowance
 of 49 for a still-cleared owner. `Clear.other` preserves another
 owner's flags across that call. The caller still supplies the port
 registers, owner, destination and index bounds at each menu entry.
+
+## Startup and retries
+
+[SignMenuPayload2752](../src/SignMenuPayload2752.lean) records the
+surviving image words as the stable projection `Menu.payloadMemory`.
+`Counted.menu_first` establishes it at the first live scan using
+the high-memory frame across narrowing, the seed call and resume.
+`Counted.first_with_payload` lets callers combine it with the data
+they retain from the computed rows.
+
+At an accepted visit `Live.menu_attached` takes the preserved words
+from that projection. On failure `Live.failed_payload` uses the
+existing retry-word and bitmap guarantees to carry the projection
+to the next admission. `Live.failed_with_payload` applies when a
+caller also has another stable projection. Its preservation premise
+for the failed visit only adds the words of that other projection,
+since every image word already belongs to `RetryWord`.

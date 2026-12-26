@@ -2950,6 +2950,7 @@ globs = [
   "SignMenuDigits2752",
   "SignMenuMiss2752",
   "SignMenuParameters2752",
+  "SignMenuPayload2752",
   "SignMenuRun2752",
   "SignNarrow2752",
   "SignNarrowFrame2752",
