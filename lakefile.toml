@@ -2104,6 +2104,7 @@ globs = [
   "HT3FrameRead2752",
   "HT3FrameRows2752",
   "HT3Frames2752",
+  "HT3Launch2752",
   "HashCallPositive",
   "High",
   "HighBands",

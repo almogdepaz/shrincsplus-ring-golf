@@ -144,16 +144,22 @@ def Back (base : Word) (s w : MachineState) (a : BitVec 256) (cost : ExecCost) :
   w.pc = base ∧ (∃ u, Stored s u a ∧ Parent u w) ∧
     cost.steps ≤ 61178 ∧ cost.cycles ≤ 61325 ∧ cost.blocks = 1 ∧ cost.calls = 1
 
+theorem resume (ins : CodeAt im p TopTwins.code) (seekCode : CodeAt im b code)
+    (rel : p - 496 = loc b 18) (pc : u.pc = p) (h : Stored s u a) :
+    ∃ w i, Steps im u i i w ∧ i ≤ 29 ∧ w.pc = b ∧ Parent u w := by
+  obtain ⟨v,k,first,le,here,d⟩ := reload ins seekCode rel pc h
+  obtain ⟨w,second,dest,done⟩ := empty seekCode here d
+  exact ⟨w,_,first.trans second,by omega,dest,done⟩
+
 private theorem back (ins : CodeAt im p TopTwins.code) (seekCode : CodeAt im b code)
     (rel : p - 496 = loc b 18)
     (run : SimRun im s (hQuery (TopHash.packet (words s))) 61149 (result p s)) :
     SimRun im s (hQuery (TopHash.packet (words s))) 61178 (Back b s) := by
   refine SimRun.then_steps_var (M := 29) run ?_
   rintro u a cost ⟨pc, h, steps, cycles, blocks, calls⟩ _
-  obtain ⟨v,k,first,le,here,d⟩ := reload ins seekCode rel pc h
-  obtain ⟨w,second,dest,done⟩ := empty seekCode here d
-  refine ⟨_,_,w,?_,first.trans second,dest,⟨u,h,done⟩,?_,?_,?_,?_⟩ <;>
-    first | omega | (simp only [ExecCost.add]; omega)
+  obtain ⟨w,k,path,le,dest,done⟩ := resume ins seekCode rel pc h
+  refine ⟨_,_,w,le,path,dest,⟨u,h,done⟩,?_,?_,?_,?_⟩ <;>
+    simp only [ExecCost.add] <;> omega
 
 theorem keygen_back (pc : s.pc = 0x1158) :
     SimRun Keygen.Image2752.image s (hQuery (TopHash.packet (words s))) 61178
