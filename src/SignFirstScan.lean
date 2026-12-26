@@ -119,6 +119,34 @@ private theorem Counted.seed (d : Counted entry mark s) (initial : BeforeSeed en
   rw [done.frame _ (by split <;> decide)]
   exact d.tokens x
 
+/-- The seed block and resume preserve the two ordinary tables and
+the computed narrow row. Retain the intermediate state for that row. -/
+theorem Counted.first_of_rows {post : MachineState → Prop}
+    (d : Counted entry mark s) (initial : BeforeSeed entry entry) (h : Hash)
+    (finishRows : ∀ t v, Narrow.Done s t →
+      (∀ a : Word, 0x10000 ≤ a.toNat → v.getMem a = t.getMem a) →
+      Live entry h mark (savedHistory entry h) (2^25) 26 ([],fun _ => 0) v → post v) :
+    FixedSegment image h post s 1 3646 := by
+  obtain ⟨t,r,done⟩ := Narrow.run d.pc
+  obtain ⟨state,pre,finish⟩ := d.seed (h := h) initial done
+  refine .steps (o := 57) r ((Seed.fixed done.pc state pre.same h).bind (b' := 0) (o' := 28) ?_)
+  intro u ready
+  have resume := finish _ ready
+  refine .steps resume.run.1 (.next (finishRows t _ done ?_ resume.run.2))
+  intro a ha
+  rw [resumed_mem _ _ _ (by omega),ready.high a (by omega)]
+
+/-- Fixed-segment form with a continuation that may also use
+the original memory at and above the HT0 workspace. -/
+theorem Counted.first_of_high {post : MachineState → Prop}
+    (d : Counted entry mark s) (initial : BeforeSeed entry entry) (h : Hash)
+    (finishHigh : ∀ v, (∀ a : Word, 0x28000 ≤ a.toNat → v.getMem a = s.getMem a) →
+      Live entry h mark (savedHistory entry h) (2^25) 26 ([],fun _ => 0) v → post v) :
+    FixedSegment image h post s 1 3646 := by
+  apply d.first_of_rows initial h
+  intro t v done frame live
+  exact finishHigh v (fun a ha => (frame a (by omega)).trans (done.frame a (by omega))) live
+
 /-- At most one compression from the second counting-table return
 through all 398 row updates, the seed query, its two stores and the
 first header reload. The counting tables themselves are not read by
@@ -126,12 +154,38 @@ the scan and their mathematical contents are not needed here. -/
 theorem Counted.first (d : Counted entry mark s) (initial : BeforeSeed entry entry) (h : Hash) :
     FixedSegment image h (Live entry h mark (savedHistory entry h) (2^25) 26 ([],fun _ => 0))
       s 1 3646 := by
+  exact d.first_of_high initial h (fun _ _ live => live)
+
+#print axioms Counted.first_of_rows
+#print axioms Counted.first_of_high
+
+/-- Retain the computed row and the subsequent frame at the first
+scan, with the full interpreter charge. -/
+theorem Counted.execute_rows (d : Counted entry mark s) (initial : BeforeSeed entry entry) (h : Hash) :
+    ∃ t v, Narrow.Done s t ∧ (∀ a : Word, 0x10000 ≤ a.toNat → v.getMem a = t.getMem a) ∧
+    Live entry h mark (savedHistory entry h) (2^25) 26 ([],fun _ => 0) v ∧
+    ∀ fuel, evalWithAnswerFn h (Riscv.execute image (fuel + 3647) s) =
+      (evalWithAnswerFn h (Riscv.execute image fuel v)).charge 3776 1 := by
   obtain ⟨t,r,done⟩ := Narrow.run d.pc
   obtain ⟨state,pre,finish⟩ := d.seed (h := h) initial done
-  refine .steps (o := 57) r ((Seed.fixed done.pc state pre.same h).bind (b' := 0) (o' := 28) ?_)
-  intro u ready
+  have ready := Seed.ready state pre.same h
   have resume := finish _ ready
-  exact .steps resume.run.1 (.next resume.run.2)
+  refine ⟨t,_,done,?_,resume.run.2,fun fuel => ?_⟩
+  · intro a ha
+    rw [resumed_mem _ _ _ (by omega),ready.high a (by omega)]
+  rw [show fuel + 3647 = fuel + 28 + 30 + 3589 by omega,r.execute,evalWithAnswerFn_map,
+    Seed.execute done.pc state pre.same h, resume.run.1.execute,evalWithAnswerFn_map,
+    charge_charge,charge_charge]
+
+/-- The narrowed row, seed and header writes stay below the HT0
+count table. Retain this frame along with the interpreter cost. -/
+theorem Counted.execute_high (d : Counted entry mark s) (initial : BeforeSeed entry entry) (h : Hash) :
+    ∃ v, (∀ a : Word, 0x28000 ≤ a.toNat → v.getMem a = s.getMem a) ∧
+    Live entry h mark (savedHistory entry h) (2^25) 26 ([],fun _ => 0) v ∧
+    ∀ fuel, evalWithAnswerFn h (Riscv.execute image (fuel + 3647) s) =
+      (evalWithAnswerFn h (Riscv.execute image fuel v)).charge 3776 1 := by
+  obtain ⟨t,v,done,frame,live,cost⟩ := d.execute_rows initial h
+  exact ⟨v,fun a ha => (frame a (by omega)).trans (done.frame a (by omega)),live,cost⟩
 
 /-- Exact interpreter cost of the same interval, with arbitrary fuel
 left at scan entry. The one HASH contributes 130 of the 3,776 cycles. -/
@@ -139,15 +193,11 @@ theorem Counted.execute (d : Counted entry mark s) (initial : BeforeSeed entry e
     ∃ v, Live entry h mark (savedHistory entry h) (2^25) 26 ([],fun _ => 0) v ∧
     ∀ fuel, evalWithAnswerFn h (Riscv.execute image (fuel + 3647) s) =
       (evalWithAnswerFn h (Riscv.execute image fuel v)).charge 3776 1 := by
-  obtain ⟨t,r,done⟩ := Narrow.run d.pc
-  obtain ⟨state,pre,finish⟩ := d.seed (h := h) initial done
-  have ready := Seed.ready state pre.same h
-  have resume := finish _ ready
-  refine ⟨_,resume.run.2,fun fuel => ?_⟩
-  rw [show fuel + 3647 = fuel + 28 + 30 + 3589 by omega,r.execute,evalWithAnswerFn_map,
-    Seed.execute done.pc state pre.same h, resume.run.1.execute,evalWithAnswerFn_map,
-    charge_charge,charge_charge]
+  obtain ⟨v,_,live,cost⟩ := d.execute_high initial h
+  exact ⟨v,live,cost⟩
 
+#print axioms Counted.execute_rows
+#print axioms Counted.execute_high
 #print axioms Counted.first
 #print axioms Counted.execute
 
