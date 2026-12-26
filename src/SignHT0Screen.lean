@@ -212,10 +212,10 @@ private theorem aligned (w : Word) (even : w.toNat % 2 = 0) : w &&& ~~~1#64 = w 
   · simp only [BitVec.getLsbD_and,BitVec.getLsbD_not,hi,decide_true,Bool.true_and]
     simp [e]
 
-private def endCode (r : Nat) : List (BitVec 32) :=
+def endCode (r : Nat) : List (BitVec 32) :=
   [BitVec.ofNat 32 (0x513 + r*2^20),0x00008067]
 
-private theorem finish (atPC : s.pc = pc) (even : (s.getReg .x1).toNat % 2 = 0)
+theorem finish (atPC : s.pc = pc) (even : (s.getReg .x1).toNat % 2 = 0)
     {r : Nat} (range : r = 0 ∨ r = 1 ∨ r = 4) (code : CodeAt image pc (endCode r)) :
     Steps image s 2 2 ((s.setReg .x10 (word r)).setPC (s.getReg .x1)) := by
   have op : fetch image s = some (.base (.ADDI .x10 .x0 (imm r))) := by

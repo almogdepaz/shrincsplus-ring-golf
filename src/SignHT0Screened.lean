@@ -42,9 +42,9 @@ theorem count_eq (valid : (layer 0).Valid w) (matchDigits : ∀ i : Fin 21, d i.
       split_ifs <;> omega
     _ = 21 := by simp
 
-/-- The width 54 represents an absent pair. Every actual visit is
+/-- The sentinel 54 represents an absent pair. Every actual visit is
 recorded at its one-based threshold. -/
-private def threshold (p j : Nat) : Row → Nat
+def threshold (p j : Nat) : Row → Nat
   | [] => 54
   | b :: bs => if b = p then j+1 else threshold p (j+1) bs
 
@@ -57,12 +57,12 @@ private theorem later (small : x < 54) (hit : threshold p j bs ≤ x) : j < x :=
     · exact hit
     · exact lt_trans (Nat.lt_succ_self j) (ih hit)
 
-private theorem flag {b : Nat} (h : b < 9) :
+private theorem flag {b : Nat} (h : b < 10) :
     (word (2^b)).getLsbD p = true ↔ b = p := by
   have bound : (2 : Nat)^b < 2^64 := Nat.pow_lt_pow_right (by decide) (by omega)
   simp [BitVec.getLsbD, nat_word bound, Nat.testBit_two_pow, eq_comm]
 
-private theorem visits_bit (m : Word) (small : x < 54) (bounds : ∀ b ∈ bs, b < 9) :
+private theorem visits_bit (m : Word) (small : x < 54) (bounds : ∀ b ∈ bs, b < 10) :
     (visits x j m bs).getLsbD p = true ↔
       m.getLsbD p = true ∨ threshold p j bs ≤ x := by
   induction bs generalizing j m with
@@ -79,9 +79,9 @@ private theorem visits_bit (m : Word) (small : x < 54) (bounds : ∀ b ∈ bs, b
       · simp [eq, not_lt.mp go]
       · simp [eq]
 
-private theorem mask_bit (d : Nat → Nat) (n : Nat) (m : Word) (rs : List Row)
+theorem mask_bit (d : Nat → Nat) (n : Nat) (m : Word) (rs : List Row)
     (small : ∀ i : Fin rs.length, d (12+(n+i.val)) < 54)
-    (bounds : ∀ bs ∈ rs, ∀ b ∈ bs, b < 9) :
+    (bounds : ∀ bs ∈ rs, ∀ b ∈ bs, b < 10) :
     (mask d n m rs).getLsbD p = true ↔ m.getLsbD p = true ∨
       ∃ i : Fin rs.length, threshold p 0 (rs.get i) ≤ d (12+(n+i.val)) := by
   induction rs generalizing n m with

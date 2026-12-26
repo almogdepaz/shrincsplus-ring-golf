@@ -1,7 +1,7 @@
 import SignImage2752
 import Alias29Reloc
 
-/-! Each pair visit in the HT0 offer screen has a threshold, a branch
+/-! Each pair visit in the HT offer screens has a threshold, a branch
 to the next digit and an OR into x14. Check the three instructions once
 for each possible immediate, so the straight-line rows share a proof. -/
 namespace Alias29.U2752.Signer.HT0Screen
@@ -36,52 +36,58 @@ theorem Keeps.trans (a : Keeps s t) (b : Keeps t u) : Keeps s u :=
 def test (j : Nat) := BitVec.ofNat 32 (0x33393 + (j+1)*2^20)
 def skip (n : Nat) : BitVec 32 :=
   ([0x39463,0x39a63,0x2039063,0x2039663,0x2039c63,0x4039263,
-    0x4039863,0x4039e63,0x6039463][n]?).getD 0
+    0x4039863,0x4039e63,0x6039463,0x6039a63][n]?).getD 0
 def setBit (b : Nat) := BitVec.ofNat 32 (0x76713 + 2^b*2^20)
 def load (n : Nat) := BitVec.ofNat 32 (0x6b303 + (0xfb8+8*n)*2^20)
 def imm (n : Nat) := BitVec.ofNat 12 n
 def off (n : Nat) := BitVec.ofNat 13 (8+12*n)
 
-private theorem test_op (h : j < 9) :
+private theorem test_op (h : j < 10) :
     decodeInstruction (test j) = some (.base (.SLTIU .x7 .x6 (imm (j+1)))) ∧
     signExtend12 (imm (j+1)) = word (j+1) := by
   interval_cases j <;> exact ⟨rfl, rfl⟩
 
-private theorem skip_op (h : n < 9) :
+private theorem skip_op (h : n < 10) :
     decodeInstruction (skip n) = some (.base (.BNE .x7 .x0 (off n))) ∧
     signExtend13 (off n) = word (8+12*n) := by
   interval_cases n <;> exact ⟨rfl, rfl⟩
 
-private theorem set_op (h : b < 9) :
+private theorem set_op (h : b < 10) :
     decodeInstruction (setBit b) = some (.base (.ORI .x14 .x14 (imm (2^b)))) ∧
     signExtend12 (imm (2^b)) = word (2^b) := by
   interval_cases b <;> exact ⟨rfl, rfl⟩
 
-private theorem load_op (h : n < 9) :
+private theorem load_op {extra : Nat} (he : extra ≤ 1) (h : n < 9) :
     decodeInstruction (load n) = some (.base (.LD .x6 .x13 (imm (0xfb8+8*n)))) ∧
-    0x420a8 + signExtend12 (imm (0xfb8+8*n)) = word (0x42000+8*(12+n)) ∧
-    accessValid (word (0x42000+8*(12+n))) 8 = true := by
-  interval_cases n <;> exact ⟨rfl, rfl, rfl⟩
+    word (0x420a8+8*extra) + signExtend12 (imm (0xfb8+8*n)) = word (0x42000+8*(12+n+extra)) ∧
+    accessValid (word (0x42000+8*(12+n+extra))) 8 = true := by
+  interval_cases extra <;> interval_cases n <;> exact ⟨rfl, rfl, rfl⟩
 
 variable {rest : List (BitVec 32)}
 
-theorem read_digit (atPC : s.pc = pc) (ptr : s.getReg .x13 = 0x420a8) (hn : n < 9)
+private theorem read_digit_at {extra : Nat} (he : extra ≤ 1) (atPC : s.pc = pc)
+    (ptr : s.getReg .x13 = word (0x420a8+8*extra)) (hn : n < 9)
     (code : CodeAt image pc (load n :: rest)) :
-    Steps image s 1 1 ((s.setReg .x6 (digit s (12+n))).setPC (pc+4)) := by
-  obtain ⟨op, addr, ok⟩ := load_op hn
+    Steps image s 1 1 ((s.setReg .x6 (digit s (12+n+extra))).setPC (pc+4)) := by
+  obtain ⟨op, addr, ok⟩ := load_op he hn
   have step : ordinaryStep s (.base (.LD .x6 .x13 (imm (0xfb8+8*n)))) =
-      some ((s.setReg .x6 (digit s (12+n))).setPC (pc+4)) := by
+      some ((s.setReg .x6 (digit s (12+n+extra))).setPC (pc+4)) := by
     rw [classify_sound (m := .load .d .x6 .x13 (signExtend12 (imm (0xfb8+8*n)))) rfl,
       Micro.exec, ptr, addr, LoadKind.width, if_pos ok, atPC]
     rfl
   exact .step ((code.fetch s atPC).trans op) step (.refl _)
+
+theorem read_digit (atPC : s.pc = pc) (ptr : s.getReg .x13 = 0x420a8) (hn : n < 9)
+    (code : CodeAt image pc (load n :: rest)) :
+    Steps image s 1 1 ((s.setReg .x6 (digit s (12+n))).setPC (pc+4)) :=
+  read_digit_at (extra := 0) (by decide) atPC ptr hn code
 
 def tested (s : MachineState) (pc : Word) (j n : Nat) :=
   if (s.getReg .x6).toNat < j+1 then
     (s.setReg .x7 1).setPC (pc+4+word (8+12*n))
   else (s.setReg .x7 0).setPC (pc+4+4)
 
-theorem test_digit (atPC : s.pc = pc) (hj : j < 9) (hn : n < 9)
+private theorem test_digit_full (atPC : s.pc = pc) (hj : j < 10) (hn : n < 10)
     (code : CodeAt image pc (test j :: skip n :: rest)) :
     Steps image s 2 2 (tested s pc j n) := by
   obtain ⟨op1, ext1⟩ := test_op hj
@@ -100,7 +106,12 @@ theorem test_digit (atPC : s.pc = pc) (hj : j < 9) (hn : n < 9)
   exact .step ((code.fetch s atPC).trans op1) lt
     (.step ((code.tail.fetch v rfl).trans op2) br (.refl _))
 
-theorem record_visit (atPC : s.pc = pc) (hb : b < 9)
+theorem test_digit (atPC : s.pc = pc) (hj : j < 9) (hn : n < 9)
+    (code : CodeAt image pc (test j :: skip n :: rest)) :
+    Steps image s 2 2 (tested s pc j n) :=
+  test_digit_full atPC (by omega) (by omega) code
+
+private theorem record_visit_full (atPC : s.pc = pc) (hb : b < 10)
     (code : CodeAt image pc (setBit b :: rest)) :
     Steps image s 1 1 ((s.setReg .x14 (s.getReg .x14 ||| word (2^b))).setPC (pc+4)) := by
   obtain ⟨op, ext⟩ := set_op hb
@@ -110,6 +121,11 @@ theorem record_visit (atPC : s.pc = pc) (hb : b < 9)
       Micro.exec, ext, atPC]
     rfl
   exact .step ((code.fetch s atPC).trans op) step (.refl _)
+
+theorem record_visit (atPC : s.pc = pc) (hb : b < 9)
+    (code : CodeAt image pc (setBit b :: rest)) :
+    Steps image s 1 1 ((s.setReg .x14 (s.getReg .x14 ||| word (2^b))).setPC (pc+4)) :=
+  record_visit_full atPC (by omega) code
 
 end
 
@@ -171,7 +187,7 @@ private theorem pc_skip (pc : Word) (n : Nat) :
 
 private theorem row_run (atPC : s.pc = pc)
     (code : CodeAt image pc (rowCode j bs ++ rest))
-    (len : j + bs.length ≤ 9) (bounds : ∀ b ∈ bs, b < 9) :
+    (len : j + bs.length ≤ 10) (bounds : ∀ b ∈ bs, b < 10) :
     ∃ t, Steps image s (visitCost (s.getReg .x6).toNat j bs)
         (visitCost (s.getReg .x6).toNat j bs) t ∧
       t.pc = pc + word (12*bs.length) ∧ Keeps s t ∧
@@ -182,14 +198,14 @@ private theorem row_run (atPC : s.pc = pc)
   | cons b bs ih =>
     simp only [List.length_cons] at len
     simp only [rowCode, List.cons_append] at code
-    have first := test_digit atPC (by omega : j < 9) (by omega : bs.length < 9) code
+    have first := test_digit_full atPC (by omega : j < 10) (by omega : bs.length < 10) code
     simp only [tested, visitCost, visits, List.length_cons] at first ⊢
     by_cases low : (s.getReg .x6).toNat < j+1
     · simp only [if_pos low] at first ⊢
       exact ⟨_,first,pc_skip pc bs.length,⟨rfl,rfl,rfl,fun _ => rfl⟩,rfl⟩
     · simp only [if_neg low] at first ⊢
       let v := (s.setReg .x7 0).setPC (pc+4+4)
-      have step := first.trans (record_visit (s := v) rfl (bounds b (by simp)) code.tail.tail)
+      have step := first.trans (record_visit_full (s := v) rfl (bounds b (by simp)) code.tail.tail)
       let u := (v.setReg .x14 (v.getReg .x14 ||| word (2^b))).setPC (pc+4+4+4)
       obtain ⟨t,r,atEnd,same,value⟩ := ih (s := u) (pc := pc+4+4+4)
         (j := j+1) (by rfl) code.tail.tail.tail (by omega) (fun i h => bounds i (by simp [h]))
@@ -202,12 +218,14 @@ private theorem pc_row (pc : Word) (n k : Nat) :
   simp only [BitVec.add_assoc]
   rfl
 
-theorem table_run (atPC : s.pc = pc) (ptr : s.getReg .x13 = 0x420a8)
+/-- The shared nine loads begin at digit 12 for HT0 and HT2, digit 13 for HT1 and HT3. -/
+theorem table_run_at {extra : Nat} (he : extra ≤ 1) (atPC : s.pc = pc)
+    (ptr : s.getReg .x13 = word (0x420a8+8*extra))
     (code : CodeAt image pc (tableCode n rs)) (len : n + rs.length ≤ 9)
-    (bounds : ∀ bs ∈ rs, bs.length ≤ 9 ∧ ∀ b ∈ bs, b < 9) :
-    ∃ t, Steps image s (price (digits s) n rs) (price (digits s) n rs) t ∧
+    (bounds : ∀ bs ∈ rs, bs.length ≤ 10 ∧ ∀ b ∈ bs, b < 10) :
+    ∃ t, Steps image s (price (fun i => digits s (i+extra)) n rs) (price (fun i => digits s (i+extra)) n rs) t ∧
       t.pc = pc + word (4*(tableCode n rs).length) ∧ Keeps s t ∧
-      t.getReg .x14 = mask (digits s) n (s.getReg .x14) rs := by
+      t.getReg .x14 = mask (fun i => digits s (i+extra)) n (s.getReg .x14) rs := by
   induction rs generalizing n s pc with
   | nil =>
     exact ⟨s, .refl _, by rw [atPC]; exact (BitVec.add_zero _).symm, ⟨rfl,rfl,rfl,fun _ => rfl⟩,rfl⟩
@@ -215,8 +233,8 @@ theorem table_run (atPC : s.pc = pc) (ptr : s.getReg .x13 = 0x420a8)
     simp only [List.length_cons] at len
     rw [tableCode] at code
     obtain ⟨size, valid⟩ := bounds bs (by simp)
-    have ld := read_digit atPC ptr (by omega : n < 9) code
-    let v := (s.setReg .x6 (digit s (12+n))).setPC (pc+4)
+    have ld := read_digit_at he atPC ptr (by omega : n < 9) code
+    let v := (s.setReg .x6 (digit s (12+n+extra))).setPC (pc+4)
     obtain ⟨u,a,endPC,same,out⟩ := row_run (s := v) rfl code.tail (by omega) valid
     have nextCode := CodeAt.sub code.tail (rowCode 0 bs).length (tableCode (n+1) rs).length
       (by rw [List.length_append])
@@ -235,6 +253,16 @@ theorem table_run (atPC : s.pc = pc) (ptr : s.getReg .x13 = 0x420a8)
     refine ⟨t,(ld.trans a).trans r,?_,⟨k.link,k.base,k.ptr,k.mem⟩,value⟩
     rw [tableCode, List.length_cons, List.length_append, row_length]
     exact atEnd.trans (pc_row pc _ _)
+
+theorem table_run (atPC : s.pc = pc) (ptr : s.getReg .x13 = 0x420a8)
+    (code : CodeAt image pc (tableCode n rs)) (len : n + rs.length ≤ 9)
+    (bounds : ∀ bs ∈ rs, bs.length ≤ 9 ∧ ∀ b ∈ bs, b < 9) :
+    ∃ t, Steps image s (price (digits s) n rs) (price (digits s) n rs) t ∧
+      t.pc = pc + word (4*(tableCode n rs).length) ∧ Keeps s t ∧
+      t.getReg .x14 = mask (digits s) n (s.getReg .x14) rs :=
+  table_run_at (extra := 0) (by decide) atPC ptr code len fun b h =>
+    ⟨Nat.le_succ_of_le (bounds b h).1,
+      fun x hx => Nat.lt_succ_of_lt ((bounds b h).2 x hx)⟩
 
 theorem price_le (d : Nat → Nat) (n : Nat) (rs : List Row) :
     price d n rs ≤ (tableCode n rs).length := by
