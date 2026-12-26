@@ -5,6 +5,7 @@ which starts at signer PC `0x2134`.
 The owner callback has just received its first HASH answer. The theorem
 requires the answer pointer in x12 (`0x4040`), the state pointer in x2
 (`0x18d0`), the count table in memory, and the `Half` contract below.
+`execute` supplies this contract for both calls to the actual decoder.
 
 * `reply` connects the four stored answer words to `Draw.read`. Only the
   low 144 bits enter the draw. `divide` proves exact quotient and rank
@@ -37,9 +38,8 @@ exclude the prior HASH and the screen starting at `0x229c`.
 
 `Table` specifies `Rank.ways` for uniform width 54 at addresses
 `0x28200 + 8192*k + 8*j`, for `k ≤ 11` and `j ≤ 435`.
-The caller must establish the table. The local proof uses the signer
-image directly for all code except the shared routine at `0x20b0`.
-`SignOfferZeroRow` states its required behavior as a proposition.
-It includes digit values, cost, return, register preservation and the
-write range. In particular the first call must preserve the count table,
-right pointer and saved remainder for the second call.
+The caller must establish the table. [SignHalf2752](SignHalf2752.md)
+checks the shared routine at `0x20b0`. Both callers share its table,
+address and count definitions. The first call preserves the count table,
+right pointer and saved remainder for the second call. The two write
+ranges are disjoint. The combined result needs no decoder hypothesis.

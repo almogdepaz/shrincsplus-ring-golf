@@ -170,6 +170,19 @@ theorem run (body : Half) (p : s.pc = 0x2134) (src : s.getReg .x12 = 0x4040)
     ⟨z.pc,z.returnPC,x2,x31,z.finish,z.remaining,
       fun a ha => (z.mem a ha).trans (keep.mem a)⟩,out⟩⟩
 
+/-- Apply the verified shared decoder to both halves. -/
+theorem execute (p : s.pc = 0x2134) (src : s.getReg .x12 = 0x4040)
+    (base : s.getReg .x2 = 0x18d0) (tab : Table s) :
+    ∃ t d c, Steps program s d c t ∧ c ≤ 11847 ∧ t.getReg .x2 = 0x18d0 ∧
+      ((¬Match s ∧ c ≤ 73 ∧ t.pc = s.getReg .x1 &&& ~~~1#64 ∧
+        t.getReg .x1 = s.getReg .x1 ∧ t.getReg .x10 = 0 ∧
+        (∀ a, t.getMem a = s.getMem a)) ∨
+       (Match s ∧ c ≤ 3147 + 20*(selected (rank s)).1 ∧
+        Filled (s.setReg .x31 (s.getReg .x1)) t ∧
+        Output t (unrank (layer 0) (rank s)))) :=
+  run HalfDecode.decode p src base tab
+
+#print axioms execute
 #print axioms run
 #print axioms reply
 #print axioms match_iff

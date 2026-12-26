@@ -1,6 +1,7 @@
 import SignOfferZeroDraw
+import SignHalf2752
 
-/-! External contract for the shared HT0 decoder. The two callers use
+/-! The shared HT0 decoder supplies the half contract. The two callers use
 disjoint output buffers. Each must retain the other half and the table. -/
 namespace Alias29.U2752.Signer.OfferZero
 open ShrincsGolf ShrincsGolf.Riscv RiscvZkvm.Rv64
@@ -12,25 +13,7 @@ set_option maxHeartbeats 2500000
 
 open Uniform2752.Rank (ways half)
 
-def ptr (n j : Nat) := BitVec.ofNat 64 (0x28200 + n*8192 + j*8)
-def count (n j : Nat) := ways (fun _ : Fin n => 54) j
-
-def Table (s : MachineState) : Prop :=
-  ∀ k : Nat, k ≤ 11 → ∀ j : Nat, j ≤ 435 → (s.getMem (ptr k j)).toNat = count k j
-
-def Half : Prop :=
-  ∀ (s : MachineState) (n sum rank out : Nat),
-    n ≤ 11 → 0 < n → sum ≤ 435 → rank < count n sum →
-    0x42000 ≤ out → out + 8*n ≤ 0x420a8 → out % 8 = 0 →
-    Table s → s.pc = 0x20b0 → s.getReg .x10 = BitVec.ofNat 64 rank →
-    s.getReg .x11 = ptr n sum → s.getReg .x13 = BitVec.ofNat 64 out →
-    s.getReg .x14 = BitVec.ofNat 64 n → (s.getReg .x1).toNat % 2 = 0 →
-    ∃ t k c, Steps program s k c t ∧ c ≤ 10*n + 5*sum + 2 ∧ t.pc = s.getReg .x1 ∧
-      t.getReg .x13 = BitVec.ofNat 64 (out+8*n) ∧ t.getReg .x14 = 0 ∧
-      (∀ i : Fin n, (t.getMem (BitVec.ofNat 64 (out+i.val*8))).toNat =
-        half (fun _ : Fin n => 54) sum rank i) ∧
-      (∀ a : Word, a.toNat < out ∨ out+8*n ≤ a.toNat → t.getMem a = s.getMem a) ∧
-      (∀ r : Reg, r ∈ [.x1,.x2,.x9,.x19,.x31] → t.getReg r = s.getReg r)
+export HalfDecode (ptr count Table Half)
 
 /-! One iteration of the split-table search. Products and comparisons use
 both limbs. The zero-count case goes to the next row without changing the rank. -/
