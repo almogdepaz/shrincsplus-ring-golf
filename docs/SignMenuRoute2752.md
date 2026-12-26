@@ -148,3 +148,25 @@ steps. The cache slices from owner two onward and the interval
 projection and retains the lower-layer retry branches, with the same
 three tree contracts and support conditions as `to_first`. The next
 partner comparison and any later owner calls remain outside this segment.
+
+## First partner comparison
+
+[SignOwnerComparison](../src/SignOwnerComparison.lean) executes the
+next 25 instructions and cycles. The first 16 return to the parent,
+compute the partner range and load the second draw's label. The range
+covers just the first record. Either outcome takes nine more
+instructions and writes only the parent step and cursor doubleword.
+
+* On equal labels the code saves the end of the first list as its
+  cursor and keeps step one. Register x17 points to the first record
+  and x18 to the second. The matched handler starts at seek plus
+  360 bytes, with `TopHash.PairReady`.
+* On unequal labels the code clears the cursor, advances to step two
+  and returns to seek.
+
+[SignMenuRouteComparison](../src/SignMenuRouteComparison.lean) relates
+the labels to the low bytes of the two actual menu root replies.
+`Search.compare` and `to_comparison` carry the saved scan state through
+both outcomes with the same allowance as the two-call segment.
+They stop at the branch destination. The matched hash and the later
+seek iterations remain outside the segment.
