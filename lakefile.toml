@@ -3049,6 +3049,7 @@ globs = [
   "SignUpperScreen",
   "SignUpperScreenCode",
   "SignUpperScreened",
+  "SignUpperSplitData",
   "SignVisitCounters",
   "SignVisitExample",
   "SignVisitPrefix",
