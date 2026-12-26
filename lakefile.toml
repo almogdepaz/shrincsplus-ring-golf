@@ -3121,6 +3121,7 @@ globs = [
   "TwinUnits",
   "Uniform2752AddressMap",
   "Uniform2752AdjustedComparisonP",
+  "Uniform2752AdjustedComparisonRetryP",
   "Uniform2752AdjustedFee",
   "Uniform2752AdjustedLinearity",
   "Uniform2752AnswerBits",
