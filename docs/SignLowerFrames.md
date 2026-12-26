@@ -43,3 +43,29 @@ retains x2, the control and port registers, the root and mode, the
 initialized fields and all memory outside the two port setup writes
 and the frame interval. No memory assumptions or HASH calls are needed
 for either of the two execution segments.
+
+## From the first child to the first tip
+
+[The list bounds](../src/SignLowerRange.lean) apply to all three
+schedules. The list pointer advances by 72 bytes per capacity unit
+without wraparound. Every pointer is eight-byte aligned and stays
+between `0xc0000` and `0xfcf000`, including the final cursor after all
+frames. Every nonroot frame has positive capacity, so the initial
+32-bit END is strictly below LIMIT.
+
+[The descent](../src/SignLowerTip.lean) uses those bounds, field
+readback and the image's seek and join steps. `to_tip` starts at
+index two. Each internal frame takes six instructions to reach join
+and twelve to descend to its left child. Six more instructions test
+the first tip. The descent preserves memory throughout.
+
+| Layer | Internal frames after root | Tip index | Tip PC | Header | Cycles since leaf return, at most |
+|---|---:|---:|---|---|---:|
+| HT0 | 8 | 512 | `0x3a58` | `0x0100` | 75,888 |
+| HT1 | 9 | 1,024 | `0x452c` | `0x1100` | 146,946 |
+| HT2 | 8 | 512 | `0x5030` | `0x2100` | 75,888 |
+
+`first_tip` takes only the leaf return PC and ends before loading the
+first triple. Its `First` result includes `Ready` and shows that START
+and END coincide, so the initial nonce is zero. The tip points at
+`0x80000`. All nine doublewords there agree with the leaf return state.
