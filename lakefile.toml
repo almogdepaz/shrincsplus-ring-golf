@@ -2376,6 +2376,7 @@ globs = [
   "OwnerBatch2752",
   "OwnerBatchCode2752",
   "OwnerBatchEntry2752",
+  "OwnerBatchSkipCode2752",
   "OwnerIssueFrame",
   "OwnerIssueGate",
   "OwnerIssuePrice",
