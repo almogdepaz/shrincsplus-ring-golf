@@ -171,13 +171,14 @@ variable {s : MachineState}
 
 theorem prepare (pc : s.pc = 0x6da8) (p : Ports s) :
     ∃ t, Steps image s 22 22 t ∧ t.pc = 0x6e00 ∧ Side (args s) 0 t ∧
-      saved t = regs s ∧ ∀ a : Word, a.toNat < 0x1928 ∨ 0x1980 ≤ a.toNat → t.getMem a = s.getMem a := by
+      saved t = regs s ∧ (∀ a : Word, a.toNat < 0x1928 ∨ 0x1980 ≤ a.toNat → t.getMem a = s.getMem a) ∧
+      t.getReg .x26 = s.getReg .x26 := by
   have code : CodeAt image 0x6da8 enterCode := CodeAt.sub first_at 0 22 (by decide)
   have ok : enter.res.obligs s := by
     simp only [Result.obligs,enter.res,Oblig.all,Oblig.holds,Addr.eval,E.eval,p.state]
     decide
   refine ⟨_,symRun_sound enter code s pc ok,rfl,
-    ⟨⟨⟨p.state,p.mode,p.src,p.len,p.dst⟩,rfl,rfl,rfl,rfl⟩,rfl,?_⟩,?_,?_⟩
+    ⟨⟨⟨p.state,p.mode,p.src,p.len,p.dst⟩,rfl,rfl,rfl,rfl⟩,rfl,?_⟩,?_,?_,rfl⟩
   · unfold Args.table
     rw [show atByte 0 = 0#64 from rfl,BitVec.add_zero]
     rfl
@@ -223,7 +224,8 @@ theorem Write.other (w : Write g i s t) (v : Valid g) (hi : i < 2)
 private theorem calculate (pc : s.pc = 0x6e00) (v : Valid g) (c : Side g i s) (hi : i < 2) :
     ∃ t, Steps image s 9 12 t ∧ t.pc = 0x6e24 ∧ Side g i t ∧ t.mem = s.mem ∧
       t.getReg .x31 = ptr g s i ∧ t.getReg .x7 + 16 = g.link i ∧
-      t.getReg .x8 = (s.getByte (g.table i)).zeroExtend 64 := by
+      t.getReg .x8 = (s.getByte (g.table i)).zeroExtend 64 ∧
+      t.getReg .x26 = s.getReg .x26 := by
   have ok : accessValid (s.getReg .x25 + signExtend12 0) 1 = true := by
     have e : s.getReg .x25 + signExtend12 0 = g.table i := c.table ▸ BitVec.add_zero _
     have := v.off
@@ -241,7 +243,7 @@ private theorem calculate (pc : s.pc = 0x6e00) (v : Valid g) (c : Side g i s) (h
     rw [BitVec.add_zero,c.table]
   refine ⟨_,r.trans q,rfl,
     ⟨⟨⟨c.state,c.mode,c.src,c.len,c.dst⟩,c.radix,c.owner,c.base,c.dest⟩,c.side,c.table⟩,
-    rfl,?_,?_,byte⟩
+    rfl,?_,?_,byte,rfl⟩
   · change s.getReg .x19 + ((25 * s.getReg .x21 + u.getReg .x8 + 20) <<< (6 : Nat)) = _
     rw [byte,c.base,c.side]; rfl
   · change s.getReg .x20 + (s.getReg .x21 <<< (2 : Nat)) + 16 = _
@@ -266,8 +268,9 @@ theorem side (pc : s.pc = 0x6e00) (v : Valid g) (c : Side g i s) (hi : i < 2) :
     ∃ t, Steps image s 12 15 t ∧
       t.pc = (if s.getMem (ptr g s i + 56) = 0 then 0x6e30 else 0x6f50) ∧ Side g i t ∧
       Write g i s t ∧ t.getReg .x31 = ptr g s i ∧
-      t.getReg .x8 = (s.getByte (g.table i)).zeroExtend 64 := by
-  obtain ⟨u,r,p,k,m,x,y,b⟩ := calculate pc v c hi
+      t.getReg .x8 = (s.getByte (g.table i)).zeroExtend 64 ∧
+      t.getReg .x26 = s.getReg .x26 := by
+  obtain ⟨u,r,p,k,m,x,y,b,reg⟩ := calculate pc v c hi
   have q := store_link p v hi y
   let z := (u.setWord32 (g.link i) ((u.getReg .x31).truncate 32)).setPC 0x6e28
   have w : Write g i s z := by
@@ -281,7 +284,7 @@ theorem side (pc : s.pc = 0x6e00) (v : Valid g) (c : Side g i s) (hi : i < 2) :
   have last := symRun_sound check (CodeAt.sub side_at 10 2 (by decide)) z rfl ok
   refine ⟨_,(r.trans q).trans last,?_,
     ⟨⟨⟨k.state,k.mode,k.src,k.len,k.dst⟩,k.radix,k.owner,k.base,k.dest⟩,k.side,k.table⟩,
-    w,x,b⟩
+    w,x,b,reg⟩
   have ne : ptr g s i + 56 ≠ g.dest + 16 := by
     intro e
     have h := congrArg BitVec.toNat e
@@ -298,9 +301,10 @@ theorem side (pc : s.pc = 0x6e00) (v : Valid g) (c : Side g i s) (hi : i < 2) :
 
 theorem next (pc : s.pc = 0x6f50) (c : Side g i s) (hi : i < 2) :
     ∃ t, Steps image s 4 4 t ∧ t.pc = (if i = 0 then 0x6e00 else 0x6f60) ∧
-      Side g (i+1) t ∧ t.mem = s.mem := by
+      Side g (i+1) t ∧ t.mem = s.mem ∧
+      t.getReg .x26 = s.getReg .x26 := by
   refine ⟨_,symRun_sound advance next_at s pc trivial,?_,
-    ⟨⟨⟨c.state,c.mode,c.src,c.len,c.dst⟩,c.radix,c.owner,c.base,c.dest⟩,?_,?_⟩,rfl⟩
+    ⟨⟨⟨c.state,c.mode,c.src,c.len,c.dst⟩,c.radix,c.owner,c.base,c.dest⟩,?_,?_⟩,rfl,rfl⟩
   · simp only [Result.toState_pc,advance.res,E.eval,BinOp.eval,CmpOp.eval,c.side]
     obtain rfl|rfl : i = 0 ∨ i = 1 := by omega
     all_goals rfl
@@ -370,12 +374,13 @@ theorem Write.saved (w : Write g i s t) (v : Valid g) (hi : i < 2) :
 private theorem step (pc : s.pc = 0x6e00) (v : Valid g) (c : Side g i s)
     (hi : i < 2) (hit : Hit g s i) :
     ∃ t, Steps image s 16 19 t ∧ t.pc = (if i = 0 then 0x6e00 else 0x6f60) ∧
-      Side g (i+1) t ∧ Write g i s t := by
-  obtain ⟨u,r,p,k,w,_,_⟩ := side pc v c hi
-  obtain ⟨t,q,e,d,m⟩ := next (p.trans (if_neg hit)) k hi
-  exact ⟨t,r.trans q,e,d,m.trans w⟩
+      Side g (i+1) t ∧ Write g i s t ∧
+      t.getReg .x26 = s.getReg .x26 := by
+  obtain ⟨u,r,p,k,w,_,_,a⟩ := side pc v c hi
+  obtain ⟨t,q,e,d,m,b⟩ := next (p.trans (if_neg hit)) k hi
+  exact ⟨t,r.trans q,e,d,m.trans w,b.trans a⟩
 
-private theorem first_survives (v : Valid g) (w : Write g 1 t u) :
+theorem first_survives (v : Valid g) (w : Write g 1 t u) :
     u.getWord32 (g.link 0) = t.getWord32 (g.link 0) := by
   have := v.aligned
   have a := v.link_nat (show 0 < 2 by decide)
@@ -395,17 +400,18 @@ structure Linked (g : Args) (s t : MachineState) : Prop where
   left : t.getWord32 (g.link 0) = (ptr g s 0).truncate 32
   right : t.getWord32 (g.link 1) = (ptr g s 1).truncate 32
   frame : Clean g s t
+  x26 : t.getReg .x26 = s.getReg .x26
 
 theorem both (pc : s.pc = 0x6da8) (p : Ports s) (v : Valid (args s))
     (left : Hit (args s) s 0) (right : Hit (args s) s 1) :
     ∃ t, Steps image s 54 60 t ∧ Linked (args s) s t := by
-  obtain ⟨a,r,e,c,y,m⟩ := prepare pc p
+  obtain ⟨a,r,e,c,y,m,regA⟩ := prepare pc p
   have f : Clean (args s) s a := fun z hz _ => m z hz
-  obtain ⟨b,q,j,d,w⟩ := step e v c (by decide) (f.hit v (by decide) left)
+  obtain ⟨b,q,j,d,w,regB⟩ := step e v c (by decide) (f.hit v (by decide) left)
   have k : Clean (args s) s b := fun z hz ne => (w.other v (by decide) z ne).trans (m z hz)
-  obtain ⟨t,u,o,g,z⟩ := step (s := b) (j.trans rfl) v d (by decide) (k.hit v (by decide) right)
+  obtain ⟨t,u,o,g,z,regT⟩ := step (s := b) (j.trans rfl) v d (by decide) (k.hit v (by decide) right)
   refine ⟨_,(r.trans q).trans u,o.trans rfl,g.toReady,
-    (z.saved v (by decide)).trans ((w.saved v (by decide)).trans y),?_,?_,?_⟩
+    (z.saved v (by decide)).trans ((w.saved v (by decide)).trans y),?_,?_,?_,regT.trans (regB.trans regA)⟩
   · rw [first_survives v z,w.word,f.ptr_eq v (by decide)]
   · rw [z.word,k.ptr_eq v (by decide)]
   · exact fun a ha ne => (z.other v (by decide) a ne).trans (k a ha ne)

@@ -57,13 +57,14 @@ theorem Frame.read {p : Word} (f : Frame s t) (a : Half p) (k : Word) (small : k
 private theorem begin_root (pc : s.pc = 0x6f60) (c : Ready g s) :
     ∃ t, Steps image s 6 6 t ∧ t.pc = 0x6f78 ∧ Ready g t ∧ Frame s t ∧
       t.getMem 0x2008 = s.getMem 4320 ||| (g.owner <<< (48 : Nat)) ∧
-      t.getMem 0x2030 = 0 ∧ t.getMem 0x2038 = 0 := by
+      t.getMem 0x2030 = 0 ∧ t.getMem 0x2038 = 0 ∧
+      t.getReg .x26 = s.getReg .x26 := by
   have code : CodeAt image 0x6f60 (rootCode.take 6) := CodeAt.sub root_at 0 6 (by decide)
   have ok : header.res.obligs s := by
     simp only [Result.obligs,header.res,Oblig.all,Oblig.holds,Addr.eval,E.eval,c.state,c.src]
     decide
   refine ⟨_,symRun_sound header code s pc ok,rfl,
-    ⟨⟨c.state,c.mode,c.src,c.len,c.dst⟩,c.radix,c.owner,c.base,c.dest⟩,?_,?_,?_,?_⟩
+    ⟨⟨c.state,c.mode,c.src,c.len,c.dst⟩,c.radix,c.owner,c.base,c.dest⟩,?_,?_,?_,?_,rfl⟩
   · intro a ha
     apply Result.toState_getMem_frame
     simp only [header.res,List.mem_cons,List.not_mem_nil,or_false]
@@ -76,7 +77,8 @@ private theorem begin_root (pc : s.pc = 0x6f60) (c : Ready g s) :
 private theorem read_links (pc : s.pc = 0x6f78) (v : Valid g) (c : Ready g s) :
     ∃ t, Steps image s 2 2 t ∧ t.pc = 0x6f80 ∧ Ready g t ∧ t.mem = s.mem ∧
       t.getReg .x6 = (s.getWord32 (g.link 0)).zeroExtend 64 ∧
-      t.getReg .x7 = (s.getWord32 (g.link 1)).zeroExtend 64 := by
+      t.getReg .x7 = (s.getWord32 (g.link 1)).zeroExtend 64 ∧
+      t.getReg .x26 = s.getReg .x26 := by
   have ok (k : Word) (small : k.toNat ≤ 20) (al : k.toNat % 4 = 0) :
       accessValid (s.getReg .x20 + k) 4 = true := by
     have := v.hi
@@ -100,7 +102,7 @@ private theorem read_links (pc : s.pc = 0x6f78) (v : Valid g) (c : Ready g s) :
     rw [classify_sound (m := .load .wu .x7 .x20 20) rfl,Micro.exec,LoadKind.width,if_pos valid]
     rfl
   refine ⟨t,.step op q (.step op' r (.refl _)),rfl,
-    ⟨⟨c.state,c.mode,c.src,c.len,c.dst⟩,c.radix,c.owner,c.base,c.dest⟩,rfl,?_,?_⟩
+    ⟨⟨c.state,c.mode,c.src,c.len,c.dst⟩,c.radix,c.owner,c.base,c.dest⟩,rfl,?_,?_,rfl⟩
   · change (s.getWord32 (s.getReg .x20 + 16)).zeroExtend 64 = _
     rw [c.dest,Args.link,show (atByte 0 <<< (2 : Nat)) = 0#64 from rfl,BitVec.add_zero]
   · change (s.getWord32 (s.getReg .x20 + 20)).zeroExtend 64 = _
@@ -120,14 +122,15 @@ structure Packet (s t : MachineState) (l r : Word) : Prop where
 private theorem pack (pc : s.pc = 0x6f80) (c : Ready g s) {l r : Word}
     (left : s.getReg .x6 = l) (right : s.getReg .x7 = r) (hl : Half l) (hr : Half r) :
     ∃ t, Steps image s 15 15 t ∧ fetch image t = some (.base .ECALL) ∧
-      t.pc = 0x6fbc ∧ Ready g t ∧ Packet s t l r := by
+      t.pc = 0x6fbc ∧ Ready g t ∧ Packet s t l r ∧
+      t.getReg .x26 = s.getReg .x26 := by
   have code : CodeAt image 0x6f80 (rootCode.drop 8) := CodeAt.sub root_at 8 16 (by decide)
   have ok : packet.res.obligs s := by
     simp only [Result.obligs,packet.res,Oblig.all,Oblig.holds,Addr.eval,E.eval,left,right,c.src]
     repeat' first | constructor | decide | exact hl.valid _ (by decide) (by decide)
                   | exact hr.valid _ (by decide) (by decide)
   refine ⟨_,symRun_sound packet code s pc ok,symRun_ecall packet code s ok rfl,rfl,
-    ⟨⟨c.state,c.mode,c.src,c.len,c.dst⟩,c.radix,c.owner,c.base,c.dest⟩,⟨?_,?_,?_,?_,?_,?_⟩⟩
+    ⟨⟨c.state,c.mode,c.src,c.len,c.dst⟩,c.radix,c.owner,c.base,c.dest⟩,⟨?_,?_,?_,?_,?_,?_⟩,rfl⟩
   case refine_6 =>
     intro a ha hi
     apply Result.toState_getMem_frame
@@ -162,14 +165,15 @@ theorem root_packet (pc : s.pc = 0x6f60) (v : Valid g) (c : Ready g s) {l r : Wo
     (left : s.getWord32 (g.link 0) = l.truncate 32)
     (right : s.getWord32 (g.link 1) = r.truncate 32) :
     ∃ t, Steps image s 23 23 t ∧ QueryAt image (query s g l r) t ∧
-      t.pc = 0x6fbc ∧ Ready g t ∧ Frame s t := by
-  obtain ⟨a,run,p,d,f,pos,zero₁,zero₂⟩ := begin_root pc c
-  obtain ⟨b,q,j,e,m,x,y⟩ := read_links p v d
+      t.pc = 0x6fbc ∧ Ready g t ∧ Frame s t ∧
+      t.getReg .x26 = s.getReg .x26 := by
+  obtain ⟨a,run,p,d,f,pos,zero₁,zero₂,ra⟩ := begin_root pc c
+  obtain ⟨b,q,j,e,m,x,y,rb⟩ := read_links p v d
   have same : Frame s b := fun z hz => (congrFun m z).trans (f z hz)
   rw [f.link v (by decide),left,hl.full] at x
   rw [f.link v (by decide),right,hr.full] at y
-  obtain ⟨t,w,op,k,h,z⟩ := pack j e x y hl hr
-  refine ⟨t,(run.trans q).trans w,⟨op,h.mode,?_,?_⟩,k,h,?_⟩
+  obtain ⟨t,w,op,k,h,z,rt⟩ := pack j e x y hl hr
+  refine ⟨t,(run.trans q).trans w,⟨op,h.mode,?_,?_⟩,k,h,?_,rt.trans (rb.trans ra)⟩
   · exact hashArgumentsValid_of t 0x2000 0x2040 1 h.src h.len h.dst
       (by decide) (by decide) (by decide) (by decide) (by decide)
   · refine hashInput_eq_mkQuery _ 0x2000 1 (by decide) (words s g l r) h.src h.len
@@ -240,13 +244,14 @@ private theorem compute (pc : s.pc = 0x6fc0) (v : Valid g) (c : Ready g s)
     (one : s.getMem 0x2048 = a.extractLsb' 64 64)
     (two : s.getMem 0x2050 = a.extractLsb' 128 64) :
     ∃ t, Steps image s 12 15 t ∧ t.pc = 0x6ff0 ∧ Ready g t ∧ Root g a t ∧
-      ∀ z, z ≠ g.dest → z ≠ g.dest+8 → t.getMem z = s.getMem z := by
+      (∀ z, z ≠ g.dest → z ≠ g.dest+8 → t.getMem z = s.getMem z) ∧
+      t.getReg .x26 = s.getReg .x26 := by
   have code : CodeAt image 0x6fc0 (replyCode.take 12) := CodeAt.sub reply_at 0 12 (by decide)
   have ok : reduce.res.obligs s := by
     simp only [Result.obligs,reduce.res,Oblig.all,Oblig.holds,Addr.eval,E.eval,c.dst,c.dest]
     repeat' first | constructor | decide | exact v.dest_valid _ (by decide) (by decide)
   refine ⟨_,symRun_sound reduce code s pc ok,rfl,
-    ⟨⟨c.state,c.mode,c.src,c.len,c.dst⟩,c.radix,c.owner,c.base,c.dest⟩,⟨?_,?_,?_,?_⟩,?_⟩
+    ⟨⟨c.state,c.mode,c.src,c.len,c.dst⟩,c.radix,c.owner,c.base,c.dest⟩,⟨?_,?_,?_,?_⟩,?_,rfl⟩
   case refine_5 =>
     intro z a b
     apply Result.toState_getMem_frame
@@ -268,13 +273,14 @@ private theorem compute (pc : s.pc = 0x6fc0) (v : Valid g) (c : Ready g s)
 private theorem leave (pc : s.pc = 0x6ff0) (c : Ready g s) :
     ∃ t, Steps image s 14 14 t ∧ t.pc = s.getMem 0x1928 &&& ~~~1#64 ∧
       Ports t ∧ regs t = saved s ∧ t.getReg .x15 = s.getReg .x15 ∧
-      t.getReg .x16 = s.getReg .x16 ∧ t.getMem 0x2008 = s.getMem 4320 ∧ Frame s t := by
+      t.getReg .x16 = s.getReg .x16 ∧ t.getMem 0x2008 = s.getMem 4320 ∧ Frame s t ∧
+      t.getReg .x26 = s.getReg .x26 := by
   have code : CodeAt image 0x6ff0 (replyCode.drop 12) := CodeAt.sub reply_at 12 14 (by decide)
   have ok : restore.res.obligs s := by
     simp only [Result.obligs,restore.res,Oblig.all,Oblig.holds,Addr.eval,E.eval,c.state,c.src]
     decide
   refine ⟨_,symRun_sound restore code s pc ok,?_,⟨c.state,c.mode,c.src,c.len,c.dst⟩,
-    ?_,rfl,rfl,?_,?_⟩
+    ?_,rfl,rfl,?_,?_,rfl⟩
   · simp only [Result.toState_pc,restore.res,E.eval,BinOp.eval,c.state]
     rfl
   · simp only [regs,Result.toState_getReg,restore.res,RegFile.get,E.eval,c.state]
@@ -297,6 +303,7 @@ structure Completed (g : Args) (s t : MachineState) (a : BitVec 256) : Prop wher
   root : Root g a t
   position : t.getMem 0x2008 = s.getMem 4320
   frame : ∀ z, OutsidePacket z → Away g z → t.getMem z = s.getMem z
+  x26 : t.getReg .x26 = s.getReg .x26
 
 theorem Valid.low (v : Valid g) (z : Word) (hz : z.toNat < 0x2000) : Away g z := by
   have := v.lo
@@ -311,16 +318,16 @@ theorem answer (pc : s.pc = 0x6fbc) (v : Valid g) (c : Ready g s) (a : BitVec 25
   have start : (writeHash s a).pc = 0x6fc0 := congrArg (· + 4) pc
   have rep : Ready g (writeHash s a) :=
     ⟨⟨c.state,c.mode,c.src,c.len,c.dst⟩,c.radix,c.owner,c.base,c.dest⟩
-  obtain ⟨u,r,p,h,q,m⟩ := compute (a := a) start v rep (by rw [writeHash,c.dst]; rfl)
+  obtain ⟨u,r,p,h,q,m,ru⟩ := compute (a := a) start v rep (by rw [writeHash,c.dst]; rfl)
     (by rw [writeHash,c.dst]; rfl) (by rw [writeHash,c.dst]; rfl)
-  obtain ⟨t,w,k,d,e,x,y,b,f⟩ := leave p h
+  obtain ⟨t,w,k,d,e,x,y,b,f,rt⟩ := leave p h
   have frame (z : Word) (hz : OutsidePacket z) (away : Away g z) : u.getMem z = s.getMem z :=
     (m z away.1 away.2).trans (hash_frame c a z hz)
   have low (z : Word) (hz : z.toNat < 0x2000) : u.getMem z = s.getMem z :=
     frame z (.inl hz) (v.low z hz)
   refine ⟨t,r.trans w,k.trans (congrArg (· &&& ~~~1#64) (low _ (by decide))),
     d,?_,⟨?_,?_,x.trans q.x15,y.trans q.x16⟩,b.trans (low _ (by decide)),
-    fun z hz away => (f z hz).trans (frame z hz away)⟩
+    (fun z hz away => (f z hz).trans (frame z hz away)),rt.trans ru⟩
   · rw [e]
     unfold saved
     repeat' rw [low _ (by decide)]
@@ -390,6 +397,7 @@ structure Returned (g : Args) (s t : MachineState) (a : BitVec 256) : Prop where
   position : t.getMem 0x2008 = s.getMem 4320
   frame : ∀ z : Word, z.toNat < 0x1928 ∨ 0x1980 ≤ z.toNat → OutsidePacket z →
     Away g z → z ≠ g.dest+16 → t.getMem z = s.getMem z
+  x26 : t.getReg .x26 = s.getReg .x26
 
 theorem Returned.keeps (h : Returned g s t a) (v : Valid g) : Keeps s t := by
   intro z hz
@@ -404,7 +412,7 @@ theorem Returned.keeps (h : Returned g s t a) (v : Valid g) : Keeps s t := by
     · rintro rfl; rw [v.dest_add _ (by decide),show (8 : Word).toNat = 8 from rfl] at *; omega
   · rintro rfl; rw [v.dest_add _ (by decide),show (16 : Word).toNat = 16 from rfl] at *; omega
 
-private theorem Valid.link_away (v : Valid g) {i : Nat} (hi : i < 2) :
+theorem Valid.link_away (v : Valid g) {i : Nat} (hi : i < 2) :
     OutsidePacket (alignToDword (g.link i)) ∧ Away g (alignToDword (g.link i)) := by
   have := v.aligned
   have := v.lo
@@ -415,7 +423,7 @@ private theorem Valid.link_away (v : Valid g) {i : Nat} (hi : i < 2) :
   · intro e; rw [e,v.dest_add _ (by decide),show (8 : Word).toNat = 8 from rfl] at al; omega
 
 private theorem combine {z : MachineState} (v : Valid g) (start : Linked g s t)
-    (f : Frame t u) (done : Completed g u z a) : Returned g s z a := by
+    (f : Frame t u) (reg : u.getReg .x26 = t.getReg .x26) (done : Completed g u z a) : Returned g s z a := by
   have store := f.saved.trans start.saved
   have ra : u.getMem 0x1928 = s.getReg .x1 := congrArg Prod.fst store
   have links (i : Nat) (hi : i < 2) : z.getWord32 (g.link i) = t.getWord32 (g.link i) := by
@@ -430,7 +438,8 @@ private theorem combine {z : MachineState} (v : Valid g) (start : Linked g s t)
     have := v.lo
     omega
   refine ⟨done.pc.trans (congrArg (· &&& ~~~1#64) ra),done.ports,done.regs.trans store,
-    done.root,(links 0 (by decide)).trans start.left,(links 1 (by decide)).trans start.right,?_,?_⟩
+    done.root,(links 0 (by decide)).trans start.left,(links 1 (by decide)).trans start.right,?_,?_,
+    done.x26.trans (reg.trans start.x26)⟩
   · exact done.position.trans ((f _ (.inl (by decide))).trans (start.frame _ (by decide) ne))
   · intro p hp outside away other
     exact (done.frame _ outside away).trans ((f _ outside).trans (start.frame _ hp other))
@@ -448,10 +457,10 @@ theorem through_cached (pc : s.pc = 0x6da8) (p : Ports s) (v : Valid (args s))
   obtain ⟨t,r,linked⟩ := both pc p v left right
   have hl := v.half (show 0 < 2 by decide) s
   have hr := v.half (show 1 < 2 by decide) s
-  obtain ⟨z,q,op,j,c,f⟩ := root_packet linked.pc v linked.ready hl hr linked.left linked.right
+  obtain ⟨z,q,op,j,c,f,reg⟩ := root_packet linked.pc v linked.ready hl hr linked.left linked.right
   have input : hashInput z = rootQuery s := op.input.trans (linked.frame.query v hl hr)
   obtain ⟨u,w,out⟩ := answer j v c (hash (rootQuery s))
-  refine ⟨u,combine v linked f out,?_⟩
+  refine ⟨u,combine v linked f reg out,?_⟩
   intro fuel
   rw [show fuel + 104 = fuel + 26 + 1 + (54+23) from rfl,(r.trans q).execute,
     evalWithAnswerFn_map,evaluated_hash_step hash (fuel+26) op.op op.mode op.valid,input,

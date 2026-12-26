@@ -11,7 +11,8 @@ The half address bound permits any byte at the selected table address.
 Each resulting 64-byte span is inside [0x80000,0x104000). These bounds
 alone do not establish table semantics or a populated cache.
 
-`SignMenuCachedRoot` handles the HASH and the return. The proofs in `Alias29.U2752.Signer.Scan.Stores.Cached` apply to the
+`SignMenuCachedRoot` handles the HASH and the return. The proofs in
+`Alias29.U2752.Signer.Scan.Stores.Cached` apply to the
 checked instruction image. The two query inputs are read from the linked
 halves after the menu prologue saves x1, x3, x4, x6, x7, x8, x9 and
 x28–x31.
@@ -29,7 +30,7 @@ x28–x31.
 fixed HASH function, the call consumes 104 instructions, 242 cycles and
 one query block, including the HASH at 0x6fbc. It exposes the returned
 x15/x16, both words and links at the destination, the eleven restored
-registers, HASH ports, restored position in the packet and return PC.
+registers, unchanged x26, HASH ports, restored position in the packet and return PC.
 All memory outside the 88-byte save area, packet and reply area, and
 the first 24 bytes of the destination is preserved. `Returned.keeps`
 specializes that frame to the retry tokens and read-only data. A miss
