@@ -3690,6 +3690,7 @@ globs = [
   "Uniform2752Profile",
   "Uniform2752Profiles",
   "Uniform2752Protected",
+  "Uniform2752QuietAppend",
   "Uniform2752QuietDoubling",
   "Uniform2752QuietIterate",
   "Uniform2752QuietLinear",
