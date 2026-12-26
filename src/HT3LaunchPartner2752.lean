@@ -34,9 +34,13 @@ private theorem clear {x : BitVec 32} (zero : x.toNat = 0) : x.zeroExtend 64 = 0
   rw [eq]
   rfl
 
-theorem Loaded.right_draw (r : Loaded m h seed ra sp s) :
+structure PairKept (s t : MachineState) : Prop where
+  regs : ∀ r ∈ FirstEntry.persistent, t.getReg r = s.getReg r
+  mem : ∀ p : Word, 0x94008 ≤ p.toNat → p.toNat < 0x96018 → t.getMem p = s.getMem p
+
+theorem Loaded.right_draw_full (r : Loaded m h seed ra sp s) :
     ∃ v k, Runs m h s v (86+k) (233+k) 1 ∧ k ≤ 14 ∧
-      v.pc = loc (seek m) 24 ∧ RightDraw s v := by
+      v.pc = loc (seek m) 24 ∧ RightDraw s v ∧ PairKept s v := by
   obtain ⟨u,path,e,t,_,tip,_,a,parsed,_,entry⟩ := r.right_entry
   obtain ⟨_,_,_,_,_,_,_,_,_,_,_,rec₁,par⟩ := r.trace
   have mode : u.getReg .x7 = 0 := (entry.kept _ (by decide)).trans
@@ -84,7 +88,7 @@ theorem Loaded.right_draw (r : Loaded m h seed ra sp s) :
   rw [sib,first_eq,word,back _ (by decide) (by decide) (by decide)] at cursor
   rw [st] at step side
   refine ⟨v,_,LeafAll.join path (LeafAll.steps (run.trans next)),by omega,dest,
-    frame.trans parent,?_,draw.trans node,other.trans sib,step,side,cursor,?_,?_,?_,?_,?_⟩
+    ⟨frame.trans parent,?_,draw.trans node,other.trans sib,step,side,cursor,?_,?_,?_,?_,?_⟩,?_,?_⟩
   · exact (kept.regs _ (by decide)).trans ((out.regs _ (by decide)).trans mode)
   · rw [← first_eq,first,same,old,e.keep _ (by decide) (by decide)]
     have q := tip.start
@@ -98,6 +102,20 @@ theorem Loaded.right_draw (r : Loaded m h seed ra sp s) :
     exact clear e.label
   · intro p hp
     exact (same p).trans (back p (by rintro rfl; exact absurd hp (by decide)) (by omega) (.inr hp))
+
+  · intro reg hr
+    simp only [FirstEntry.persistent,List.mem_cons,List.not_mem_nil,or_false] at hr
+    rcases hr with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;>
+      exact (kept.regs _ (by decide)).trans ((out.regs _ (by decide)).trans
+        ((entry.kept _ (by decide)).trans ((parsed.regs _ (by decide)).trans (tip.kept.regs _ (by decide)))))
+  · intro p lo hi
+    exact (same p).trans (back p (by rintro rfl; exact absurd hi (by decide)) (by omega) (.inl (by omega)))
+
+theorem Loaded.right_draw (r : Loaded m h seed ra sp s) :
+    ∃ v k, Runs m h s v (86+k) (233+k) 1 ∧ k ≤ 14 ∧
+      v.pc = loc (seek m) 24 ∧ RightDraw s v := by
+  obtain ⟨v,k,path,le,pc,d,_⟩ := r.right_draw_full
+  exact ⟨v,k,path,le,pc,d⟩
 
 #print axioms Loaded.right_draw
 end Alias29.U2752.HT3.Launch
