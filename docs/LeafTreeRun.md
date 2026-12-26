@@ -48,6 +48,7 @@ with the next packet ports ready and all outputs still present.
 Keygen starts from the supplied secret key and the actual loader.
 Signing takes the tree-call PC, a zero tree index and the key buffer
 as inputs. Both counts include all 380,723 HASH blocks. These results
-cover the leaf computation and handoff. The following internal tree
-work, agreement with mathematical leaf values and the full retained
-signer mark contents require separate proofs.
+cover the leaf computation and handoff. [The retained mark proof](LeafRetained.md)
+connects the signer registers to the reveal loads. The following
+internal tree work and agreement with mathematical leaf values
+require separate proofs.

@@ -33,4 +33,5 @@ The runs preserve x2 and all memory outside the output range.
 `Frame.saved` specializes this to `RetryWord`, the history bitmaps,
 the saved counter and paid count, both failure pointers and their mask.
 The calling path still needs to reach each setup with the digit and leaf
-bounds and establish what marks the preceding tree computation retained.
+bounds. [HT3 retention](LeafRetained.md) supplies the actual earlier
+mark values given preservation across the intervening path.
