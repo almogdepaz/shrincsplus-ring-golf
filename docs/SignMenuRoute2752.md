@@ -3,7 +3,7 @@
 [SignMenuRoute2752](../src/SignMenuRoute2752.lean) defines the boundary
 between a lower tree and the path that follows it. The namespace is
 `Alias29.U2752.Signer.Scan.Attached.Route`. A `Request` starts at the
-first instruction of the tree and includes its link, shifted index,
+first instruction of the tree and includes its link, shifted `treeIndex`,
 cursor, and state base. A `Report` ends at the result PC after the
 tree has restored its link.
 

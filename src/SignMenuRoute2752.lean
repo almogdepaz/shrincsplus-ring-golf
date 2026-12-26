@@ -61,7 +61,7 @@ structure Request (A : Word → Prop) (old decoded : MachineState) (p : Place)
     (n b : Nat) (l : Layer) (s : MachineState) : Prop extends Saved A old decoded p n b s where
   pc : s.pc = treePC l
   link : s.getReg .x1 = resultPC l
-  index : s.getReg .x11 = s.getMem 4320 >>> shift l
+  treeIndex : s.getReg .x11 = s.getMem 4320 >>> shift l
   pad : s.getMem 0x18f8 = 0
   cursor : s.getMem 0x1908 = HT3.dst (Route.cursor p l)
 
