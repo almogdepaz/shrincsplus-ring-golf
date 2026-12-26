@@ -2816,6 +2816,7 @@ globs = [
   "SignHistoryBitmapUpdate",
   "SignHistoryCode",
   "SignHistoryCoordinates",
+  "SignHistoryFilter",
   "SignHistoryLimits",
   "SignHistoryPath",
   "SignHistoryPrice",
