@@ -21,7 +21,7 @@ theorem first_eq (s : MachineState) (p : Word) : first s p = word s p 0 := by
 
 /-- A newly completed child resumes the parent's draw. The saved parent
 address comes from offset 20 of the child's frame. -/
-theorem resume (c : CodeAt im base code) (pc : s.pc = loc base 18)
+theorem Shared.resume (c : Shared im base) (pc : s.pc = loc base 18)
     (child : Span (s.getReg .x4) 64) (par : Span (field s 20) 64)
     (sibling : Span (s.getReg .x4 ^^^ 64) 64) :
     ∃ t, Steps im s 6 6 t ∧ t.pc = loc base 24 ∧ Kept s t ∧
@@ -30,11 +30,22 @@ theorem resume (c : CodeAt im base code) (pc : s.pc = loc base 18)
       t.getReg .x13 = word s (field s 20) 24 ∧
       t.getReg .x14 = side (word s (field s 20) 24) ∧
       t.getReg .x16 = first s (s.getReg .x4 ^^^ 64) := by
-  have run := segment c parent rfl (by decide) pc (by
+  have run := c.segment parent rfl (by decide) rfl pc (by
     simp only [Result.obligs, parent.res, Oblig.all, Oblig.holds, Addr.eval, E.eval]
     exact ⟨sibling.1, sibling.load 0 (by decide) (by decide),
       par.1, par.load 24 (by decide) (by decide), child.1, child.load 20 (by decide) (by decide)⟩)
   exact ⟨_, run, dest (x := 0x1018) rfl (by decide), kept rfl rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+theorem resume (c : CodeAt im base code) (pc : s.pc = loc base 18)
+    (child : Span (s.getReg .x4) 64) (par : Span (field s 20) 64)
+    (sibling : Span (s.getReg .x4 ^^^ 64) 64) :
+    ∃ t, Steps im s 6 6 t ∧ t.pc = loc base 24 ∧ Kept s t ∧
+      t.getReg .x4 = field s 20 ∧ t.getReg .x9 = s.getReg .x4 ∧
+      t.getReg .x8 = s.getReg .x4 ^^^ 64 ∧
+      t.getReg .x13 = word s (field s 20) 24 ∧
+      t.getReg .x14 = side (word s (field s 20) 24) ∧
+      t.getReg .x16 = first s (s.getReg .x4 ^^^ 64) :=
+  Shared.resume (Or.inl c) pc child par sibling
 
 def startAt (s : MachineState) (r : Reg) := first s (s.getReg r)
 def complete (s : MachineState) (r : Reg) := word s (s.getReg r) 44
@@ -93,11 +104,11 @@ structure Range (s t : MachineState) : Prop extends Row s t where
 
 /-- The first pass scans the entire initial range. In batch mode
 first reject an out-of-range draw, then clip the partner end. -/
-theorem range (c : CodeAt im base code) (pc : s.pc = loc base 24)
+theorem Shared.range (c : Shared im base) (pc : s.pc = loc base 24)
     (p : Span (s.getReg .x8) 64) (d : Span (s.getReg .x9) 64) :
     ∃ t, Steps im s (rowCost s) (rowCost s) t ∧ t.pc = loc base (rowPC s) ∧ Range s t := by
   let a := out base 24 starts.res s
-  have run : Steps im s 9 9 a := segment c starts rfl (by decide) pc (by
+  have run : Steps im s 9 9 a := c.segment starts rfl (by decide) rfl pc (by
     simp only [Result.obligs, starts.res, Oblig.all, Oblig.holds, Addr.eval, E.eval]
     exact ⟨p.1, p.load 0 (by decide) (by decide), d.1, d.load 0 (by decide) (by decide)⟩)
   have ap : a.pc = loc base (if s.getReg .x7 == 0 then 38 else 33) :=
@@ -112,7 +123,7 @@ theorem range (c : CodeAt im base code) (pc : s.pc = loc base 24)
   have mode : batch s = true := bne_iff_ne.mpr h
   rw [if_neg (mt beq_iff_eq.mp h)] at ap
   let b := out base 33 checkDraw.res a
-  have check : Steps im a 2 2 b := segment c checkDraw rfl (by decide) ap (by
+  have check : Steps im a 2 2 b := c.segment checkDraw rfl (by decide) rfl ap (by
     simp only [Result.obligs, checkDraw.res, Oblig.all, Oblig.holds, Addr.eval, E.eval]
     exact ⟨d.1, d.load 44 (by decide) (by decide)⟩)
   have bp : b.pc = loc base (if long s then 51 else 35) :=
@@ -126,7 +137,7 @@ theorem range (c : CodeAt im base code) (pc : s.pc = loc base 24)
     rfl
   rw [if_neg big] at bp
   let u := out base 35 checkEnd.res b
-  have cmp : Steps im b 2 2 u := segment c checkEnd rfl (by decide) bp (by
+  have cmp : Steps im b 2 2 u := c.segment checkEnd rfl (by decide) rfl bp (by
     simp only [Result.obligs, checkEnd.res, Oblig.all, Oblig.holds, Addr.eval, E.eval]
     exact ⟨p.1, p.load 44 (by decide) (by decide)⟩)
   have up : u.pc = loc base (if within s then 38 else 37) :=
@@ -141,11 +152,16 @@ theorem range (c : CodeAt im base code) (pc : s.pc = loc base 24)
       Bool.false_eq_true, if_false]
     rfl
   rw [if_neg ok] at up ⊢
-  have last := segment c clip rfl (by decide) up trivial
+  have last := c.segment clip rfl (by decide) rfl up trivial
   refine ⟨_, ((run.trans check).trans cmp).trans last, dest (x := 0x1004) rfl (by decide),
     ⟨keepU.trans (kept rfl rfl),rfl,rfl,rfl,rfl,rfl⟩, rfl,rfl,?_⟩
   rw [clipped, if_pos (by simp [mode, small, Bool.eq_false_iff.mpr ok])]
   rfl
+
+theorem range (c : CodeAt im base code) (pc : s.pc = loc base 24)
+    (p : Span (s.getReg .x8) 64) (d : Span (s.getReg .x9) 64) :
+    ∃ t, Steps im s (rowCost s) (rowCost s) t ∧ t.pc = loc base (rowPC s) ∧ Range s t :=
+  Shared.range (Or.inl c) pc p d
 
 #print axioms first_eq
 #print axioms resume

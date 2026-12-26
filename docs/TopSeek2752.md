@@ -56,3 +56,63 @@ The local steps take the relevant frame and slot spans as inputs.
 readback. A full tree execution still needs to establish the dynamic
 pointer bounds, relate the running frame fields to the tree model and
 bound the number of visits across seek, tip, matched and batch.
+
+## Owner seek in the signer
+
+[SignOwnerSeek](../src/SignOwnerSeek.lean) checks the three
+`_read` copies used by [the owner generator](../generators/owner_image_2752.py).
+The owner's tip has nine fewer instructions. Four words in `_read`
+differ from HT3. Indices 3 and 63 branch to full at index 150.
+Indices 47 and 50 jump to matched at index 90. The other destinations
+keep their table indices. All cycle counts remain as above.
+
+| Owner height | Seek | Resume | Tip | Matched | Full |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | `0x7798` | `0x77e0` | `0x789c` | `0x7900` | `0x79f0` |
+| 5 | `0x7f7c` | `0x7fc4` | `0x8080` | `0x80e4` | `0x81d4` |
+| 6 | `0x87e0` | `0x8828` | `0x88e4` | `0x8948` | `0x8a38` |
+
+For `site : Alias29.U2752.OwnerSeek.Site base`, `site.code` checks the
+65 words against the signer image. `site.shared` supplies the common
+join, resume, range, scan, compare, skip and advance proofs. Each use
+of `TopSeek.Shared.segment` checks equality of the entire instruction
+slice for both layouts. `site.seek`, `site.batch_draw` and `site.matched`
+execute the four changed branches. `site.partners` applies the same
+first-match and exhaustion argument to the owner's matched address.
+
+`site.initial_root` checks the 13-cycle descent from x4 = x6 = 0x101040
+to x4 = 0x101080 using x7 = 0 and the three initial LEFT, STEP and CUR
+field values. The frame and slot span assumptions for subsequent
+visits remain local to their respective path theorems.
+
+## Lower-layer seek in the signer
+
+[SignLowerSeek](../src/SignLowerSeek.lean) checks all three lower-layer
+copies of `_read`. HT0 uses the 65 HT3 words. The two-query tip on HT1
+and HT2 moves matched and full sixteen instructions later.
+
+| Layer | Seek | Resume | Tip | Matched | Full |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| HT0 | `0x3954` | `0x399c` | `0x3a58` | `0x3ae0` | `0x3bd0` |
+| HT1 | `0x4428` | `0x4470` | `0x452c` | `0x45f4` | `0x46e4` |
+| HT2 | `0x4f2c` | `0x4f74` | `0x5030` | `0x50f8` | `0x51e8` |
+
+`TopSeek.middleCode` maps the four distinct owner jumps to their HT1
+and HT2 encodings. The map fixes every word of `TopSeek.code`. It
+therefore also fixes any owner slice identical to the corresponding
+HT3 slice. `LowerSeek.Site.either` and `LowerSeek.ht0_at` verify all
+three complete slices against the signer image. As for the owners,
+`site.shared` provides the common join, resume, range and scan proofs.
+`TopSeek.Shared.initial_root` handles the first 13-cycle descent for
+all layouts. The lower layers use the same 0x92040 root and 0x92080
+first child as HT3.
+
+`LowerSeek.Site.partners` checks the first matching label or an
+exhausted row with the same 4n + 5 cycle bound. It assumes the current
+frame lies in [0x92000,0xb2000), the draw is an aligned entry, and the
+cursor and end bound an aligned row of n 32-byte slots at or above
+0x80000. It preserves x2 and memory outside the frame region, including
+the row coordinates, saved reveal cursor and division tables. A match
+leaves x17 and x18 aligned with at least 24 bytes in range. Continuing
+to the path reader still requires the tree to accept a pair and its
+linked children to satisfy the path invariant.
