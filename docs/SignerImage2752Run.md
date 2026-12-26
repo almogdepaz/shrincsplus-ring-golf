@@ -78,6 +78,38 @@ that returns signature bytes.
    significant in both. The two short-branch bits are derived from
    the coordinates and occupy no signature space.
 
+### First scan
+
+[Entry](SignerEntry2752.md) checks the call from the loaded image
+to HT3. A zero return rejects in five cycles. A nonzero return
+branches to the retained-node copy at `0x1018`.
+
+[SignFirstScan](../src/SignFirstScan.lean) checks the other end of
+startup. `Scan.Counted` specifies the state at `0x1114`, the return
+from the second counting-table call. It needs x2 at `0x18d0`, both
+saved tokens and preservation of the startup words. Those words
+include the two counters, the input words used by the seed call,
+the two bitmaps and the image data. The [lookup-table proof](SignLookupTable.md)
+and the initial zero-memory and payload proofs supply their values.
+
+| From | Work | Instructions | Cycles | Compressions |
+|---|---|---:|---:|---:|
+| `0x1114` | [Narrow the HT3 row](SignNarrow2752.md) | 3,589 | 3,589 | 0 |
+| `0x1154` | [Hash the seed and store both limbs](SignSeed2752.md) | 30 | 159 | 1 |
+| `0x11cc` | Resume and enter the scan at `0x1238` | 28 | 28 | 0 |
+| **Total** | | **3,647** | **3,776** | **1** |
+
+`Counted.execute` proves the exact interpreter charge with arbitrary
+remaining fuel. `Counted.first` also accounts for a cutoff inside the
+interval. Both reach the first scan with the saved seed and message,
+an empty history, a fresh tape, all 26 slots and all 2²⁵ salts.
+
+`Counted.cost` applies the pointwise compression bound to the actual
+submission. The setup allowance must cover the tree and one seed
+compression. The remaining premises are the tree path, the zero-hash
+continuation from `0x1018` to `Counted` on selection, and the paid
+visits. Run `lake build +SignFirstScan` to check this composition.
+
 ### History bitmap
 
 [SignHistoryBitmap.lean](../src/SignHistoryBitmap.lean) defines
