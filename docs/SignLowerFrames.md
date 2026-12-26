@@ -69,3 +69,33 @@ the first tip. The descent preserves memory throughout.
 first triple. Its `First` result includes `Ready` and shows that START
 and END coincide, so the initial nonce is zero. The tip points at
 `0x80000`. All nine doublewords there agree with the leaf return state.
+
+## The first tip HASH
+
+[SignLowerPacket](../src/SignLowerPacket.lean) checks the same
+30 preparatory instructions and the following ECALL at all three
+sites. `Packet.first_hash` starts at the leaf return PC and reaches
+a checked `Issued.QueryAt` at `0x3ad0`, `0x45a4` or `0x50a8`
+for HT0, HT1 or HT2 respectively. Its ordinary-cycle bound adds
+30 to the corresponding first-tip bound above.
+
+Number the nine doublewords at `0x80000` from zero in the leaf return
+state. The first 64-byte block at `0x2000` has the following contents.
+
+| Packet word | Source |
+|---|---|
+| 0 | Tip header OR words 2, 5 and 8 shifted left 40, 41 and 42 bits respectively |
+| 1 | Tree index saved at `0xb2008` |
+| 2, 3 | Words 0, 1 |
+| 4, 5 | Words 3, 4 |
+| 6, 7 | Words 6, 7 |
+
+`Packet.piece` composes the caller, a supplied leaf execution and
+this first HASH under one fixed hash function. It adds one block to
+the leaf allowance. The supplied execution must restore x2 and
+preserve the saved link and tree index on return. An extra predicate
+can carry facts about the leaf output. The answer goes to `0x2040`.
+`Packet.reply_frame` preserves memory outside the input and answer
+buffers. `Answered.control` recovers x2, the tip frame and both saved
+words at the instruction immediately after this HASH. The later HASH
+for HT1 and HT2 and subsequent processing remain outside this segment.

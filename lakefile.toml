@@ -2850,6 +2850,7 @@ globs = [
   "SignLowerFrames",
   "SignLowerInstall",
   "SignLowerLinks",
+  "SignLowerPacket",
   "SignLowerRange",
   "SignLowerRead",
   "SignLowerRows",
