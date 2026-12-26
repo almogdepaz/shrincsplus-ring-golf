@@ -44,8 +44,9 @@ private theorem profile_word (base : s.getReg .x2 = 0x18d0) (p : Word)
   · exact h.2
   · exact h.1
 
-/-- From a successful bitmap check to the jump to 0x1b48. All
-seven values saved by the prologue survive the intervening work. -/
+/-- From a successful bitmap check to the jump to 0x1b48. The five
+words saved in the state and the two salt words copied into the
+field buffer survive the decoder and profile selection. -/
 theorem to_attached (pc : s.pc = 0x13c0) (base : s.getReg .x2 = 0x18d0) :
     ∃ t, Steps image s 310 424 t ∧ Keeps s t ∧ t.pc = 0x1b48 ∧
       t.getReg .x2 = 0x18d0 ∧
@@ -61,6 +62,28 @@ theorem to_attached (pc : s.pc = 0x13c0) (base : s.getReg .x2 = 0x18d0) :
   all_goals
     refine (profile_word x2 _ (by decide)).trans ((frame _ (by unfold Fields.Outside; decide)).trans ?_)
     assumption
+
+private theorem same_end {u : MachineState} {n c d : Nat}
+    (r : Steps image s n c t) (q : Steps image s n d u) : t = u := by
+  induction r generalizing d with
+  | refl => cases q; rfl
+  | step op step _ ih =>
+    cases q with
+    | step op' step' tail =>
+      cases Option.some.inj (op.symm.trans op')
+      cases Option.some.inj (step.symm.trans step')
+      exact ih tail
+
+/-- Identify the endpoint of `to_attached` for further register and
+memory reads, including those outside `Protected`. -/
+theorem attached_eq (pc : s.pc = 0x13c0) (base : s.getReg .x2 = 0x18d0)
+    (run : Steps image s 310 424 t) :
+    t = profile.res.toState (Fields.suffix0 0x16dc (pay.res.toState (save.res.toState s))) := by
+  have r := (save_run pc base).1
+  have q := (pay_run (s := save.res.toState s) rfl base).1
+  have d := Fields.part0 decode_at (pay.res.toState (save.res.toState s)) rfl
+  obtain ⟨ret, reg⟩ := returned rfl d.2
+  exact same_end run (((r.trans q).trans d.1).trans (profile_run ret (reg.trans base)).1)
 
 end Alias29.U2752.Signer.Scan.Stores
 
