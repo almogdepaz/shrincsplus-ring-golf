@@ -1,0 +1,64 @@
+# Signer HT3 path to the HT2 call
+
+[SignHT3Path.lean](../src/SignHT3Path.lean) proves
+`Alias29.U2752.Signer.Scan.HT3.to_ht2` for the [2,752-byte
+signer](SignerImage2752Run.md). It executes the code from `attached`
+at `0x1b48` through the call instruction at `0x1c84`. The next PC is
+`0x4d18`, with link `0x1c88`. The bound is 5,523 ordinary instructions
+and 5,634 cycles including the divisions. This part makes no HASH call.
+
+## Entry requirements
+
+* Register x2 is `0x18d0`. Memory at 4352 holds the selected row
+  `r < 412`, and `0x1908` holds the initial path cursor `0x710e0`.
+* `Children` describes the saved heap starting at `0x50000`, with
+  32 bytes per node and the root at index 1. Each internal node
+  numbered 2 through 411 has the pointers to children `2i` and
+  `2i+1` as the low and high halves of the word at offset 16.
+* `Table` requires the seven halfwords starting at `0xffb362` to be
+  positive. The image stores 256, 128, 56, 32, 16, 16 and 1 there.
+  The slot at `0xffb360` contains zero. The code uses its address
+  to select the special top edge and never divides by that slot.
+
+## Effects
+
+[SignHT3Select](../src/SignHT3Select.lean) checks the instruction
+words against the image and relates each tested bit and swap to a
+heap node and its sibling. The two ranges use different initial masks.
+
+| Rows | Leaf index | First mask | Ordinary edges | Final cursor |
+| --- | --- | --- | --- | --- |
+| 0–311 | `r + 512` | 256 | 7 | `0x71038` |
+| 312–411 | `r + 100` | 128 | 6 | `0x71050` |
+
+[SignHT3Top](../src/SignHT3Top.lean) copies the opposite top quotient
+from the saved pair at 5008 or 5024 to field 139. Each remaining
+internal edge backs up the cursor by 24 bytes and writes two limbs.
+[SignHT3Walk](../src/SignHT3Walk.lean) reads the modulus, overriding
+it with one on the last internal edge.
+[SignHT3Divide](../src/SignHT3Divide.lean) checks the call to the
+128-by-64 divider and both arithmetic branches. The power-of-two
+branch divides the full label. The other branch divides the low
+120 bits and recombines the quotient with the saved high byte using
+the multiplier 131, high product and carry. The result is specified
+as the pair of machine words `encoded`.
+[SignHT3Strip](../src/SignHT3Strip.lean) proves the loop bound and
+the equations for every written pair in reverse traversal order.
+
+[SignHT3Carry](../src/SignHT3Carry.lean) divides the leaf sibling's
+128-bit label by 55,304. Field 143 gets the quotient and `0x18f0`
+gets the remainder. Field 137 gets the selected leaf's 32-bit nonce.
+The signer saves the cursor, clears `0x18f8`, and passes the word
+from 4320 shifted right by 28 in x11.
+
+`Output` states the final values relative to the entry memory.
+The only possible writes are within `[0x71038, 0x710e0)`, the five
+words of fields 137, 139 and 143 described above, and state slots
+`0x18f0`, `0x18f8` and `0x1908`. This preserves the saved heap.
+`Output.keep` specializes the frame to all retry words and history
+bitmap addresses.
+
+The proof leaves establishment of the saved heap and table to the
+caller. It gives the machine values computed from the supplied labels
+and saved words. Their agreement with the abstract path encoding and
+execution of HT2 are separate obligations.
