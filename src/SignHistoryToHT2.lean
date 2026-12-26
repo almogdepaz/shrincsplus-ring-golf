@@ -15,19 +15,21 @@ set_option maxHeartbeats 1300000
 variable {entry s t u : MachineState} {h : Hash} {n k : ℕ}
   {mark : Mark} {p : Place} {a : BitVec 256} {inv : Invariant} {st : St}
 
+theorem AttachedEntry.heap_frame (hit : AttachedEntry entry h s u n k a p)
+    (x : Word) (lo : 0x50000 ≤ x.toNat) (up : x.toNat < 0x58000) :
+    u.getMem x = s.getMem x := by
+  have bd := And.intro lo up
+  refine (hit.memory x ?_).trans ((reply_frame s a).mem x ?_)
+  · refine ⟨?_,?_⟩
+    · unfold Fields.Outside; omega
+    · simp only [List.mem_cons,List.not_mem_nil,or_false]
+      rintro (rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl) <;> exact absurd bd (by decide)
+  · refine ⟨?_,?_,.inr (by omega)⟩ <;> rintro rfl <;> exact absurd lo (by decide)
+
 theorem AttachedEntry.heap (hit : AttachedEntry entry h s u n k a p)
     (heap : HT3.Children s) : HT3.Children u := by
   intro i hi lt
-  have saved (x : Word) (lo : 0x50000 ≤ x.toNat) (up : x.toNat < 0x58000) :
-      u.getMem x = s.getMem x := by
-    have bd := And.intro lo up
-    refine (hit.memory x ?_).trans ((reply_frame s a).mem x ?_)
-    · refine ⟨?_,?_⟩
-      · unfold Fields.Outside; omega
-      · simp only [List.mem_cons,List.not_mem_nil,or_false]
-        rintro (rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl) <;> exact absurd bd (by decide)
-    · refine ⟨?_,?_,.inr (by omega)⟩ <;> rintro rfl <;> exact absurd lo (by decide)
-  rw [saved _ ?_ ?_]
+  rw [hit.heap_frame _ ?_ ?_]
   · exact heap i hi lt
   all_goals
     rw [HT3.ptr, HT3.word, BitVec.toNat_add, BitVec.toNat_ofNat, show (16 : Word).toNat = 16 by rfl]

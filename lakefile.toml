@@ -3074,6 +3074,7 @@ globs = [
   "SignSaveTop",
   "SignSaveTopCode",
   "SignSaveTopStep",
+  "SignSavedPath",
   "SignSeed2752",
   "SignSelectedSetup",
   "SignSharedLinks",
