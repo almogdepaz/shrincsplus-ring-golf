@@ -2880,6 +2880,7 @@ globs = [
   "SignMenuRun2752",
   "SignNarrow2752",
   "SignNarrowFrame2752",
+  "SignOfferUpperCode",
   "SignOfferZero",
   "SignOfferZeroCalls",
   "SignOfferZeroCode",
