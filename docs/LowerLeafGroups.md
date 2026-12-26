@@ -30,3 +30,18 @@ The stack condition follows from the tree request. The `Loaded`
 predicate retains the trace and group cuts. `LowerCall.run_with_leaves`
 still requires the request, safety of the caller's extra words, count
 table contents and the start and continuation proofs for the search.
+
+## Readback at the first search
+
+[LowerLeafVisit](../src/LowerLeafVisit.lean) locates the execution of
+leaf `f` precisely at group `f / 12`, offset `f % 12`. For every
+`f < LowerLeaf.count l`, `LowerCall.Initial.read` takes `Loaded` and
+`Initial` and recovers the leaf’s seed, tree index, chain execution
+and final dispatch. The nine words starting at `0x80000 + 72*f` in
+the search state equal the corresponding endpoint words in the
+pre-export state of this leaf. For the selected index, the mark buffer
+also agrees with the state immediately after that leaf’s dispatch.
+
+`LowerCall.Loaded.read` permits later reads whenever `Available` holds
+between the leaf return and the read state. Subsequent search steps
+are outside this proof.
