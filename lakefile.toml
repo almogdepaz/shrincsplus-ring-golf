@@ -2778,6 +2778,8 @@ globs = [
   "SiblingWide",
   "SiblingWrap",
   "SignAdaptiveMoment",
+  "SignAttachedLink",
+  "SignAttachedResult",
   "SignAverageExample",
   "SignAverageMoment",
   "SignCounterBranches",
