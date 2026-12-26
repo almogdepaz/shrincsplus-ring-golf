@@ -22,6 +22,7 @@ each completed [frame-3 batch](HT3Loop2752.md) preserves the pending
 lists for frame 2 and returns to seek in batch mode on frame 2. The
 length and aligned pointers of the right list come from the actual
 filter result. This transfer preserves the register and memory facts
-needed for the [last internal batch](HT3Final2752.md). Reaching the
-frame-3 handler with these invariants from the installed state and
-executing the next seek are separate obligations.
+needed for the [last internal batch](HT3Final2752.md). The
+[next seek and both batches](HT3Before2752.md) are proved separately.
+Reaching the frame-3 handler with these invariants from the installed
+state remains to be proved.
