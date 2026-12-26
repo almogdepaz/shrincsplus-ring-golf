@@ -2369,6 +2369,7 @@ globs = [
   "LowerLeafRun",
   "LowerLeafSetup",
   "LowerLeafStore",
+  "LowerLeafTip",
   "LowerLeafVisit",
   "Marks",
   "MaskBill",
