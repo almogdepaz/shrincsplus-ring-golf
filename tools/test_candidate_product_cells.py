@@ -7,6 +7,24 @@ from generators import CandidateProductCells as pcells
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def parse_emitted_raw_rad(defs_txt, q, u):
+    """Parse nested match table `def rawRad{q}_{u} (j k m : ℕ) : ℕ :=` from Defs.lean."""
+    block = defs_txt.split(f"def rawRad{q}_{u} (j k m : ℕ) : ℕ :=", 1)[1].split("\n\n", 1)[0]
+    out = {}
+    cur_j = cur_k = None
+    for raw in block.splitlines():
+        s = raw.strip()
+        if raw.startswith("  | ") and not s.endswith("=> 0"):
+            cur_j = int(s.removeprefix("| ").removesuffix(" =>"))
+        elif raw.startswith("      | ") and not s.endswith("=> 0"):
+            cur_k = int(s.removeprefix("| ").removesuffix(" =>"))
+        elif raw.startswith("          | ") and " => " in s:
+            m_str, v_str = s.removeprefix("| ").split(" => ")
+            if m_str != "_":
+                out[cur_j, cur_k, int(m_str)] = int(v_str, 0)
+    return out
+
+
 class TestCandidateProductCells(unittest.TestCase):
     def test_batch_coverage_and_active_manifest(self):
         # Verify BATCH_SPECS a46..a52 partition all 39 remaining Product cells and loads 7..27.
@@ -103,6 +121,15 @@ class TestCandidateProductCells(unittest.TestCase):
             queried = pcells.discarded_rad_queries(store)
             nz_m_ge_5 = [(k3, v) for k3, v in queried.items() if k3[2] >= 5 and v > 0]
             self.assertGreater(len(nz_m_ge_5), 0, f"expected m >= 5 discarded queries at ({q}, {u})")
+            if (q, u) == (7, 16):
+                self.assertEqual(
+                    sum(1 for (_, _, m), v in emitted.items() if m >= 5 and v > 0), 57
+                )
+                self.assertEqual(store["O_pay"][10, (1, 0, 0, 0, 0)], 28081408057009057532223)
+            elif (q, u) == (8, 16):
+                self.assertEqual(
+                    sum(1 for (_, _, m), v in emitted.items() if m >= 5 and v > 0), 96
+                )
 
             # 1. Every discarded-term query (j, k, m) must match emitted_rad_table(store).
             for k3, exp_val in queried.items():
@@ -120,6 +147,7 @@ class TestCandidateProductCells(unittest.TestCase):
             self.assertIn(f"def radBank{q}_{u} : NatBank :=", defs_txt)
             sample_k3, sample_val = nz_m_ge_5[0]
             self.assertIn(f"| {sample_k3[2]} => 0x{sample_val:x}", defs_txt)
+            self.assertEqual(parse_emitted_raw_rad(defs_txt, q, u), emitted)
 
             # 3. Negative checks: dropping m >= 5 (or even a single m >= 5 entry) MUST fail.
             trunc_m4 = {k3: v for k3, v in emitted.items() if k3[2] <= 4}
