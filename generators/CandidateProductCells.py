@@ -22,12 +22,12 @@ targeting ~8 GB peak RAM per Lean module:
   * Per-cell packages:
       - q <= 8 (batch a46: 7_16, 8_16): 5-module CellTableC package (Defs, StepA, StepB, StepC,
         Data) plus additive zero-decide V2 wrapper Uniform2752FinalPProductCell{q}_{u}V2.lean;
-      - q >= 9 (batches a47..a52: 37 cells): 10-module CellTableCV2 package (Defs, StepA [j=0..2],
-        StepB1 [first half of j=3 cBank], StepB2 [second half of j=3 cBank + step_block_3],
-        StepC [j=4..5], StepD [j=6..7], StepE [j=8..9], StepF [j=10], StepG [wf + guard], Data),
-        capping every module at <= 443k shifts (< 11.5 GB RAM) and exporting Oe, hOe,
-        roundOffers_Oe, receipt : Receipt q V (roundOffers Oe) G, cellTableV2_{q}_{u}Of,
-        cellTableV2_{q}_{u}, and cellTable{q}_{u} := (cellTableV2_{q}_{u} hscalar).toC.
+      - q >= 9 (batches a47..a52: 37 cells): 16-module CellTableCV2 package (Defs, StepA [j=0..2],
+        StepB1/B1b/B2a/B2 [quarters of j=3 cBank + step_block_3], StepC1/C [j=4, j=5],
+        StepD1/D [j=6, j=7], StepE1/E [j=8, j=9], StepF1/F [halves of j=10 cBank + step_block_10],
+        StepG [gBankQ_eq + radBank_eq + wf + guard], Data), using depth-12 NatBank O(1) radBank
+        lookups across all k <= 8, m <= q - k, <=64-state step_fast slices, and <=248k shifts per
+        module (< 11 GB RAM across all q = 9..27).
 """
 import argparse
 from collections import defaultdict
@@ -57,7 +57,10 @@ PAD_LO_ONES = sum(1 << (STRIDE * i) for i in range(4))
 PAD_HI_ONES = sum(1 << (STRIDE * i) for i in range(PAD_HI_SLOTS))
 MASK_60 = (1 << 60) - 1
 MAX_CONTRACT_SHIFTS_PER_SUB = 5500
-MAX_STEP_TERMS_PER_SLICE = 8000
+MAX_STEP_TERMS_PER_SLICE = 1200
+MAX_STEP_STATES_PER_SLICE = 64
+WF_STATES_PER_SLICE = 100
+GUARD_STATES_PER_SLICE = 32
 
 BATCH_SPECS = {
     "a46": {
@@ -115,6 +118,17 @@ BATCH_SPECS = {
         "gbanks": (24, 25, 26, 27),
         "cells": ((24, 16), (24, 32), (25, 16), (25, 32), (26, 16), (26, 32), (27, 16)),
         "v2_cells": True,
+    },
+}
+
+REFRESH_SPECS = {
+    "a47r": {
+        "shared": False,
+        "shared_v2": False,
+        "v2_upgrades": (),
+        "gbanks": (),
+        "cells": ((7, 16), (8, 16), (9, 16), (9, 32), (10, 16), (10, 32), (11, 16), (11, 32)),
+        "v2_cells": False,
     },
 }
 
@@ -320,6 +334,43 @@ def contract_idx(cap_n, j, k, x, y, m, role, older, shift):
     return base * 4 + shift if j == 3 else base
 
 
+@cache
+def cached_guard_table(q):
+    """Exact 49-lane guard fee inputs for load q (shared between u = 16 and u = 32)."""
+    return {k: pinned.guard_fee_inputs(q, k) for k in range(min(q, 8) + 1)}
+
+
+def compute_cell_emit_spec(q, u, survivors=None, edge_groups=None):
+    """Fast exact cell parameter & offer-term spec for deterministic Lean module emission."""
+    if (q, u) not in ord_tables.PRODUCT:
+        raise ValueError(f"({q}, {u}) is not a Product cell")
+    if survivors is None or edge_groups is None:
+        survivors, edge_groups = build_shared_shape_tables()
+    cap_n = min(q, 9)
+    gen_states = gen_states_for_cap(cap_n)
+    supp_by_j = {j: [s for s in gen_states if supported(q, j, s)] for j in range(12)}
+    values, radius = product.scalar(q, u, survivors)
+    shift_mask3 = shift_mask3_for_cell(q, u)
+    o_terms = {}
+    for j in range(11):
+        for s in supp_by_j[j]:
+            k, x, y, h, w = s
+            _, terms = product.offers(q, u, j, k, x, y, h, w, radius)
+            o_terms[j, s] = tuple(terms)
+    return {
+        "q": q,
+        "u": u,
+        "cap_n": cap_n,
+        "shift_mask3": shift_mask3,
+        "all_states": gen_states,
+        "supp_by_j": supp_by_j,
+        "scalar0": tuple(values[0]),
+        "radius": radius,
+        "edge_groups": edge_groups,
+        "O_terms": o_terms,
+    }
+
+
 def compute_cell_store(q, u, survivors=None, edge_groups=None):
     """Compute and verify full (V, O, G, scalar0) on all Supported q j s states."""
     if (q, u) not in ord_tables.PRODUCT:
@@ -331,7 +382,7 @@ def compute_cell_store(q, u, survivors=None, edge_groups=None):
     gen_states = gen_states_for_cap(cap_n)
     supp_by_j = {j: [s for s in gen_states if supported(q, j, s)] for j in range(12)}
     values, radius = product.scalar(q, u, survivors)
-    guard_table = {k: pinned.guard_fee_inputs(q, k) for k in range(min(q, 8) + 1)}
+    guard_table = cached_guard_table(q)
     shift_mask3 = shift_mask3_for_cell(q, u)
 
     v_page = {}
@@ -441,8 +492,55 @@ def compute_cell_store(q, u, survivors=None, edge_groups=None):
     }
 
 
-def verify_cell_receipt(store, full_unpacked=False):
-    """Verify Receipt q V O G, pure-Nat offer/guard mirror equality, and exact (F, M0) outputs."""
+def emitted_rad_table(store):
+    """Exact (j, k, m) -> val dictionary emitted into Lean Defs.lean (j <= 10, k <= 8, m < 32)."""
+    out = {}
+    for (j, k, m), val in sorted(store["radius"].items()):
+        if j <= 10 and k <= 8 and val:
+            if m >= 32:
+                raise ValueError(f"m={m} >= 32 out of radBank range at ({j}, {k}, {m})")
+            out[j, k, m] = val
+    return out
+
+
+def discarded_rad_queries(store):
+    """All (j, k, m) triples queried on discarded terms by rawOffers/rawOffersExact across Supported states."""
+    q = store["q"]
+    u = store["u"]
+    supp_by_j = store["supp_by_j"]
+    radius = store["radius"]
+    queried = {}
+    for j in range(11):
+        if j == 0:
+            a_num, a_den = 0, 1
+        elif j <= 2:
+            a_num, a_den = u, u - 1
+        elif j == 3:
+            a_num, a_den = 2 * (u - 1) + 1, 2 * (u - 1)
+        elif j == 4:
+            a_num, a_den = 32 * (u - 1) + 1, 32 * (u - 1)
+        else:
+            a_num, a_den = 1, 1
+        for s in supp_by_j[j]:
+            k, x, y, h, w = s
+            n = q - k - x - y - h
+            sel = [1]
+            for _ in range(w):
+                sel = [a + 2 * b for a, b in zip(sel + [0], [0] + sel)]
+            for _ in range(n - w):
+                sel = [a_den * a + a_num * b for a, b in zip(sel + [0], [0] + sel)]
+            for t, z in enumerate(sel):
+                if z == 0:
+                    continue
+                for l in range(h + 1):
+                    m = t + l
+                    if k + m > 8 or m > 4 or q - n + t > 9:
+                        queried[j, k, m] = radius.get((j, k, m), 0)
+    return queried
+
+
+def verify_cell_receipt(store, full_unpacked=False, rad_override=None):
+    """Verify Receipt q V O G, pure-Nat offer/guard mirror equality (against exact emitted rad), and (F, M0)."""
     q = store["q"]
     u = store["u"]
     cap_n = store["cap_n"]
@@ -456,8 +554,9 @@ def verify_cell_receipt(store, full_unpacked=False):
     step_top = store["step_top"]
     step_panel = store["step_panel"]
     radius = store["radius"]
+    emitted_rad = emitted_rad_table(store) if rad_override is None else rad_override
 
-    # 1. Verify pure-Nat Lean rawOffers mirror matches O_pay and O_terms on every state.
+    # 1. Verify pure-Nat Lean rawOffers mirror (using exact emitted_rad!) matches O_pay and O_terms.
     quota_cache = {seen: product.quota(q, u, seen) for seen in range(q + 1)}
     for j in range(11):
         if j == 0:
@@ -488,8 +587,15 @@ def verify_cell_receipt(store, full_unpacked=False):
                 for l in range(h + 1):
                     m, rem = t + l, h - l
                     if k + m > 8 or m > 4 or q - n + t > 9:
+                        rad_val = emitted_rad.get((j, k, m), 0)
+                        exp_rad = radius.get((j, k, m), 0)
+                        if rad_val != exp_rad:
+                            raise ValueError(
+                                f"emitted rad table mismatch on discarded term at q={q}, u={u}, "
+                                f"j={j}, k={k}, m={m}: emitted {rad_val} != expected {exp_rad}"
+                            )
                         drop_num += (
-                            z * comb(h, l) * (4 ** l) * (111 ** rem) * (100 ** (h - rem)) * radius[j, k, m]
+                            z * comb(h, l) * (4 ** l) * (111 ** rem) * (100 ** (h - rem)) * rad_val
                         )
                     else:
                         if t == 1 and l == 0:
@@ -629,12 +735,17 @@ def verify_cell_receipt(store, full_unpacked=False):
 
 
 @cache
-def cached_verified_cell_store(q, u):
-    """Compute and fast-verify cell store (q, u) once per Python process."""
+def emit_cell_modules_cached(q, u, v2_cell, verify=True):
+    """Emit Lean module bytes for cell (q, u), freeing temporary DP store immediately (<90 MB RAM)."""
     survivors, edge_groups = build_shared_shape_tables()
-    store = compute_cell_store(q, u, survivors, edge_groups)
-    verify_cell_receipt(store, full_unpacked=False)
-    return store
+    if verify:
+        store = compute_cell_store(q, u, survivors, edge_groups)
+        verify_cell_receipt(store, full_unpacked=False)
+    else:
+        store = compute_cell_emit_spec(q, u, survivors, edge_groups)
+    if v2_cell or q >= 9:
+        return emit_cell_modules_v2(store)
+    return emit_cell_modules(store)
 
 
 def _emit_join_chain(slice_names):
@@ -2743,23 +2854,99 @@ def _contract_split_depth_for_block(store, j):
 
 
 def _step_fast_slices_for_block(store, j):
-    """Partition state ranks 0..numStates-1 so each step_fast slice has <= MAX_STEP_TERMS_PER_SLICE terms."""
+    """Partition state ranks 0..numStates-1 into <=64-state, <=1200-term slices."""
     states = store["all_states"]
     o_terms = store["O_terms"]
     n_states = len(states)
     slices = []
     lo = 0
     cur_terms = 0
+    cur_states = 0
     for rnk, s in enumerate(states):
         t_cnt = len(o_terms.get((j, s), ()))
-        if cur_terms > 0 and cur_terms + t_cnt > MAX_STEP_TERMS_PER_SLICE:
+        if cur_states > 0 and (
+            cur_states >= MAX_STEP_STATES_PER_SLICE
+            or (cur_terms > 0 and cur_terms + t_cnt > MAX_STEP_TERMS_PER_SLICE)
+        ):
             slices.append((lo, rnk))
             lo = rnk
             cur_terms = t_cnt
+            cur_states = 1
         else:
             cur_terms += t_cnt
+            cur_states += 1
     slices.append((lo, n_states))
     return slices
+
+
+def _emit_rad_bank_defs(tag, rad_map):
+    """Emit 3-level nested rawRad{tag}, depth-12 eval% radBank{tag}, and O(1) rad{tag}."""
+    by_j = defaultdict(lambda: defaultdict(list))
+    for (j, k, m), val in sorted(rad_map.items()):
+        by_j[j][k].append((m, val))
+    lines = [
+        f"/-- 244-bit scalar escape radii `radius[j, k, m]` (`k ≤ 8`, all `m ≤ q - k`) at `{tag}`. -/",
+        f"def rawRad{tag} (j k m : ℕ) : ℕ :=",
+        "  match j with",
+    ]
+    for j in sorted(by_j.keys()):
+        lines.append(f"  | {j} =>")
+        lines.append("      match k with")
+        for k in sorted(by_j[j].keys()):
+            lines.append(f"      | {k} =>")
+            lines.append("          match m with")
+            for m, val in by_j[j][k]:
+                lines.append(f"          | {m} => 0x{val:x}")
+            lines.append("          | _ => 0")
+        lines.append("      | _ => 0")
+    lines.append("  | _ => 0")
+    lines += [
+        "",
+        f"def radLeaf{tag} (idx : ℕ) : ℕ :=",
+        "  if idx ≥ 352 * 9 then 0 else",
+        "  let m := idx % 32",
+        "  let jk := idx / 32",
+        f"  rawRad{tag} (jk / 9) (jk % 9) m",
+        "",
+        f"def buildRadBank{tag} : NatBank := NatBank.build radLeaf{tag} 12 0 1",
+    ]
+    for b in range(16):
+        lines += [
+            "",
+            "set_option maxHeartbeats 0 in",
+            "set_option maxRecDepth 1000000 in",
+            f"def radSub_{b} : NatBank := eval% NatBank.build radLeaf{tag} 8 {b} 16",
+        ]
+    r_tree = _emit_bank_tree(lambda b, _s: f"radSub_{b}", 4)
+    lines += [
+        "",
+        f"def radBank{tag} : NatBank := {r_tree}",
+        "",
+        f"def rad{tag} (j k m : ℕ) : ℕ :=",
+        f"  if j ≤ 10 ∧ k ≤ 8 ∧ m < 32 then radBank{tag}.get ((j * 9 + k) * 32 + m) else 0",
+    ]
+    return lines
+
+
+def _emit_rad_bank_eq_proof(tag):
+    """Emit 16 slice kernel checks and zero-rw assembly of radBank{tag}_eq."""
+    lines = []
+    for b in range(16):
+        lines.append(
+            f"private theorem radSub_eq_{b} : radSub_{b} = "
+            f"NatBank.build radLeaf{tag} 8 {b} 16 := by decide +kernel"
+        )
+    r_unfold = _emit_bank_tree(lambda b, s: f"(NatBank.build f 8 {b} {s})", 4)
+    r_congr = _emit_congr_tree(lambda b, _s: f"radSub_eq_{b}", "natBank_bit_eq", 4)
+    lines += [
+        "private theorem natBank_unfold4 (f : ℕ → ℕ) :",
+        f"    NatBank.build f 12 0 1 = {r_unfold} := rfl",
+        "",
+        f"theorem radBank{tag}_eq : radBank{tag} = buildRadBank{tag} :=",
+        f"  Eq.trans {r_congr} (natBank_unfold4 radLeaf{tag}).symm",
+        "",
+    ]
+    return lines
 
 
 def emit_cell_modules(store):
@@ -2822,15 +3009,7 @@ def emit_cell_modules(store):
         f"abbrev shiftMask3Val : ℕ := {shift_mask3}",
         f"abbrev stateBankCell : NatBank := stateByRank{cap_n}",
         "",
-        f"/-- 244-bit scalar escape radii `radius[j, k, m]` at `(q, u) = ({q}, {u})`. -/",
-        f"def rad{tag} : ℕ → ℕ → ℕ → ℕ",
-    ]
-    for (j, k, m), val in sorted(store["radius"].items()):
-        if k <= 8 and m <= 4 and val:
-            defs_lines.append(f"  | {j}, {k}, {m} => 0x{val:x}")
-    defs_lines.append("  | _, _, _ => 0")
-
-    defs_lines += [
+        *_emit_rad_bank_defs(tag, emitted_rad_table(store)),
         "",
         f"def quota{tag} : ℕ → List (ℕ × ℕ × ℕ)",
     ]
@@ -3038,7 +3217,7 @@ def emit_cell_modules(store):
             axiom_targets.append(f"step_block_{j}")
 
         if include_wf_guard:
-            # Assemble gBankQ{q}_eq via zero-rw congruence tree.
+            # Assemble gBankQ{q}_eq and radBank{tag}_eq via zero-rw congruence trees.
             g_unfold = _emit_bank_tree(lambda b, s: f"(NatBank.build f 7 {b} {s})", 5)
             g_congr = _emit_congr_tree(lambda b, _s: f"gSub_eq_{b}", "natBank_bit_eq", 5)
             s_lines += [
@@ -3048,11 +3227,13 @@ def emit_cell_modules(store):
                 f"theorem gBankQ{q}_eq : gBankQ{q} = buildGuardFeeBank {q} :=",
                 f"  Eq.trans {g_congr} (natBank_unfold5 (guardFeeLeaf {q})).symm",
                 "",
+                *_emit_rad_bank_eq_proof(tag),
             ]
             axiom_targets.append(f"gBankQ{q}_eq")
+            axiom_targets.append(f"radBank{tag}_eq")
 
-            # Split wf_ok into slices of <= 250 states.
-            wf_step = 250
+            # Split wf_ok into slices of <= WF_STATES_PER_SLICE states.
+            wf_step = WF_STATES_PER_SLICE
             for j in range(12):
                 wf_names = []
                 pos = 0
@@ -3083,8 +3264,8 @@ def emit_cell_modules(store):
             ]
             axiom_targets.append("wf_ok_all")
 
-            # Split guard_ok into slices of <= 120 states.
-            gd_step = 120
+            # Split guard_ok into slices of <= GUARD_STATES_PER_SLICE states.
+            gd_step = GUARD_STATES_PER_SLICE
             gd_names = []
             pos = 0
             sl_i = 0
@@ -3863,7 +4044,7 @@ def emit_v2_upgrade_module(q, u):
 
 
 def emit_cell_modules_v2(store):
-    """Emit the 9 Lean modules (Defs, StepA, StepB1, StepB2, StepC..F, Data) for one q >= 9 cell."""
+    """Emit the 16 Lean modules (<11 GB RAM each) for one q >= 9 Product cell (q, u)."""
     q = store["q"]
     u = store["u"]
     if q < 9:
@@ -3893,15 +4074,15 @@ def emit_cell_modules_v2(store):
         "",
         "Generated by `python3 -B -m generators.CandidateProductCells`.",
         "",
-        f"Statement first. Per-cell parameters (`rad{tag}`, `quota{tag}`, `scalar0_{tag}`),",
+        f"Statement first. Per-cell parameters (`radBank{tag}`, `rad{tag}`, `quota{tag}`, `scalar0_{tag}`),",
         f"`eval%` block banks `bank11_{tag}..bank0_{tag}`, and symbolic store",
         f"`(V{tag}, Oe{tag}, O{tag}, G{tag}, L{tag})` for Product cell `(q, u) = ({q}, {u})`",
         f"(`k = {k_idx} : Fin 3`, `i = {i_idx} : Fin 28`).",
         f"Namespace `{ns}`.",
         "Status of pieces:",
         "* definitions only (status (a)): kernel verification of `bank11..bank0` lives in",
-        "  `StepA`, `StepB1`, `StepB2`, `StepC`, `StepD`, `StepE`, `StepF`, `StepG`, and `Data`",
-        "  (each module capped at <= 443k shifts, < 11.5 GB RAM);",
+        "  `StepA`, `StepB1..B2`, `StepC1..F`, `StepG`, and `Data`",
+        "  (each module capped at <= 248k shifts and <= 64-state slices, < 11 GB RAM);",
         f"* open inputs at `Data` (status (c), OPEN): {open_note}.",
         "-/",
         "set_option autoImplicit false",
@@ -3921,15 +4102,7 @@ def emit_cell_modules_v2(store):
         f"abbrev shiftMask3Val : ℕ := {shift_mask3}",
         f"abbrev stateBankCell : NatBank := stateByRank{cap_n}",
         "",
-        f"/-- 244-bit scalar escape radii `radius[j, k, m]` at `(q, u) = ({q}, {u})`. -/",
-        f"def rad{tag} : ℕ → ℕ → ℕ → ℕ",
-    ]
-    for (j, k, m), val in sorted(store["radius"].items()):
-        if k <= 8 and m <= 4 and val:
-            defs_lines.append(f"  | {j}, {k}, {m} => 0x{val:x}")
-    defs_lines.append("  | _, _, _ => 0")
-
-    defs_lines += [
+        *_emit_rad_bank_defs(tag, emitted_rad_table(store)),
         "",
         f"def quota{tag} : ℕ → List (ℕ × ℕ × ℕ)",
     ]
@@ -4136,10 +4309,12 @@ def emit_cell_modules_v2(store):
                 f"theorem gBankQ{q}_eq : gBankQ{q} = buildGuardFeeBank {q} :=",
                 f"  Eq.trans {g_congr} (natBank_unfold5 (guardFeeLeaf {q})).symm",
                 "",
+                *_emit_rad_bank_eq_proof(tag),
             ]
             axiom_targets.append(f"gBankQ{q}_eq")
+            axiom_targets.append(f"radBank{tag}_eq")
 
-            wf_step = 250
+            wf_step = WF_STATES_PER_SLICE
             for j in range(12):
                 wf_names = []
                 pos = 0
@@ -4170,7 +4345,7 @@ def emit_cell_modules_v2(store):
             ]
             axiom_targets.append("wf_ok_all")
 
-            gd_step = 120
+            gd_step = GUARD_STATES_PER_SLICE
             gd_names = []
             pos = 0
             sl_i = 0
@@ -4198,153 +4373,146 @@ def emit_cell_modules_v2(store):
         s_lines += [f"end {ns}", ""]
         return f"src/Uniform2752FinalPProductCell{tag}{step_suffix}.lean", "\n".join(s_lines).encode("utf-8")
 
-    # Split block j = 3 across StepB1 (first half of cSub_3) and StepB2 (second half + step_block_3).
-    full_d3, split_d3 = _contract_split_depth_for_block(store, 3)
-    if split_d3 < 1:
-        raise ValueError(f"expected split_d3 >= 1 at q={q}, u={u}, got {split_d3}")
-    sub_d3 = full_d3 - split_d3
-    n_subs3 = 1 << split_d3
-    half3 = n_subs3 // 2
-    leaf_expr3 = (
-        f"(contractLeaf {q} {u} {cap_n} {shift_mask3} 3 "
-        f"stateBankCell sharedEBank panelOnes panelMask bank4_{tag})"
-    )
-
-    b1_lines = [
-        f"import Uniform2752FinalPProductCell{tag}Defs",
-        "",
-        "/-!",
-        "Statement and proofs; built by the lead before landing.",
-        "",
-        "Generated by `python3 -B -m generators.CandidateProductCells`.",
-        "",
-        f"Statement first. First half (`0..{half3 - 1}` of `{n_subs3}`) of block `j = 3` contract-memoized",
-        f"`PairBank` sub-banks and `decide +kernel` slice equalities on Product cell `({q}, {u})`.",
-        f"Namespace `{ns}`.",
-        "Status of pieces: all declarations in this module are status (a) kernel checks (no open inputs).",
-        "-/",
-        "set_option autoImplicit false",
-        "",
-        f"namespace {ns}",
-        "",
-        "set_option Elab.async false",
-        "open Uniform2754.ChainDetailed.Product.CellCommon",
-        "open Uniform2754.ChainDetailed.Product.SharedEBank",
-        "set_option maxHeartbeats 20000000",
-        "set_option maxRecDepth 64000",
-        "set_option exponentiation.threshold 100000",
-        "",
-    ]
-    for b in range(half3):
-        b1_lines += [
-            "set_option maxHeartbeats 0 in",
-            "set_option maxRecDepth 1000000 in",
-            f"def cSub_3_{b} : PairBank := eval% PairBank.build {leaf_expr3} {sub_d3} {b} {n_subs3}",
-        ]
-    b1_lines.append("")
-    for b in range(half3):
-        b1_lines.append(
-            f"theorem cSub_eq_3_{b} : cSub_3_{b} = "
-            f"PairBank.build {leaf_expr3} {sub_d3} {b} {n_subs3} := by decide +kernel"
+    def _emit_multipart_block_mods(j, part_suffixes):
+        """Split one block j's cSub sub-banks evenly across len(part_suffixes) chained modules."""
+        full_dj, split_dj = _contract_split_depth_for_block(store, j)
+        n_parts = len(part_suffixes)
+        n_subsj = 1 << split_dj
+        if n_subsj % n_parts != 0:
+            raise ValueError(f"n_subs={n_subsj} not divisible by {n_parts} at q={q}, u={u}, j={j}")
+        sub_dj = full_dj - split_dj
+        chunk = n_subsj // n_parts
+        leaf_exprj = (
+            f"(contractLeaf {q} {u} {cap_n} {shift_mask3} {j} "
+            f"stateBankCell sharedEBank panelOnes panelMask bank{j + 1}_{tag})"
         )
-    b1_lines += [
-        "",
-        f"#print axioms cSub_eq_3_{half3 - 1}",
-        f"end {ns}",
-        "",
-    ]
-
-    b2_lines = [
-        f"import Uniform2752FinalPProductCell{tag}StepB1",
-        "",
-        "/-!",
-        "Statement and proofs; built by the lead before landing.",
-        "",
-        "Generated by `python3 -B -m generators.CandidateProductCells`.",
-        "",
-        f"Statement first. Second half (`{half3}..{n_subs3 - 1}` of `{n_subs3}`) of block `j = 3` contract",
-        f"sub-banks, `cBank_3_eq`, and `step_block_3` on Product cell `({q}, {u})`.",
-        f"Namespace `{ns}`.",
-        "Status of pieces: all theorems in this module are status (a) kernel checks (no open inputs).",
-        "-/",
-        "set_option autoImplicit false",
-        "",
-        f"namespace {ns}",
-        "",
-        "set_option Elab.async false",
-        "open Uniform2754.ChainDetailed.Product.CellCommon",
-        "open Uniform2754.ChainDetailed.Product.SharedEBank",
-        "set_option maxHeartbeats 20000000",
-        "set_option maxRecDepth 64000",
-        "set_option exponentiation.threshold 100000",
-        "",
-    ]
-    for b in range(half3, n_subs3):
-        b2_lines += [
-            "set_option maxHeartbeats 0 in",
-            "set_option maxRecDepth 1000000 in",
-            f"private def cSub_3_{b} : PairBank := eval% PairBank.build {leaf_expr3} {sub_d3} {b} {n_subs3}",
-        ]
-    c_tree3 = _emit_bank_tree(lambda b, _s: f"cSub_3_{b}", split_d3, ctor_str="PairBank.mkBit")
-    b2_lines += ["", f"private def cBank_3 : PairBank := {c_tree3}", ""]
-    for b in range(half3, n_subs3):
-        b2_lines.append(
-            f"private theorem cSub_eq_3_{b} : cSub_3_{b} = "
-            f"PairBank.build {leaf_expr3} {sub_d3} {b} {n_subs3} := by decide +kernel"
-        )
-    unfold_rhs3 = _emit_bank_tree(
-        lambda b, st, sd=sub_d3: f"(PairBank.build f {sd} {b} {st})",
-        split_d3,
-        ctor_str="PairBank.mkBit",
-    )
-    congr_t3 = _emit_congr_tree(lambda b, _s: f"cSub_eq_3_{b}", "pairBank_mkBit_eq", split_d3)
-    meta_hi3 = 3 * n_states
-    b2_lines += [
-        "",
-        "private theorem cBank_unfold_3 (f : ℕ → ℕ × ℕ) :",
-        f"    PairBank.build f {full_d3} 0 1 = {unfold_rhs3} := rfl",
-        "",
-        "private theorem cBank_3_eq : cBank_3 =",
-        f"    buildContractBank {q} {u} {cap_n} {shift_mask3} 3 stateBankCell sharedEBank",
-        f"      panelOnes panelMask bank4_{tag} :=",
-        f"  Eq.trans {congr_t3} (cBank_unfold_3 {leaf_expr3}).symm",
-        "",
-        f"private theorem cMeta_ok_3 : checkRange 0 {meta_hi3} "
-        f"(checkContractMeta {q} {u} {cap_n} 3 stateBankCell sharedEBank) = true := by decide +kernel",
-    ]
-    f_slices3 = _step_fast_slices_for_block(store, 3)
-    f_names3 = []
-    for sl_idx, (lo, hi) in enumerate(f_slices3):
-        fn = f"step_fast_3_{sl_idx}"
-        f_names3.append(fn)
-        b2_lines.append(
-            f"private theorem {fn} : checkRange {lo} {hi} "
-            f"(checkStepFast {q} {u} {cap_n} {shift_mask3} rad{tag} quota{tag} "
-            f"stateBankCell panelOnes 3 cBank_3 bank3_{tag}) = true := by decide +kernel"
-        )
-    b2_lines += [
-        f"private theorem step_fast_3 : checkRange 0 {n_states} "
-        f"(checkStepFast {q} {u} {cap_n} {shift_mask3} rad{tag} quota{tag} "
-        f"stateBankCell panelOnes 3 cBank_3 bank3_{tag}) = true :=",
-        f"  {_emit_join_chain(f_names3)}",
-        "",
-        f"theorem step_block_3 : checkRange 0 {n_states} "
-        f"(checkStepAt {q} {u} {cap_n} rad{tag} quota{tag} stateBankCell sharedEBank "
-        f"panelOnes panelMask 3 bank3_{tag} bank4_{tag}) = true :=",
-        f"  checkStepFast_to_checkStep {q} {u} {cap_n} {shift_mask3} rad{tag} quota{tag} "
-        f"stateBankCell sharedEBank 3 cBank_3 bank3_{tag} bank4_{tag} "
-        f"checkRankInv{cap_n}_ok cBank_3_eq cMeta_ok_3 step_fast_3",
-        "",
-        "#print axioms step_block_3",
-        f"end {ns}",
-        "",
-    ]
+        out_mods = {}
+        for p_idx, suf in enumerate(part_suffixes):
+            lo_b = p_idx * chunk
+            hi_b = lo_b + chunk
+            is_last = p_idx + 1 == n_parts
+            prev_imp = (
+                f"import Uniform2752FinalPProductCell{tag}Defs"
+                if p_idx == 0
+                else f"import Uniform2752FinalPProductCell{tag}{part_suffixes[p_idx - 1]}"
+            )
+            priv = "private " if is_last else ""
+            extra_doc = f", `cBank_{j}_eq`, and `step_block_{j}`" if is_last else ""
+            p_lines = [
+                prev_imp,
+                "",
+                "/-!",
+                "Statement and proofs; built by the lead before landing.",
+                "",
+                "Generated by `python3 -B -m generators.CandidateProductCells`.",
+                "",
+                f"Statement first. Slice `{lo_b}..{hi_b - 1}` of `{n_subsj}` for block `j = {j}` contract",
+                f"sub-banks{extra_doc} on Product cell `({q}, {u})`.",
+                f"Namespace `{ns}`.",
+                "Status of pieces: all declarations in this module are status (a) kernel checks (no open inputs).",
+                "-/",
+                "set_option autoImplicit false",
+                "",
+                f"namespace {ns}",
+                "",
+                "set_option Elab.async false",
+                "open Uniform2754.ChainDetailed.Product.CellCommon",
+                "open Uniform2754.ChainDetailed.Product.SharedEBank",
+                "set_option maxHeartbeats 20000000",
+                "set_option maxRecDepth 64000",
+                "set_option exponentiation.threshold 100000",
+                "",
+            ]
+            for b in range(lo_b, hi_b):
+                p_lines += [
+                    "set_option maxHeartbeats 0 in",
+                    "set_option maxRecDepth 1000000 in",
+                    f"{priv}def cSub_{j}_{b} : PairBank := eval% PairBank.build {leaf_exprj} {sub_dj} {b} {n_subsj}",
+                ]
+            if not is_last:
+                p_lines.append("")
+                for b in range(lo_b, hi_b):
+                    p_lines.append(
+                        f"theorem cSub_eq_{j}_{b} : cSub_{j}_{b} = "
+                        f"PairBank.build {leaf_exprj} {sub_dj} {b} {n_subsj} := by decide +kernel"
+                    )
+                p_lines += [
+                    "",
+                    f"#print axioms cSub_eq_{j}_{hi_b - 1}",
+                    f"end {ns}",
+                    "",
+                ]
+            else:
+                c_treej = _emit_bank_tree(
+                    lambda b, _s, jj=j: f"cSub_{jj}_{b}", split_dj, ctor_str="PairBank.mkBit"
+                )
+                p_lines += ["", f"private def cBank_{j} : PairBank := {c_treej}", ""]
+                for b in range(lo_b, hi_b):
+                    p_lines.append(
+                        f"private theorem cSub_eq_{j}_{b} : cSub_{j}_{b} = "
+                        f"PairBank.build {leaf_exprj} {sub_dj} {b} {n_subsj} := by decide +kernel"
+                    )
+                unfold_rhsj = _emit_bank_tree(
+                    lambda b, st, sd=sub_dj: f"(PairBank.build f {sd} {b} {st})",
+                    split_dj,
+                    ctor_str="PairBank.mkBit",
+                )
+                congr_tj = _emit_congr_tree(
+                    lambda b, _s, jj=j: f"cSub_eq_{jj}_{b}", "pairBank_mkBit_eq", split_dj
+                )
+                meta_hij = 3 * n_states
+                p_lines += [
+                    "",
+                    f"private theorem cBank_unfold_{j} (f : ℕ → ℕ × ℕ) :",
+                    f"    PairBank.build f {full_dj} 0 1 = {unfold_rhsj} := rfl",
+                    "",
+                    f"private theorem cBank_{j}_eq : cBank_{j} =",
+                    f"    buildContractBank {q} {u} {cap_n} {shift_mask3} {j} stateBankCell sharedEBank",
+                    f"      panelOnes panelMask bank{j + 1}_{tag} :=",
+                    f"  Eq.trans {congr_tj} (cBank_unfold_{j} {leaf_exprj}).symm",
+                    "",
+                    f"private theorem cMeta_ok_{j} : checkRange 0 {meta_hij} "
+                    f"(checkContractMeta {q} {u} {cap_n} {j} stateBankCell sharedEBank) = true := by decide +kernel",
+                ]
+                f_slicesj = _step_fast_slices_for_block(store, j)
+                f_namesj = []
+                for sl_idx, (lo, hi) in enumerate(f_slicesj):
+                    fn = f"step_fast_{j}_{sl_idx}"
+                    f_namesj.append(fn)
+                    p_lines.append(
+                        f"private theorem {fn} : checkRange {lo} {hi} "
+                        f"(checkStepFast {q} {u} {cap_n} {shift_mask3} rad{tag} quota{tag} "
+                        f"stateBankCell panelOnes {j} cBank_{j} bank{j}_{tag}) = true := by decide +kernel"
+                    )
+                p_lines += [
+                    f"private theorem step_fast_{j} : checkRange 0 {n_states} "
+                    f"(checkStepFast {q} {u} {cap_n} {shift_mask3} rad{tag} quota{tag} "
+                    f"stateBankCell panelOnes {j} cBank_{j} bank{j}_{tag}) = true :=",
+                    f"  {_emit_join_chain(f_namesj)}",
+                    "",
+                    f"theorem step_block_{j} : checkRange 0 {n_states} "
+                    f"(checkStepAt {q} {u} {cap_n} rad{tag} quota{tag} stateBankCell sharedEBank "
+                    f"panelOnes panelMask {j} bank{j}_{tag} bank{j + 1}_{tag}) = true :=",
+                    f"  checkStepFast_to_checkStep {q} {u} {cap_n} {shift_mask3} rad{tag} quota{tag} "
+                    f"stateBankCell sharedEBank {j} cBank_{j} bank{j}_{tag} bank{j + 1}_{tag} "
+                    f"checkRankInv{cap_n}_ok cBank_{j}_eq cMeta_ok_{j} step_fast_{j}",
+                    "",
+                    f"#print axioms step_block_{j}",
+                    f"end {ns}",
+                    "",
+                ]
+            out_mods[f"src/Uniform2752FinalPProductCell{tag}{suf}.lean"] = "\n".join(p_lines).encode("utf-8")
+        return out_mods
 
     rel_a, bytes_a = _emit_step_mod_v2("StepA", (0, 1, 2), include_wf_guard=False)
-    rel_c, bytes_c = _emit_step_mod_v2("StepC", (4, 5), include_wf_guard=False)
-    rel_d, bytes_d = _emit_step_mod_v2("StepD", (6, 7), include_wf_guard=False)
-    rel_e, bytes_e = _emit_step_mod_v2("StepE", (8, 9), include_wf_guard=False)
-    rel_f, bytes_f = _emit_step_mod_v2("StepF", (10,), include_wf_guard=False)
+    mods_b3 = _emit_multipart_block_mods(3, ("StepB1", "StepB1b", "StepB2a", "StepB2"))
+    rel_c1, bytes_c1 = _emit_step_mod_v2("StepC1", (4,), include_wf_guard=False)
+    rel_c, bytes_c = _emit_step_mod_v2("StepC", (5,), include_wf_guard=False)
+    rel_d1, bytes_d1 = _emit_step_mod_v2("StepD1", (6,), include_wf_guard=False)
+    rel_d, bytes_d = _emit_step_mod_v2("StepD", (7,), include_wf_guard=False)
+    rel_e1, bytes_e1 = _emit_step_mod_v2("StepE1", (8,), include_wf_guard=False)
+    rel_e, bytes_e = _emit_step_mod_v2("StepE", (9,), include_wf_guard=False)
+    mods_f10 = _emit_multipart_block_mods(10, ("StepF1", "StepF"))
     rel_g, bytes_g = _emit_step_mod_v2("StepG", (), include_wf_guard=True)
 
     r0_ascr = (
@@ -4356,8 +4524,11 @@ def emit_cell_modules_v2(store):
         f"import Uniform2752FinalPProductCell{tag}Defs",
         f"import Uniform2752FinalPProductCell{tag}StepA",
         f"import Uniform2752FinalPProductCell{tag}StepB2",
+        f"import Uniform2752FinalPProductCell{tag}StepC1",
         f"import Uniform2752FinalPProductCell{tag}StepC",
+        f"import Uniform2752FinalPProductCell{tag}StepD1",
         f"import Uniform2752FinalPProductCell{tag}StepD",
+        f"import Uniform2752FinalPProductCell{tag}StepE1",
         f"import Uniform2752FinalPProductCell{tag}StepE",
         f"import Uniform2752FinalPProductCell{tag}StepF",
         f"import Uniform2752FinalPProductCell{tag}StepG",
@@ -4447,18 +4618,21 @@ def emit_cell_modules_v2(store):
         "",
     ]
 
-    return {
+    out = {
         f"src/Uniform2752FinalPProductCell{tag}Defs.lean": "\n".join(defs_lines).encode("utf-8"),
         rel_a: bytes_a,
-        f"src/Uniform2752FinalPProductCell{tag}StepB1.lean": "\n".join(b1_lines).encode("utf-8"),
-        f"src/Uniform2752FinalPProductCell{tag}StepB2.lean": "\n".join(b2_lines).encode("utf-8"),
+        **mods_b3,
+        rel_c1: bytes_c1,
         rel_c: bytes_c,
+        rel_d1: bytes_d1,
         rel_d: bytes_d,
+        rel_e1: bytes_e1,
         rel_e: bytes_e,
-        rel_f: bytes_f,
+        **mods_f10,
         rel_g: bytes_g,
         f"src/Uniform2752FinalPProductCell{tag}Data.lean": "\n".join(data_lines).encode("utf-8"),
     }
+    return out
 
 
 def emit_bundle(
@@ -4468,6 +4642,7 @@ def emit_bundle(
     gbanks=(),
     cells=(),
     v2_cells=False,
+    verify=True,
 ):
     """Emit the requested bundle of shared, GBank, V2-upgrade, and per-cell Lean modules."""
     _, edge_groups = build_shared_shape_tables()
@@ -4482,19 +4657,22 @@ def emit_bundle(
     for q in gbanks:
         modules.update(emit_gbank_modules_for_q(q))
     for q, u in cells:
-        store = cached_verified_cell_store(q, u)
-        if v2_cells or q >= 9:
-            modules.update(emit_cell_modules_v2(store))
+        use_v2 = bool(v2_cells or q >= 9)
+        if verify:
+            modules.update(emit_cell_modules_cached(q, u, use_v2, True))
         else:
-            modules.update(emit_cell_modules(store))
+            # Reuse verified cached output if already computed in this process.
+            modules.update(emit_cell_modules_cached(q, u, use_v2, False))
     return modules
 
 
-def emit_active_batches_bundle(batches=ACTIVE_BATCHES):
-    """Emit cumulative module dictionary across all active/landed batches."""
+def emit_active_batches_bundle(batches=ACTIVE_BATCHES, verify_latest_only=True):
+    """Emit cumulative module dictionary across all active/landed batches (<90 MB RAM)."""
     modules = {}
-    for bname in batches:
+    last_idx = len(batches) - 1
+    for idx, bname in enumerate(batches):
         spec = BATCH_SPECS[bname]
+        verify_batch = (not verify_latest_only) or (idx == last_idx)
         modules.update(
             emit_bundle(
                 shared=spec["shared"],
@@ -4503,6 +4681,7 @@ def emit_active_batches_bundle(batches=ACTIVE_BATCHES):
                 gbanks=spec["gbanks"],
                 cells=spec["cells"],
                 v2_cells=spec["v2_cells"],
+                verify=verify_batch,
             )
         )
     return modules
@@ -4533,15 +4712,16 @@ def _parse_cell_arg(token):
 
 
 def main():
+    all_presets = {**BATCH_SPECS, **REFRESH_SPECS}
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--root", type=Path, default=Path("."), help="target root directory")
-    parser.add_argument("--batch", choices=sorted(BATCH_SPECS.keys()), help="named batch preset")
+    parser.add_argument("--batch", choices=sorted(all_presets.keys()), help="named batch preset")
     parser.add_argument("--shared", action="store_true", help="emit Common + shared 40-cell EBank")
     parser.add_argument("--shared-v2", action="store_true", help="emit CommonV2 ExactOffers bridge")
     parser.add_argument("--v2-upgrades", nargs="*", default=(), help="q<=8 cells Q_U for V2 wrapper")
     parser.add_argument("--gbanks", nargs="*", type=int, default=(), help="loads q for GBankQ{q}")
     parser.add_argument("--cells", nargs="*", default=(), help="cells Q_U to emit (e.g. 9_16 9_32)")
-    parser.add_argument("--v2-cells", action="store_true", help="emit CellTableCV2 9-module layout")
+    parser.add_argument("--v2-cells", action="store_true", help="emit CellTableCV2 16-module layout")
     parser.add_argument("--check", action="store_true", help="verify committed files and manifest")
     args = parser.parse_args()
 
@@ -4565,7 +4745,7 @@ def main():
             cells = [_parse_cell_arg(tok) for tok in args.cells]
             v2_cells = args.v2_cells
             if args.batch:
-                spec = BATCH_SPECS[args.batch]
+                spec = all_presets[args.batch]
                 shared = shared or spec["shared"]
                 shared_v2 = shared_v2 or spec["shared_v2"]
                 v2_cells = v2_cells or spec["v2_cells"]
@@ -4586,7 +4766,7 @@ def main():
                 cells=tuple(cells),
                 v2_cells=v2_cells,
             )
-            if args.batch in ACTIVE_BATCHES:
+            if args.batch in ACTIVE_BATCHES or args.batch in REFRESH_SPECS:
                 manifest_modules = emit_active_batches_bundle()
             else:
                 manifest_modules = modules

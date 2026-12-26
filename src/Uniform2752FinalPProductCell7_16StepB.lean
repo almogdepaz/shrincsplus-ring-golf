@@ -99,9 +99,21 @@ private theorem cBank_4_eq : cBank_4 =
   Eq.trans (pairBank_mkBit_eq (pairBank_mkBit_eq (pairBank_mkBit_eq (pairBank_mkBit_eq cSub_eq_4_0 cSub_eq_4_8) (pairBank_mkBit_eq cSub_eq_4_4 cSub_eq_4_12)) (pairBank_mkBit_eq (pairBank_mkBit_eq cSub_eq_4_2 cSub_eq_4_10) (pairBank_mkBit_eq cSub_eq_4_6 cSub_eq_4_14))) (pairBank_mkBit_eq (pairBank_mkBit_eq (pairBank_mkBit_eq cSub_eq_4_1 cSub_eq_4_9) (pairBank_mkBit_eq cSub_eq_4_5 cSub_eq_4_13)) (pairBank_mkBit_eq (pairBank_mkBit_eq cSub_eq_4_3 cSub_eq_4_11) (pairBank_mkBit_eq cSub_eq_4_7 cSub_eq_4_15)))) (cBank_unfold_4 (contractLeaf 7 16 7 7 4 stateBankCell sharedEBank panelOnes panelMask bank5_7_16)).symm
 
 private theorem cMeta_ok_4 : checkRange 0 2376 (checkContractMeta 7 16 7 4 stateBankCell sharedEBank) = true := by decide +kernel
-private theorem step_fast_4_0 : checkRange 0 792 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 4 cBank_4 bank4_7_16) = true := by decide +kernel
+private theorem step_fast_4_0 : checkRange 0 64 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 4 cBank_4 bank4_7_16) = true := by decide +kernel
+private theorem step_fast_4_1 : checkRange 64 128 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 4 cBank_4 bank4_7_16) = true := by decide +kernel
+private theorem step_fast_4_2 : checkRange 128 192 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 4 cBank_4 bank4_7_16) = true := by decide +kernel
+private theorem step_fast_4_3 : checkRange 192 256 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 4 cBank_4 bank4_7_16) = true := by decide +kernel
+private theorem step_fast_4_4 : checkRange 256 320 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 4 cBank_4 bank4_7_16) = true := by decide +kernel
+private theorem step_fast_4_5 : checkRange 320 384 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 4 cBank_4 bank4_7_16) = true := by decide +kernel
+private theorem step_fast_4_6 : checkRange 384 448 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 4 cBank_4 bank4_7_16) = true := by decide +kernel
+private theorem step_fast_4_7 : checkRange 448 512 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 4 cBank_4 bank4_7_16) = true := by decide +kernel
+private theorem step_fast_4_8 : checkRange 512 576 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 4 cBank_4 bank4_7_16) = true := by decide +kernel
+private theorem step_fast_4_9 : checkRange 576 640 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 4 cBank_4 bank4_7_16) = true := by decide +kernel
+private theorem step_fast_4_10 : checkRange 640 704 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 4 cBank_4 bank4_7_16) = true := by decide +kernel
+private theorem step_fast_4_11 : checkRange 704 768 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 4 cBank_4 bank4_7_16) = true := by decide +kernel
+private theorem step_fast_4_12 : checkRange 768 792 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 4 cBank_4 bank4_7_16) = true := by decide +kernel
 private theorem step_fast_4 : checkRange 0 792 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 4 cBank_4 bank4_7_16) = true :=
-  step_fast_4_0
+  (checkRange_join (by decide) (by decide) step_fast_4_0 (checkRange_join (by decide) (by decide) step_fast_4_1 (checkRange_join (by decide) (by decide) step_fast_4_2 (checkRange_join (by decide) (by decide) step_fast_4_3 (checkRange_join (by decide) (by decide) step_fast_4_4 (checkRange_join (by decide) (by decide) step_fast_4_5 (checkRange_join (by decide) (by decide) step_fast_4_6 (checkRange_join (by decide) (by decide) step_fast_4_7 (checkRange_join (by decide) (by decide) step_fast_4_8 (checkRange_join (by decide) (by decide) step_fast_4_9 (checkRange_join (by decide) (by decide) step_fast_4_10 (checkRange_join (by decide) (by decide) step_fast_4_11 step_fast_4_12))))))))))))
 
 theorem step_block_4 : checkRange 0 792 (checkStepAt 7 16 7 rad7_16 quota7_16 stateBankCell sharedEBank panelOnes panelMask 4 bank4_7_16 bank5_7_16) = true :=
   checkStepFast_to_checkStep 7 16 7 7 rad7_16 quota7_16 stateBankCell sharedEBank 4 cBank_4 bank4_7_16 bank5_7_16 checkRankInv7_ok cBank_4_eq cMeta_ok_4 step_fast_4
@@ -183,9 +195,21 @@ private theorem cBank_5_eq : cBank_5 =
   Eq.trans (pairBank_mkBit_eq (pairBank_mkBit_eq (pairBank_mkBit_eq (pairBank_mkBit_eq cSub_eq_5_0 cSub_eq_5_8) (pairBank_mkBit_eq cSub_eq_5_4 cSub_eq_5_12)) (pairBank_mkBit_eq (pairBank_mkBit_eq cSub_eq_5_2 cSub_eq_5_10) (pairBank_mkBit_eq cSub_eq_5_6 cSub_eq_5_14))) (pairBank_mkBit_eq (pairBank_mkBit_eq (pairBank_mkBit_eq cSub_eq_5_1 cSub_eq_5_9) (pairBank_mkBit_eq cSub_eq_5_5 cSub_eq_5_13)) (pairBank_mkBit_eq (pairBank_mkBit_eq cSub_eq_5_3 cSub_eq_5_11) (pairBank_mkBit_eq cSub_eq_5_7 cSub_eq_5_15)))) (cBank_unfold_5 (contractLeaf 7 16 7 7 5 stateBankCell sharedEBank panelOnes panelMask bank6_7_16)).symm
 
 private theorem cMeta_ok_5 : checkRange 0 2376 (checkContractMeta 7 16 7 5 stateBankCell sharedEBank) = true := by decide +kernel
-private theorem step_fast_5_0 : checkRange 0 792 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 5 cBank_5 bank5_7_16) = true := by decide +kernel
+private theorem step_fast_5_0 : checkRange 0 64 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 5 cBank_5 bank5_7_16) = true := by decide +kernel
+private theorem step_fast_5_1 : checkRange 64 128 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 5 cBank_5 bank5_7_16) = true := by decide +kernel
+private theorem step_fast_5_2 : checkRange 128 192 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 5 cBank_5 bank5_7_16) = true := by decide +kernel
+private theorem step_fast_5_3 : checkRange 192 256 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 5 cBank_5 bank5_7_16) = true := by decide +kernel
+private theorem step_fast_5_4 : checkRange 256 320 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 5 cBank_5 bank5_7_16) = true := by decide +kernel
+private theorem step_fast_5_5 : checkRange 320 384 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 5 cBank_5 bank5_7_16) = true := by decide +kernel
+private theorem step_fast_5_6 : checkRange 384 448 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 5 cBank_5 bank5_7_16) = true := by decide +kernel
+private theorem step_fast_5_7 : checkRange 448 512 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 5 cBank_5 bank5_7_16) = true := by decide +kernel
+private theorem step_fast_5_8 : checkRange 512 576 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 5 cBank_5 bank5_7_16) = true := by decide +kernel
+private theorem step_fast_5_9 : checkRange 576 640 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 5 cBank_5 bank5_7_16) = true := by decide +kernel
+private theorem step_fast_5_10 : checkRange 640 704 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 5 cBank_5 bank5_7_16) = true := by decide +kernel
+private theorem step_fast_5_11 : checkRange 704 768 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 5 cBank_5 bank5_7_16) = true := by decide +kernel
+private theorem step_fast_5_12 : checkRange 768 792 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 5 cBank_5 bank5_7_16) = true := by decide +kernel
 private theorem step_fast_5 : checkRange 0 792 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 5 cBank_5 bank5_7_16) = true :=
-  step_fast_5_0
+  (checkRange_join (by decide) (by decide) step_fast_5_0 (checkRange_join (by decide) (by decide) step_fast_5_1 (checkRange_join (by decide) (by decide) step_fast_5_2 (checkRange_join (by decide) (by decide) step_fast_5_3 (checkRange_join (by decide) (by decide) step_fast_5_4 (checkRange_join (by decide) (by decide) step_fast_5_5 (checkRange_join (by decide) (by decide) step_fast_5_6 (checkRange_join (by decide) (by decide) step_fast_5_7 (checkRange_join (by decide) (by decide) step_fast_5_8 (checkRange_join (by decide) (by decide) step_fast_5_9 (checkRange_join (by decide) (by decide) step_fast_5_10 (checkRange_join (by decide) (by decide) step_fast_5_11 step_fast_5_12))))))))))))
 
 theorem step_block_5 : checkRange 0 792 (checkStepAt 7 16 7 rad7_16 quota7_16 stateBankCell sharedEBank panelOnes panelMask 5 bank5_7_16 bank6_7_16) = true :=
   checkStepFast_to_checkStep 7 16 7 7 rad7_16 quota7_16 stateBankCell sharedEBank 5 cBank_5 bank5_7_16 bank6_7_16 checkRankInv7_ok cBank_5_eq cMeta_ok_5 step_fast_5
@@ -267,9 +291,21 @@ private theorem cBank_6_eq : cBank_6 =
   Eq.trans (pairBank_mkBit_eq (pairBank_mkBit_eq (pairBank_mkBit_eq (pairBank_mkBit_eq cSub_eq_6_0 cSub_eq_6_8) (pairBank_mkBit_eq cSub_eq_6_4 cSub_eq_6_12)) (pairBank_mkBit_eq (pairBank_mkBit_eq cSub_eq_6_2 cSub_eq_6_10) (pairBank_mkBit_eq cSub_eq_6_6 cSub_eq_6_14))) (pairBank_mkBit_eq (pairBank_mkBit_eq (pairBank_mkBit_eq cSub_eq_6_1 cSub_eq_6_9) (pairBank_mkBit_eq cSub_eq_6_5 cSub_eq_6_13)) (pairBank_mkBit_eq (pairBank_mkBit_eq cSub_eq_6_3 cSub_eq_6_11) (pairBank_mkBit_eq cSub_eq_6_7 cSub_eq_6_15)))) (cBank_unfold_6 (contractLeaf 7 16 7 7 6 stateBankCell sharedEBank panelOnes panelMask bank7_7_16)).symm
 
 private theorem cMeta_ok_6 : checkRange 0 2376 (checkContractMeta 7 16 7 6 stateBankCell sharedEBank) = true := by decide +kernel
-private theorem step_fast_6_0 : checkRange 0 792 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 6 cBank_6 bank6_7_16) = true := by decide +kernel
+private theorem step_fast_6_0 : checkRange 0 64 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 6 cBank_6 bank6_7_16) = true := by decide +kernel
+private theorem step_fast_6_1 : checkRange 64 128 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 6 cBank_6 bank6_7_16) = true := by decide +kernel
+private theorem step_fast_6_2 : checkRange 128 192 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 6 cBank_6 bank6_7_16) = true := by decide +kernel
+private theorem step_fast_6_3 : checkRange 192 256 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 6 cBank_6 bank6_7_16) = true := by decide +kernel
+private theorem step_fast_6_4 : checkRange 256 320 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 6 cBank_6 bank6_7_16) = true := by decide +kernel
+private theorem step_fast_6_5 : checkRange 320 384 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 6 cBank_6 bank6_7_16) = true := by decide +kernel
+private theorem step_fast_6_6 : checkRange 384 448 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 6 cBank_6 bank6_7_16) = true := by decide +kernel
+private theorem step_fast_6_7 : checkRange 448 512 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 6 cBank_6 bank6_7_16) = true := by decide +kernel
+private theorem step_fast_6_8 : checkRange 512 576 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 6 cBank_6 bank6_7_16) = true := by decide +kernel
+private theorem step_fast_6_9 : checkRange 576 640 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 6 cBank_6 bank6_7_16) = true := by decide +kernel
+private theorem step_fast_6_10 : checkRange 640 704 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 6 cBank_6 bank6_7_16) = true := by decide +kernel
+private theorem step_fast_6_11 : checkRange 704 768 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 6 cBank_6 bank6_7_16) = true := by decide +kernel
+private theorem step_fast_6_12 : checkRange 768 792 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 6 cBank_6 bank6_7_16) = true := by decide +kernel
 private theorem step_fast_6 : checkRange 0 792 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 6 cBank_6 bank6_7_16) = true :=
-  step_fast_6_0
+  (checkRange_join (by decide) (by decide) step_fast_6_0 (checkRange_join (by decide) (by decide) step_fast_6_1 (checkRange_join (by decide) (by decide) step_fast_6_2 (checkRange_join (by decide) (by decide) step_fast_6_3 (checkRange_join (by decide) (by decide) step_fast_6_4 (checkRange_join (by decide) (by decide) step_fast_6_5 (checkRange_join (by decide) (by decide) step_fast_6_6 (checkRange_join (by decide) (by decide) step_fast_6_7 (checkRange_join (by decide) (by decide) step_fast_6_8 (checkRange_join (by decide) (by decide) step_fast_6_9 (checkRange_join (by decide) (by decide) step_fast_6_10 (checkRange_join (by decide) (by decide) step_fast_6_11 step_fast_6_12))))))))))))
 
 theorem step_block_6 : checkRange 0 792 (checkStepAt 7 16 7 rad7_16 quota7_16 stateBankCell sharedEBank panelOnes panelMask 6 bank6_7_16 bank7_7_16) = true :=
   checkStepFast_to_checkStep 7 16 7 7 rad7_16 quota7_16 stateBankCell sharedEBank 6 cBank_6 bank6_7_16 bank7_7_16 checkRankInv7_ok cBank_6_eq cMeta_ok_6 step_fast_6
@@ -351,9 +387,21 @@ private theorem cBank_7_eq : cBank_7 =
   Eq.trans (pairBank_mkBit_eq (pairBank_mkBit_eq (pairBank_mkBit_eq (pairBank_mkBit_eq cSub_eq_7_0 cSub_eq_7_8) (pairBank_mkBit_eq cSub_eq_7_4 cSub_eq_7_12)) (pairBank_mkBit_eq (pairBank_mkBit_eq cSub_eq_7_2 cSub_eq_7_10) (pairBank_mkBit_eq cSub_eq_7_6 cSub_eq_7_14))) (pairBank_mkBit_eq (pairBank_mkBit_eq (pairBank_mkBit_eq cSub_eq_7_1 cSub_eq_7_9) (pairBank_mkBit_eq cSub_eq_7_5 cSub_eq_7_13)) (pairBank_mkBit_eq (pairBank_mkBit_eq cSub_eq_7_3 cSub_eq_7_11) (pairBank_mkBit_eq cSub_eq_7_7 cSub_eq_7_15)))) (cBank_unfold_7 (contractLeaf 7 16 7 7 7 stateBankCell sharedEBank panelOnes panelMask bank8_7_16)).symm
 
 private theorem cMeta_ok_7 : checkRange 0 2376 (checkContractMeta 7 16 7 7 stateBankCell sharedEBank) = true := by decide +kernel
-private theorem step_fast_7_0 : checkRange 0 792 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 7 cBank_7 bank7_7_16) = true := by decide +kernel
+private theorem step_fast_7_0 : checkRange 0 64 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 7 cBank_7 bank7_7_16) = true := by decide +kernel
+private theorem step_fast_7_1 : checkRange 64 128 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 7 cBank_7 bank7_7_16) = true := by decide +kernel
+private theorem step_fast_7_2 : checkRange 128 192 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 7 cBank_7 bank7_7_16) = true := by decide +kernel
+private theorem step_fast_7_3 : checkRange 192 256 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 7 cBank_7 bank7_7_16) = true := by decide +kernel
+private theorem step_fast_7_4 : checkRange 256 320 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 7 cBank_7 bank7_7_16) = true := by decide +kernel
+private theorem step_fast_7_5 : checkRange 320 384 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 7 cBank_7 bank7_7_16) = true := by decide +kernel
+private theorem step_fast_7_6 : checkRange 384 448 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 7 cBank_7 bank7_7_16) = true := by decide +kernel
+private theorem step_fast_7_7 : checkRange 448 512 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 7 cBank_7 bank7_7_16) = true := by decide +kernel
+private theorem step_fast_7_8 : checkRange 512 576 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 7 cBank_7 bank7_7_16) = true := by decide +kernel
+private theorem step_fast_7_9 : checkRange 576 640 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 7 cBank_7 bank7_7_16) = true := by decide +kernel
+private theorem step_fast_7_10 : checkRange 640 704 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 7 cBank_7 bank7_7_16) = true := by decide +kernel
+private theorem step_fast_7_11 : checkRange 704 768 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 7 cBank_7 bank7_7_16) = true := by decide +kernel
+private theorem step_fast_7_12 : checkRange 768 792 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 7 cBank_7 bank7_7_16) = true := by decide +kernel
 private theorem step_fast_7 : checkRange 0 792 (checkStepFast 7 16 7 7 rad7_16 quota7_16 stateBankCell panelOnes 7 cBank_7 bank7_7_16) = true :=
-  step_fast_7_0
+  (checkRange_join (by decide) (by decide) step_fast_7_0 (checkRange_join (by decide) (by decide) step_fast_7_1 (checkRange_join (by decide) (by decide) step_fast_7_2 (checkRange_join (by decide) (by decide) step_fast_7_3 (checkRange_join (by decide) (by decide) step_fast_7_4 (checkRange_join (by decide) (by decide) step_fast_7_5 (checkRange_join (by decide) (by decide) step_fast_7_6 (checkRange_join (by decide) (by decide) step_fast_7_7 (checkRange_join (by decide) (by decide) step_fast_7_8 (checkRange_join (by decide) (by decide) step_fast_7_9 (checkRange_join (by decide) (by decide) step_fast_7_10 (checkRange_join (by decide) (by decide) step_fast_7_11 step_fast_7_12))))))))))))
 
 theorem step_block_7 : checkRange 0 792 (checkStepAt 7 16 7 rad7_16 quota7_16 stateBankCell sharedEBank panelOnes panelMask 7 bank7_7_16 bank8_7_16) = true :=
   checkStepFast_to_checkStep 7 16 7 7 rad7_16 quota7_16 stateBankCell sharedEBank 7 cBank_7 bank7_7_16 bank8_7_16 checkRankInv7_ok cBank_7_eq cMeta_ok_7 step_fast_7

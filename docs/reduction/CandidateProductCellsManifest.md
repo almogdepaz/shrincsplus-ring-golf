@@ -2,7 +2,7 @@
 
 Status: generated data and kernel-checked `Product.Receipt` / `Reentry.CellTableCV2` certificates
 for the 40 Product cells (`u = 16, q = 6..27` and `u = 32, q = 9..26`), keeping each Lean module
-under ~12 GB peak memory.
+under ~11 GB peak memory across all `q = 6..27`.
 
 ## Module Architecture
 
@@ -32,22 +32,29 @@ under ~12 GB peak memory.
        assembly of `sharedEBank_eq`.
    - **Shared per-load guard banks (`3` modules per load `q ∈ {7..27}`, shared between `u = 16` and `u = 32`):**
      - `src/Uniform2752FinalPProductGBankQ{q}{Defs,A,B}.lean`.
+   - **Per-cell escape-radius `NatBank` (`radBank{q}_{u}`):**
+     - Each cell's `Defs.lean` materializes all reachable `radius[j, k, m]` (`j ≤ 10`, `k ≤ 8`,
+       all `m = 0..q - k`, including `m ≥ 5` discarded-term queries) into a depth-`12`
+       `NatBank` (`radBank{q}_{u}`, kernel-checked via `radSub_eq_0..15` / `radBank{q}_{u}_eq`),
+       providing `O(1)` 12-step binary `rad{q}_{u}` lookups in the kernel independent of `q`.
    - **Per-cell packages:**
      - `q ≤ 8` (`(7, 16)`, `(8, 16)`): 5-module `CellTableC` package
        `src/Uniform2752FinalPProductCell{q}_16{Defs,StepA,StepB,StepC,Data}.lean` plus additive
        zero-`decide` V2 upgrade `src/Uniform2752FinalPProductCell{q}_16V2.lean` exporting
        `Oe{q}_16`, `roundOffers_Oe{q}_16`, `hOe{q}_16`, and unconditional
        `cellTableV2_{q}_16 : Reentry.CellTableCV2 0 {q - 1}`.
-     - `q ≥ 9` (`37` cells: `q = 9..27` at `u = 16`, `q = 9..26` at `u = 32`): 10-module
-       `CellTableCV2` package `src/Uniform2752FinalPProductCell{q}_{u}{Defs,StepA,StepB1,StepB2,StepC,StepD,StepE,StepF,StepG,Data}.lean`
-       (`StepA`: blocks `0..2`; `StepB1`: first half of block `3` `cSub` sub-banks; `StepB2`:
-       second half of block `3` `cSub` sub-banks + `step_block_3`; `StepC`: blocks `4..5`;
-       `StepD`: blocks `6..7`; `StepE`: blocks `8..9`; `StepF`: block `10`; `StepG`:
-       `gBankQ{q}_eq` + `wf_ok_all` + `guard_ok`; `Data`: `roundOffers_Oe{q}_{u}`, `hOe{q}_{u}`,
+     - `q ≥ 9` (`37` cells: `q = 9..27` at `u = 16`, `q = 9..26` at `u = 32`): 16-module
+       `CellTableCV2` package
+       `src/Uniform2752FinalPProductCell{q}_{u}{Defs,StepA,StepB1,StepB1b,StepB2a,StepB2,StepC1,StepC,StepD1,StepD,StepE1,StepE,StepF1,StepF,StepG,Data}.lean`
+       (`StepA`: blocks `0..2`; `StepB1/B1b/B2a/B2`: quarters of block `3` `cSub` sub-banks +
+       `step_block_3`; `StepC1/C`: blocks `4, 5`; `StepD1/D`: blocks `6, 7`; `StepE1/E`:
+       blocks `8, 9`; `StepF1/F`: halves of block `10` `cSub` sub-banks + `step_block_10`;
+       `StepG`: `gBankQ{q}_eq` + `radBank{q}_{u}_eq` + `wf_ok_all` + `guard_ok`; `Data`:
+       `roundOffers_Oe{q}_{u}`, `hOe{q}_{u}`,
        `receipt{q}_{u} : Receipt {q} V{q}_{u} (roundOffers Oe{q}_{u}) G{q}_{u}`,
        `cellTableV2_{q}_{u}Of`, `cellTableV2_{q}_{u}`, and `cellTable{q}_{u} := (cellTableV2_{q}_{u} hscalar).toC`),
-       capping every `Step` module at `≤ 442,756` shifts and isolating `wf_ok_all + guard_ok`
-       in `StepG` so every module stays `< 12 GB` across all `q = 9..27`.
+       capping every module at `≤ 248,036` shifts and `≤ 64` states per `step_fast` slice (`≤ 32`
+       states per `guard_ok` slice) so peak RAM stays `< 11 GB` across all `q = 9..27`.
 
 ## Open Status-(c) Inputs at `CellTableCV2`
 
@@ -70,5 +77,6 @@ under ~12 GB peak memory.
 | Batch | Cell / Package | Modules | Measured Lean CPU Time | Peak RAM / Module | Status |
 |---|---|---:|---|---|---|
 | `a45` | `(6, 16)` standalone | 12 | `Data`: 360 s (`Defs` ~27 s) | `Defs`: 7.8 GB; `GBankA/B`: 6.9 GB; `EBankA1..B4`: 6.9 GB; `Data`: 11.9 GB | On `main` (`aaa0cc547b`) |
-| `a46` | Shared `Common` + `EBank01..16` + `GBankQ7..8` + `(7, 16)` + `(8, 16)` | 35 | built clean (standard axioms) | peak `12.3 GB` (`StepC`) | On `main` (`e4e4a3b624`) |
-| `a47` | `CommonV2` + `(7, 16)`/`(8, 16)` V2 wrappers + `GBankQ9..11` + `(9..11, 16)` & `(9..11, 32)` | 72 | pending lead build | target `< 11.5 GB` (`≤ 443k` shifts/module + isolated `StepG` `wf/guard`) | staged in `a47` |
+| `a46` | Shared `Common` + `EBank01..16` + `GBankQ7..8` + `(7, 16)` + `(8, 16)` | 35 | built clean (standard axioms) | peak `12.3 GB` (`StepC`) | Foundation on `main` (`e4e4a3b624`); cells `(7, 16)`, `(8, 16)` refreshed in `a47r` |
+| `a47` | `CommonV2` + `(7, 16)`/`(8, 16)` V2 wrappers + `GBankQ9..11` + `(9..11, 16)` & `(9..11, 32)` | 72 | built clean (standard axioms) | pre-split peak `15.6 GB` (`StepF`, `q=11`), `13.9 GB` (`q=10`), `StepD/E` `13.6 GB` | `CommonV2`, `V2` wrappers, `GBankQ9..11` on `main` (`3b8f93ffba`); cells `9..11` refreshed in `a47r` |
+| `a47r` | Full-`m` `radBank` + `< 11 GB` split refresh for `(7, 16)`, `(8, 16)`, and `(9..11, 16)` & `(9..11, 32)` | 106 | pending lead build | target `< 11 GB` (`radBank` + `≤ 64`-state slices + `≤ 248k` shifts/module) | staged in `a47r` |

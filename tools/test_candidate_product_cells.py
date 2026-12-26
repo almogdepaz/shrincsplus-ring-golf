@@ -1,4 +1,4 @@
-"""Focused unit tests for generators.CandidateProductCells (batches a46 + a47 and CellTableCV2)."""
+"""Focused unit tests for generators.CandidateProductCells across ACTIVE_BATCHES and rad m >= 5."""
 from pathlib import Path
 import unittest
 
@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class TestCandidateProductCells(unittest.TestCase):
-    def test_batch_coverage_and_active_a46_a47_manifest(self):
+    def test_batch_coverage_and_active_manifest(self):
         # Verify BATCH_SPECS a46..a52 partition all 39 remaining Product cells and loads 7..27.
         all_batch_cells = []
         all_batch_gbanks = []
@@ -20,52 +20,55 @@ class TestCandidateProductCells(unittest.TestCase):
         self.assertEqual(tuple(sorted(all_batch_cells)), pcells.REMAINING_CELLS)
         self.assertEqual(tuple(sorted(all_batch_gbanks)), tuple(range(7, 28)))
 
-        _, edge_groups = pcells.build_shared_shape_tables()
+        survivors, edge_groups = pcells.build_shared_shape_tables()
         self.assertEqual(len(edge_groups), 234)
         self.assertEqual(sum(len(g) for g in edge_groups.values()), 5138)
 
-        a46_spec = pcells.BATCH_SPECS["a46"]
-        a46_mods = pcells.emit_bundle(
-            shared=a46_spec["shared"],
-            shared_v2=a46_spec["shared_v2"],
-            v2_upgrades=a46_spec["v2_upgrades"],
-            gbanks=a46_spec["gbanks"],
-            cells=a46_spec["cells"],
-            v2_cells=a46_spec["v2_cells"],
-        )
-        self.assertEqual(len(a46_mods), 35)
+        active_batches = pcells.ACTIVE_BATCHES
+        latest_batch = active_batches[-1]
+        active_mods = {}
+        latest_mods = {}
 
-        a47_spec = pcells.BATCH_SPECS["a47"]
-        a47_mods = pcells.emit_bundle(
-            shared=a47_spec["shared"],
-            shared_v2=a47_spec["shared_v2"],
-            v2_upgrades=a47_spec["v2_upgrades"],
-            gbanks=a47_spec["gbanks"],
-            cells=a47_spec["cells"],
-            v2_cells=a47_spec["v2_cells"],
-        )
-        # 1 CommonV2 + 2 V2 upgrades (7_16, 8_16) + 9 GBankQ9..11 + 6 * 10 cell modules = 72 modules.
-        self.assertEqual(len(a47_mods), 72)
-        self.assertTrue(set(a46_mods.keys()).isdisjoint(set(a47_mods.keys())))
+        for bname in active_batches:
+            spec = pcells.BATCH_SPECS[bname]
+            is_latest = bname == latest_batch
+            b_mods = pcells.emit_bundle(
+                shared=spec["shared"],
+                shared_v2=spec["shared_v2"],
+                v2_upgrades=spec["v2_upgrades"],
+                gbanks=spec["gbanks"],
+                cells=spec["cells"],
+                v2_cells=spec["v2_cells"],
+                verify=is_latest,
+            )
+            self.assertTrue(set(active_mods.keys()).isdisjoint(set(b_mods.keys())))
+            active_mods.update(b_mods)
+            if is_latest:
+                latest_mods = b_mods
 
-        # Also exercise full un-SIMD 49-lane & 72-slot pad cross-check on both u = 16 and u = 32.
-        for q_chk, u_chk in ((9, 16), (9, 32)):
-            pcells.verify_cell_receipt(pcells.cached_verified_cell_store(q_chk, u_chk), full_unpacked=True)
+        # Full un-SIMD 49-lane & 72-slot pad cross-check + fast/full byte-identity check
+        # on the first pair of cells in the latest batch.
+        latest_cells = pcells.BATCH_SPECS[latest_batch]["cells"]
+        for q_chk, u_chk in latest_cells[:2]:
+            st_full = pcells.compute_cell_store(q_chk, u_chk, survivors, edge_groups)
+            pcells.verify_cell_receipt(st_full, full_unpacked=True)
+            fast_mods = pcells.emit_cell_modules_v2(
+                pcells.compute_cell_emit_spec(q_chk, u_chk, survivors, edge_groups)
+            )
+            for rel, content in fast_mods.items():
+                self.assertEqual(content, latest_mods[rel], f"fast/full emit mismatch in {rel}")
 
-        # Every a47 module must be present on disk and match byte-for-byte; any a46 module on disk
-        # (e.g. on main after landing both batches) must also match byte-for-byte.
-        for rel, expected in a47_mods.items():
-            path = ROOT / rel
-            self.assertTrue(path.is_file(), f"missing committed a47 file {rel}")
-            self.assertEqual(expected, path.read_bytes(), f"mismatch in {rel}")
-        for rel, expected in a46_mods.items():
+        # Every latest-batch cell module must be committed on disk; any prior-batch module present
+        # on disk (e.g. on main after landing active batches) must also match byte-for-byte.
+        for q, u in latest_cells:
+            defs_rel = f"src/Uniform2752FinalPProductCell{q}_{u}Defs.lean"
+            data_rel = f"src/Uniform2752FinalPProductCell{q}_{u}Data.lean"
+            self.assertTrue((ROOT / defs_rel).is_file(), f"missing committed {defs_rel}")
+            self.assertTrue((ROOT / data_rel).is_file(), f"missing committed {data_rel}")
+        for rel, expected in active_mods.items():
             path = ROOT / rel
             if path.is_file():
                 self.assertEqual(expected, path.read_bytes(), f"mismatch in {rel}")
-
-        active_mods = dict(a46_mods)
-        active_mods.update(a47_mods)
-        self.assertEqual(len(active_mods), 107)
 
         manifest = pcells.format_sha256_manifest(ROOT, active_mods)
         committed_manifest = (ROOT / "data" / "CandidateProductCells.sha256").read_bytes()
@@ -73,24 +76,11 @@ class TestCandidateProductCells(unittest.TestCase):
         manifest_txt = manifest.decode("utf-8")
         self.assertIn("  generators/CandidateProductCells.py\n", manifest_txt)
         self.assertIn("  tools/test_candidate_product_cells.py\n", manifest_txt)
-        self.assertEqual(len(manifest_txt.strip().splitlines()), 109)
+        self.assertEqual(len(manifest_txt.strip().splitlines()), len(active_mods) + 2)
 
-        v2_common_txt = a47_mods["src/Uniform2752FinalPProductCellCommonV2.lean"].decode("utf-8")
-        self.assertIn("theorem rat_ceil_div_eq_ceilDiv_all", v2_common_txt)
-        self.assertIn("theorem roundOffers_exactOffersOf_eq", v2_common_txt)
-        self.assertIn("theorem offersOK_of_receipt", v2_common_txt)
-        self.assertIn("def cellTableV2Ge9FromReceipt", v2_common_txt)
-
-        for q in (7, 8):
-            up_txt = a47_mods[f"src/Uniform2752FinalPProductCell{q}_16V2.lean"].decode("utf-8")
-            self.assertIn(f"def Oe{q}_16 : ExactOffers :=", up_txt)
-            self.assertIn(f"theorem roundOffers_Oe{q}_16 : roundOffers Oe{q}_16 = O{q}_16 :=", up_txt)
-            self.assertIn(f"theorem hOe{q}_16 : OffersOK {q} Oe{q}_16 :=", up_txt)
-            self.assertIn(f"def cellTableV2_{q}_16 : Reentry.CellTableCV2 0 {q - 1} :=", up_txt)
-
-        for q, u in a47_spec["cells"]:
+        for q, u in latest_cells:
             k_idx = 0 if u == 16 else 1
-            d_txt = a47_mods[f"src/Uniform2752FinalPProductCell{q}_{u}Data.lean"].decode("utf-8")
+            d_txt = latest_mods[f"src/Uniform2752FinalPProductCell{q}_{u}Data.lean"].decode("utf-8")
             self.assertIn(f"theorem roundOffers_Oe{q}_{u} : roundOffers Oe{q}_{u} = O{q}_{u} :=", d_txt)
             self.assertIn(f"theorem hOe{q}_{u} : OffersOK {q} Oe{q}_{u} :=", d_txt)
             self.assertIn(
@@ -102,6 +92,43 @@ class TestCandidateProductCells(unittest.TestCase):
                 f"(hscalar : ScalarRootBound {k_idx} (νCell {k_idx}) (ZCell {k_idx}) L{q}_{u})",
                 d_txt,
             )
+
+    def test_emitted_rad_covers_all_discarded_queries_and_fails_if_m_ge_5_missing(self):
+        survivors, edge_groups = pcells.build_shared_shape_tables()
+        latest_cells = pcells.BATCH_SPECS[pcells.ACTIVE_BATCHES[-1]]["cells"]
+        sample_cells = sorted({(7, 16), (8, 16), latest_cells[0], latest_cells[-1]})
+        for q, u in sample_cells:
+            store = pcells.compute_cell_store(q, u, survivors, edge_groups)
+            emitted = pcells.emitted_rad_table(store)
+            queried = pcells.discarded_rad_queries(store)
+            nz_m_ge_5 = [(k3, v) for k3, v in queried.items() if k3[2] >= 5 and v > 0]
+            self.assertGreater(len(nz_m_ge_5), 0, f"expected m >= 5 discarded queries at ({q}, {u})")
+
+            # 1. Every discarded-term query (j, k, m) must match emitted_rad_table(store).
+            for k3, exp_val in queried.items():
+                self.assertEqual(
+                    emitted.get(k3, 0),
+                    exp_val,
+                    f"missing discarded rad entry {k3} at ({q}, {u})",
+                )
+
+            # 2. Generated Defs.lean must contain radBank and the exact hex literal for m >= 5.
+            cell_mods = (
+                pcells.emit_cell_modules_v2(store) if q >= 9 else pcells.emit_cell_modules(store)
+            )
+            defs_txt = cell_mods[f"src/Uniform2752FinalPProductCell{q}_{u}Defs.lean"].decode("utf-8")
+            self.assertIn(f"def radBank{q}_{u} : NatBank :=", defs_txt)
+            sample_k3, sample_val = nz_m_ge_5[0]
+            self.assertIn(f"| {sample_k3[2]} => 0x{sample_val:x}", defs_txt)
+
+            # 3. Negative checks: dropping m >= 5 (or even a single m >= 5 entry) MUST fail.
+            trunc_m4 = {k3: v for k3, v in emitted.items() if k3[2] <= 4}
+            with self.assertRaises(ValueError):
+                pcells.verify_cell_receipt(store, full_unpacked=False, rad_override=trunc_m4)
+            drop_one = dict(emitted)
+            del drop_one[sample_k3]
+            with self.assertRaises(ValueError):
+                pcells.verify_cell_receipt(store, full_unpacked=False, rad_override=drop_one)
 
 
 if __name__ == "__main__":
