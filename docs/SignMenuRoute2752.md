@@ -205,3 +205,31 @@ after comparison. `Ring.firstPair` adds the ring price and
 branches. The route's saved words, path cursor, memory projection and
 remaining cleared slices survive either outcome. Later owner traversal
 is still required from these endpoints.
+
+## Next seek after the first pair
+
+[SignOwnerNextSeek](../src/SignOwnerNextSeek.lean) and
+[SignMenuAfterPair](../src/SignMenuAfterPair.lean) continue from either
+`FirstPair` outcome to the next draw at the owner's seek PC.
+
+* On a miss, the parent has step two and a cleared cursor. It chooses
+  its left child in 18 instructions and cycles. Memory stays unchanged.
+* On a hit, resuming at the grandparent and checking its first empty
+  range takes 21 instructions and cycles. Only the grandparent's step
+  and cursor doubleword changes. The next 18 instructions and cycles
+  select the right child, one frame past the first parent.
+
+| Height | Seek PC | Miss target in x4 | Hit target in x4 |
+| --- | --- | --- | --- |
+| 4 | `0x7798` | `0x101400` | `0x101240` |
+| 5 | `0x7f7c` | `0x101800` | `0x101440` |
+| 6 | `0x87e0` | `0x102000` | `0x101840` |
+
+[SignMenuWalkFrame](../src/SignMenuWalkFrame.lean) checks x2, x3,
+the saved return link at `0x100000`, the offer credits at `0x100010`
+and every word of `Route.Frame A` from the initial seek. The equalities
+compose in both directions. `Search.afterPair` retains this frame,
+the path cursor and the still-cleared slices from owner two onward.
+Its allowance is the same 99 blocks as `Search.firstPair`.
+`to_after_pair` preserves the live projection with the original
+lower-tree contracts. Both outcomes stop before the next seek test.
