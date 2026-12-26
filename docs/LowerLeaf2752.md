@@ -77,3 +77,31 @@ leaf. The mark address in x24 advances only for a zero marker.
 `AtChain.run` makes the same transition for every valid chain
 number from its chain entry. It includes the eleven packet setup
 instructions and clears all four padding words.
+
+## Exporting each triple and returning
+
+[LowerLeafExport](../src/LowerLeafExport.lean) copies the last three
+24-byte endpoints to `0x80000 + 72*f` for leaf `f = 12*g+j`. HT0
+and HT2 start the copy at endpoint 18 (`0x61b0`). HT1 starts at
+endpoint 19 (`0x61c8`). `Exported.words` gives the source of each of
+the nine output words. `Exported.frame` preserves every other word.
+The proof takes the contents of the endpoint buffer as its input.
+
+[LowerLeafDispatch](../src/LowerLeafDispatch.lean) checks the copy
+and both branches against the signer image, starting at the following PCs.
+
+| Layer | Copy | Next leaf | Next group | Groups | Total dispatch cycles |
+|---|---|---|---|---:|---:|
+| HT0 | `0x40d0` | `0x3efc` | `0x3e24` | 43 | 11,351 |
+| HT1 | `0x4bfc` | `0x4a14` | `0x4938` | 83 | 21,991 |
+| HT2 | `0x56ec` | `0x5518` | `0x543c` | 43 | 11,351 |
+
+`LowerLeaf.dispatch` assumes x28 points at `0x6000`, x3 at the
+destination triple, x4 holds the leaf number, x7 the group size and
+x27 the position within the group. It advances x3 by 72 and x4 and x27
+by one. Only these three registers and x20 can change. The 22-step
+path starts the next leaf, the 24-step path starts a new group, and
+the final 25-step path returns through x1 with bit zero cleared.
+Each instruction costs one ordinary cycle. All layers end with an
+eight-leaf group. `dispatch_total` checks the sum over the whole
+layer, excluding the work to produce the endpoints.
