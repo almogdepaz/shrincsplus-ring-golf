@@ -3010,6 +3010,7 @@ globs = [
   "SignMenuRouteFrame",
   "SignMenuRoutePaid",
   "SignMenuRoutePath",
+  "SignMenuRouteSeek",
   "SignMenuRun2752",
   "SignNarrow2752",
   "SignNarrowFrame2752",

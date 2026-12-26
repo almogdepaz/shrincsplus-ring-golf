@@ -78,13 +78,29 @@ structure MenuReady (d : Nat) (s t : MachineState) : Prop where
   saved : ∀ a : Word, 0x18d0 ≤ a.toNat → a.toNat ≤ 0x1920 → t.getMem a = s.getMem a
   copies : ∃ u, Row2.Output u t d
 
-/-- The live decoder outputs and every packed metadata record are still
-available after the alternating ring buffers and the final copy. -/
-theorem to_menu_frame (h : Hash) (pc : s.pc = 0x69cc) (state : s.getReg .x2 = 0x18d0)
+/-- Words retained between visits. The copy of up to 512 labels
+can occupy [0x44000,0x48000) inside the otherwise untouched low region. -/
+def Storage (a : Word) : Prop :=
+  (0x10000 ≤ a.toNat ∧ a.toNat < 0x44000) ∨
+  (0x48000 ≤ a.toNat ∧ a.toNat < 0x58000) ∨ 0xff6000 ≤ a.toNat
+
+private theorem copy_storage (out : Row2.Output s t d) (hi : d ≤ 6)
+    (a : Word) (ha : Storage a) : t.getMem a = s.getMem a := by
+  have cap : 8*2^d ≤ 512 := by
+    have := Nat.pow_le_pow_right (n := 2) (by decide) hi
+    omega
+  apply out.other
+  intro w
+  have := w.bounds cap
+  unfold Storage at ha
+  omega
+
+theorem to_menu_storage (h : Hash) (pc : s.pc = 0x69cc) (state : s.getReg .x2 = 0x18d0)
     (ht : (s.getMem 4376).toNat = d) (lo : 4 ≤ d) (hi : d ≤ 6) (data : Caps s) :
     ∃ t, Run h s t (price d 44) ∧ MenuReady d s t ∧
       (∀ a : Word, 4192 ≤ a.toNat → a.toNat < 5184 → t.getMem a = s.getMem a) ∧
-      (∀ i, i < 46 → t.getMem (Stores.RingMeta.slot i) = item s i) := by
+      (∀ i, i < 46 → t.getMem (Stores.RingMeta.slot i) = item s i) ∧
+      (∀ a, Storage a → t.getMem a = s.getMem a) := by
   obtain ⟨v,k,setup,_,_,r⟩ := Stores.RingMeta.to_ordinary pc
   obtain ⟨u,rows,here,out,frame⟩ := run h r.entry (initial r state ht lo hi)
   obtain ⟨work,aligned,bound⟩ := out.short
@@ -95,7 +111,7 @@ theorem to_menu_frame (h : Hash) (pc : s.pc = 0x69cc) (state : s.getReg .x2 = 0x
   have low (a : Word) (la : 4192 ≤ a.toNat) (ua : a.toNat < 5552) :
       t.getMem a = v.getMem a :=
     (result.keep hi a (.inr (.inr (by omega)))).trans (frame a (by unfold Safe; omega))
-  refine ⟨t,path,⟨result.pc,result.state,?_,result.owners,?_,?_,?_,u,result⟩,?_,?_⟩
+  refine ⟨t,path,⟨result.pc,result.state,?_,result.owners,?_,?_,?_,u,result⟩,?_,?_,?_⟩
   · rw [result.keep hi 4376 (Or.inr (Or.inr (by decide))), out.height]
   · intro a ha
     exact (result.keep hi a (.inl ha)).trans ((frame a (safe_retry ha)).trans (r.retry a ha))
@@ -113,6 +129,22 @@ theorem to_menu_frame (h : Hash) (pc : s.pc = 0x69cc) (state : s.getReg .x2 = 0x
   · intro i hi
     have := Stores.RingMeta.slot_nat hi
     exact (low _ (by omega) (by omega)).trans (r.saved i hi)
+  · intro a ha
+    refine (copy_storage result hi a ha).trans ((frame a ?_).trans (r.outside a ?_ ?_ ?_))
+    · unfold Storage at ha; unfold Safe; omega
+    · rintro rfl; exact absurd ha (by unfold Storage; decide)
+    · rintro rfl; exact absurd ha (by unfold Storage; decide)
+    · unfold Storage at ha; omega
+
+/-- The live decoder outputs and every packed metadata record are still
+available after the alternating ring buffers and the final copy. -/
+theorem to_menu_frame (h : Hash) (pc : s.pc = 0x69cc) (state : s.getReg .x2 = 0x18d0)
+    (ht : (s.getMem 4376).toNat = d) (lo : 4 ≤ d) (hi : d ≤ 6) (data : Caps s) :
+    ∃ t, Run h s t (price d 44) ∧ MenuReady d s t ∧
+      (∀ a : Word, 4192 ≤ a.toNat → a.toNat < 5184 → t.getMem a = s.getMem a) ∧
+      (∀ i, i < 46 → t.getMem (Stores.RingMeta.slot i) = item s i) := by
+  obtain ⟨t,path,ready,fields,records,_⟩ := to_menu_storage h pc state ht lo hi data
+  exact ⟨t,path,ready,fields,records⟩
 
 theorem to_menu (h : Hash) (pc : s.pc = 0x69cc) (state : s.getReg .x2 = 0x18d0)
     (ht : (s.getMem 4376).toNat = d) (lo : 4 ≤ d) (hi : d ≤ 6) (data : Caps s) :
@@ -120,6 +152,7 @@ theorem to_menu (h : Hash) (pc : s.pc = 0x69cc) (state : s.getReg .x2 = 0x18d0)
   obtain ⟨t,path,ready,_⟩ := to_menu_frame h pc state ht lo hi data
   exact ⟨t,path,ready⟩
 
+#print axioms to_menu_storage
 #print axioms to_menu_frame
 #print axioms to_menu
 #print axioms prices
