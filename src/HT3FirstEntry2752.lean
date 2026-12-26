@@ -115,6 +115,14 @@ structure Stored (s u : MachineState) (a : BitVec 256) : Prop where
   twin : extractWord32 (u.getMem 0x4bbb68) 1 = 0
   stack : u.getReg .x2 = s.getReg .x2
   link : u.getMem 0xb2000 = s.getMem 0xb2000
+  node : u.getReg .x4 = addr 512
+  mode : u.getReg .x7 = 0
+  flag : u.getReg .x26 = 0
+  parent : TopSeek.word u (addr 512) 20 = addr 256
+  step : TopSeek.word u (addr 256) 24 = 0
+  sibling : TopSeek.word u (addr 513) 0 = 0x4bbcb8
+  siblingEnd : TopSeek.word u (addr 513) 4 = 0x4bbcb8
+  start : TopSeek.word u (addr 512) 0 = 0x4bbb50
 
 private theorem stored (port : TopCall.Ports b s t) (e : First p t v) {a : BitVec 256}
     (h : TopHash.Saved v u a 0 0 1) : Stored s u a := by
@@ -131,12 +139,38 @@ private theorem stored (port : TopCall.Ports b s t) (e : First p t v) {a : BitVe
   have twin := entry.twin
   rw [dst] at val lab twin
   rw [Nat.mod_one] at lab
-  refine ⟨entry.out.trans dst, entry.scan.trans start, val, lab, twin, ?_, ?_⟩
+  have preserve (p : Word) (lo : 0x92040 ≤ p.toNat) (hi : p.toNat < 0x9ee00) :
+      u.getMem p = v.getMem p :=
+    (entry.mem p (.inl (by rw [dst]; exact lt_trans hi (by decide)))).trans
+      (out.mem p (.inr (le_trans (by decide) lo)))
+  have rd (i off : Nat) (al : (addr i).toNat % 8 = 0)
+      (lo : 0x92040 ≤ (addr i + alignToDword (BitVec.ofNat 64 off)).toNat)
+      (hi : (addr i + alignToDword (BitVec.ofNat 64 off)).toNat < 0x9ee00) :
+      TopSeek.word u (addr i) off =
+        (v.getWord32 (addr i + BitVec.ofNat 64 off)).zeroExtend 64 := by
+    rw [← TopSeek.word_eq_getWord32 al, TopSeek.word, TopSeek.word, preserve _ lo hi]
+  have next := e.heap.readback 513 (by decide) (by decide)
+  have nextPos : ((lists 513).truncate 32).zeroExtend 64 = 0x4bbcb8 := by decide +kernel
+  refine ⟨entry.out.trans dst, entry.scan.trans start, val, lab, twin, ?_, ?_, ?_, ?_, ?_,
+    ?_, ?_, ?_, ?_, ?_⟩
   · exact (entry.kept _ (by decide)).trans ((out.regs _ (by decide)).trans
       ((e.kept _ (by decide)).trans (port.regs _ (by decide))))
   · exact (entry.mem _ (.inl (by rw [dst]; decide))).trans
       ((out.mem _ (.inr (by decide))).trans ((e.heap.outside _ (.inr (by decide))).trans
         (port.frame _ (by decide) (by decide))))
+  · exact (entry.kept _ (by decide)).trans ((out.regs _ (by decide)).trans e.frame)
+  · exact (entry.kept _ (by decide)).trans ((out.regs _ (by decide)).trans e.batch)
+  · exact (entry.kept _ (by decide)).trans ((out.regs _ (by decide)).trans e.saved)
+  · exact (rd 512 20 (by decide) (by decide) (by decide)).trans
+      (congrArg (BitVec.zeroExtend 64) zero.parent)
+  · exact (rd 256 24 (by decide) (by decide) (by decide)).trans
+      (congrArg (BitVec.zeroExtend 64) (e.heap.readback 256 (by decide) (by decide)).step)
+  · exact (rd 513 0 (by decide) (by decide) (by decide)).trans
+      ((congrArg (BitVec.zeroExtend 64) next.start).trans nextPos)
+  · exact (rd 513 4 (by decide) (by decide) (by decide)).trans
+      ((congrArg (BitVec.zeroExtend 64) next.finish).trans nextPos)
+  · exact (rd 512 0 (by decide) (by decide) (by decide)).trans
+      ((congrArg (BitVec.zeroExtend 64) zero.start).trans pos)
 
 def result (endPC : Word) (s u : MachineState) (a : BitVec 256) (cost : ExecCost) : Prop :=
   u.pc = endPC ∧ Stored s u a ∧ cost.steps ≤ 61149 ∧ cost.cycles ≤ 61296 ∧

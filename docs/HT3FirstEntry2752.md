@@ -23,3 +23,22 @@ and base-131 digit as the entry value, a zero label and a clear twin
 flag. Both the new record and the twin cursor point to `0x4bbb50`.
 The stack register and saved return link survive. Establishing the
 contents of the input triple still requires the preceding leaf run.
+
+## Back to the parent
+
+[HT3FirstReturn2752](../src/HT3FirstReturn2752.lean) continues this
+run through the [twin scan](TopTwins.md) and
+[partner scan](TopSeek2752.md). Equal cursor and destination pointers
+give a zero-length twin range. The END store changes the end of the
+first list to `0x4bbb70`. The machine then restores the parent at heap
+index 256. On this first draw both ends of the partner range are
+`0x4bbcb8`, the start of sibling 513. No partner slot is read.
+
+`keygen_back` and `signer_back` reach seek at `0x137c` and `0x5a3c`,
+respectively, with STEP equal to one and CUR zero at frame 256. The
+extra work after insertion takes at most 29 ordinary cycles. From the
+original leaf return the limits are 61,178 instructions and 61,325
+cycles, with the same one query. The `Parent` postcondition preserves
+all memory from the twin entry except for END's word at 512 and the
+STEP/CUR word at 256. This is the first return to a parent. Costs of
+the remaining visits still need to be established.
