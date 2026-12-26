@@ -3119,6 +3119,7 @@ globs = [
   "SignRingSetup2752",
   "SignRingToMenu",
   "SignRingWalk",
+  "SignRouteBatchAct",
   "SignRouteBatchRoot",
   "SignRouteOfferFrame",
   "SignRouteOfferLoop",

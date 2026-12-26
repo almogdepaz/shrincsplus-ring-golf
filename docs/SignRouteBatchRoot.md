@@ -17,3 +17,21 @@ and child descriptors, the lower control address and two valid list entries.
 The proof uses the exact 8, 14 or 15 ordinary instructions established by
 `OwnerBatch.root_pair`. It starts after the label comparison and does not
 include a proof of the preceding tree construction.
+
+## Continuation and slot accounting
+
+`SignRouteBatchAct` uses the second-pass flag in x7. On the fresh
+branch `LowerCall.equal_continue` supplies an execution with zero query
+blocks before `Stop`, preserves the environment and establishes what
+`Again` means for the right scan. The callback restores the packet
+position from the saved word at 0xb2008.
+
+`LowerCall.equal_act` additionally takes the environment and a fixed
+HASH answer function. The callback either ends the request with the
+caller’s result contract, or resumes the right loop after exactly one
+query with one fewer slot. An old pair resumes at the same instruction
+with no query and an unchanged slot count. In both continuations
+`Right.heap` preserves the row data outside the callback spill area,
+and `Right.snapshot` preserves both pointers and the scan cursors.
+The caller still supplies the child trail of any fresh pair with a
+nonzero offer count and the search from one iteration to the next.
