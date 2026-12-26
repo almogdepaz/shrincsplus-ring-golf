@@ -82,3 +82,6 @@ under ~11 GB peak memory across all `q = 6..27`.
 | `a47r` | Full-`m` `radBank` + `< 11 GB` split refresh for `(7, 16)`, `(8, 16)`, and `(9..11, 16)` & `(9..11, 32)` | 108 | built clean (standard axioms) | peak `10.4 GB` (`radBank` + `≤ 64`-state slices + `≤ 248k` shifts/module) | On `main` (`1488b6dd2e`) |
 | `a48` | `GBankQ12..14` + `(12..14, 16)` & `(12..14, 32)` | 105 | built clean (lead, 26 Dec; peak 10.3 GB for the pair) | target `< 11 GB` (`radBank` + `≤ 64`-state slices + `≤ 248k` shifts/module) | on main |
 | `a49` | `GBankQ15..17` + `(15..17, 16)` & `(15..17, 32)` | 105 | built clean (lead, 26 Dec; peak 10.3 GB for the pair) | target `< 11 GB` (`radBank` + `≤ 64`-state slices + `≤ 248k` shifts/module) | on main |
+| `a50` | `GBankQ18..20` + `(18..20, 16)` & `(18..20, 32)` | 105 | pending lead build | target `< 11 GB` (`radBank` + `≤ 64`-state slices + `≤ 248k` shifts/module) | staged in `a50` |
+| `a51` | `GBankQ21..23` + `(21..23, 16)` & `(21..23, 32)` | 105 | pending lead build | target `< 11 GB` (`radBank` + `≤ 64`-state slices + `≤ 248k` shifts/module) | staged in `a51` |
+| `a52` | `GBankQ24..27` + `(24..26, 16)` & `(24..26, 32)` + `(27, 16)` | 124 | pending lead build | target `< 11 GB` (`radBank` + `≤ 64`-state slices + `≤ 248k` shifts/module) | staged in `a52` |

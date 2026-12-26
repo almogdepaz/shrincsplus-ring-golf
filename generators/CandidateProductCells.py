@@ -132,7 +132,7 @@ REFRESH_SPECS = {
     },
 }
 
-ACTIVE_BATCHES = ("a46", "a47", "a48", "a49")
+ACTIVE_BATCHES = ("a46", "a47", "a48", "a49", "a50", "a51", "a52")
 
 
 def pad_panel_72(top, panel):
