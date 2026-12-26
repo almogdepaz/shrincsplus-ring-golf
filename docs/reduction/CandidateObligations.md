@@ -145,6 +145,16 @@ holds on unrounded physical histories; the scalar boundary passes with an empty 
 
 ## Status against main, 26 December
 
+**Quiet survivor link proved, evening of 26 December.** `quietSurvivorLink k : QuietSurvivorLink k` is now a theorem with no hypotheses (`Uniform2752QuietAssemble`). With it, `quietHistoryCard_eleven_proved` gives the history-card bound `S.card ≤ 39/40 · (width k − 1) · 2^44` for every `QuietHistory k z 11 S`, with standard axioms, built clean in the full tree. The chain is the `Uniform2752Quiet*` files:
+- the dark-survival DP (`ndp_survivors_le_max`);
+- the start counts (`QuietStart`, `cntSil_start`);
+- the count recursion (`cntSil_succ`, `cntSil_ndp`, `sum_cntSil_le`);
+- the site and event bridge (`QuietSite`);
+- the injection (`inject_le`);
+- the reading of the `.dark` blocks as silence at each of the 44 steps.
+
+An independent vacuity audit of the chain found no vacuous statement. This removes `QuietSurvivorLink` as a premise of the history-card bound.
+
 **Selection revision and referee items closed, evening of 26 December.** The revised [selection](Uniform2754WorkerThreeSelection.md) answers both items the referee left open.
 - **STOP order:** at a successful nonroot join, every final site call is appended before any STOP, discarded entries included. A second-pass hit skips the HASH; a miss advances END before use. STOP is read after the pointer write and the USED update on both paths (HT3 PCs 5d60–5d78).
 - **Owner tips:** each completed entry emits exactly one tag-1280 `Root.packet` HASH (at 6fbc), even after two hits. Chain calls are a separate kind.
