@@ -3200,6 +3200,8 @@ globs = [
   "SignVisitCounters",
   "SignVisitData",
   "SignVisitExample",
+  "SignVisitLower",
+  "SignVisitOwner",
   "SignVisitPath",
   "SignVisitPrefix",
   "SignVisitRoute",
