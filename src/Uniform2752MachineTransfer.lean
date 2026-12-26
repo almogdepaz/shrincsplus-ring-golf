@@ -295,7 +295,7 @@ theorem top_of_premises {A : Type} (d : Plan A) (s : Submission) (adv : Adversar
         expectedValue ($ᵗ SecretKey : ProbComp SecretKey)
           (fun sk => Pr[win sk | installedDraw (next sk)]) :=
   (transfer_of_premises D d s adv Q w v σ sites next win eager covers x onMiss wle vnn kept
-    paid).trans (add_le_add_right fixedLoss_le _)
+    paid).trans (add_le_add_left fixedLoss_le _)
 
 #print axioms transferAtKey
 #print axioms idealEqTrial
