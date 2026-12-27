@@ -41,6 +41,7 @@ from . import CandidateOrdinaryTables as ord_tables
 from . import CandidatePinnedBounds as pinned
 from . import CandidateProduct as product
 from . import CandidateProductRows as product_rows
+from . import CompactCell as compact_cell
 
 ALL_SHAPES = (0, 1, 2, 4, 5)
 REMAINING_CELLS = tuple(sorted(c for c in ord_tables.PRODUCT if c != (6, 16)))
@@ -2950,6 +2951,11 @@ def _emit_rad_bank_eq_proof(tag):
 
 
 def emit_cell_modules(store):
+    """Emit one Product cell's modules, Step modules in compact form (`CompactCell`)."""
+    return compact_cell.compact_cell_modules(_emit_cell_modules_raw(store))
+
+
+def _emit_cell_modules_raw(store):
     """Emit the 5 Lean modules (Defs, StepA, StepB, StepC, Data) for one Product cell (q, u)."""
     q = store["q"]
     u = store["u"]
@@ -4044,6 +4050,11 @@ def emit_v2_upgrade_module(q, u):
 
 
 def emit_cell_modules_v2(store):
+    """Emit one q >= 9 Product cell's modules, Step modules in compact form (`CompactCell`)."""
+    return compact_cell.compact_cell_modules(_emit_cell_modules_v2_raw(store))
+
+
+def _emit_cell_modules_v2_raw(store):
     """Emit the 16 Lean modules (<11 GB RAM each) for one q >= 9 Product cell (q, u)."""
     q = store["q"]
     u = store["u"]
