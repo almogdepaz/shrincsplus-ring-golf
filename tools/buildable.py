@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import sys
 from pathlib import Path
 
@@ -33,6 +32,7 @@ from build import (  # noqa: E402
     is_vendored,
     local_order,
     src_path,
+    uniform_globs,
 )
 
 
@@ -72,9 +72,10 @@ def build_graph(mods: list[str], excl: set[str]) -> tuple[dict[str, list[str]], 
 def check_globs(mods: list[str]) -> tuple[bool, str]:
     lf = ROOT / "lakefile.toml"
     text = lf.read_text(encoding="utf-8").replace("\r\n", "\n")
-    m = re.search(r"^globs = \[\n.*?\n\]\n", text, re.MULTILINE | re.DOTALL)
-    if not m:
-        return False, "lakefile.toml: could not locate `globs = [...]` block"
+    try:
+        m = uniform_globs(text)
+    except ValueError as exc:
+        return False, str(exc)
     expected = "globs = [\n" + "".join(f'  "{mod}",\n' for mod in mods if not is_vendored(mod)) + "]"
     actual = m.group(0).rstrip("\n")
     if actual == expected:
@@ -84,7 +85,7 @@ def check_globs(mods: list[str]) -> tuple[bool, str]:
     act_set = set(actual.splitlines()[1:-1])
     added = sorted(exp_set - act_set)
     removed = sorted(act_set - exp_set)
-    parts = ["lakefile.toml globs out of sync with src/:"]
+    parts = ["lakefile.toml Uniform2754 globs out of sync with src/:"]
     if added:
         parts.append(f"  missing in lakefile.toml ({len(added)}): {', '.join(added[:10])}")
     if removed:
