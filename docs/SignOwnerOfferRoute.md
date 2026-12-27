@@ -74,3 +74,23 @@ clear. The first descent and the 49-block cold menu call preserve
 that control word. The resumed owner has 722,181 offers left.
 This bound covers callback hashes. Further menus and combines
 use a separate budget.
+
+## Paid visit continuation
+
+[SignOwnerOfferClose](../src/SignOwnerOfferClose.lean) provides two
+entry points. `OwnerLoop.finish` accepts an arbitrary first visit and
+uses the credit read there. `OwnerLoop.from_ring` starts at the ring
+entry and only asks for plans at a first visit with the verified
+722,181 credits.
+
+A plan supplies a search invariant, its starting budget and a proof
+that search plus outstanding credit fits in the remaining allowance.
+An owner retry must match the paid model. After a selection the plan
+must establish the opening continuation with the actual HASH reply
+and child pointers. Both obligations receive a checked path from
+the beginning of the paying visit, with its measured block count.
+
+`OwnerLoop.remaining` combines these plans with the lower-call
+obligations to give `VisitData.Remaining`. The lower leaf and search
+proofs, first-pass owner search, budgets, retry correspondence and
+successful opening are still required.
