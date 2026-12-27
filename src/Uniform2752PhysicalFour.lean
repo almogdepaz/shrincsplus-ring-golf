@@ -24,8 +24,11 @@ Statements.
 Named inputs (unrefereed numeric claims, per the note): `retain` / `warm` (§2, the direct witnesses
 on `1ecf9bd5` plus the terminal stage inequalities), the five receipt bounds `Y C G E D`, and `v`.
 
-Jointly satisfiable: all inputs are upper bounds on fixed rationals; they hold with `F` the actual
-retained sum less 0.123 and `Y C G E D v` the actual costs (as `m1_satisfiable`).
+Joint satisfiability is claimed for `screened_physical` and `prices_physical` only, the two the
+referee checked: their inputs are upper bounds on fixed rationals, so they hold with `F` the actual
+retained sum less 0.123 and `Y C G E D v` the actual costs (as `m1_satisfiable`). No such claim is
+made for `screened_walk` or for the module as a whole: its named input `warm` fixes `F` to the Walk
+figure, so it holds only if the §2 bound does.
 `Current` (`Uniform2754ChainRimWarmIdle`) is not in the import closure (5,187 local modules,
 checked by walking the imports).
 -/
