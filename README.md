@@ -50,6 +50,11 @@ plus changed modules with complete local imports on pull requests. A passing
 [smoke run](https://github.com/bramcohen/shrincsplus-ring-golf/actions/runs/51666306031)
 does not mean all 16 roots have been checked.
 
+The CI hygiene job checks the module list first. Run
+`python3 tools/buildable.py --check-globs` locally before the longer tests.
+If the same names appear out of order or with duplicates, the check reports the
+first differing line in `lakefile.toml`. Compare with `python3 tools/build.py --lake-globs`.
+
 To run the same Python regression tests as the CI hygiene job, use
 `python3 -B -m unittest discover -s tools -v` from the repository root. These tests
 use the standard library and do not require Lean or regenerated tables.

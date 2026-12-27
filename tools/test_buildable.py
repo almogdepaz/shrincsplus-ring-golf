@@ -50,6 +50,21 @@ class BuildableTest(unittest.TestCase):
         result = check(other + stale + uniform + correct)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_globs_report_first_difference_even_with_the_same_names(self):
+        for name in ("A", "B"):
+            (self.src / f"{name}.lean").touch()
+        lake = self.src.parent / "lakefile.toml"
+        header = '# libraries\n[[lean_lib]]\nname = "Uniform2754"\nglobs = [\n'
+        for names, diagnostic in [
+            ("BA", 'lakefile.toml:5: expected "A", got "B"'),
+            ("ABB", 'lakefile.toml:7: expected ], got "B"'),
+        ]:
+            with self.subTest(names=names):
+                lake.write_text(header + "".join(f'  "{n}",\n' for n in names) + "]\n")
+                result = subprocess.run([*self.cmd, "--check-globs"], capture_output=True, text=True)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn(diagnostic, result.stdout)
+
     def test_d1_staging_preserves_an_earlier_library(self):
         root = self.src.parent
         other = '[[lean_lib]]\nname = "Other"\nglobs = [\n  "Keeper",\n]\n'
