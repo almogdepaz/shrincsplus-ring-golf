@@ -3264,6 +3264,7 @@ globs = [
   "SignOwnerNewTip",
   "SignOwnerNextFrames",
   "SignOwnerNextSeek",
+  "SignOwnerObservedZero",
   "SignOwnerOffer",
   "SignOwnerOfferCall",
   "SignOwnerOfferClose",
