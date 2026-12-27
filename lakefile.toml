@@ -3175,6 +3175,7 @@ globs = [
   "SignPadsBridge",
   "SignPadsFirst",
   "SignPadsLaunch",
+  "SignPadsRetry",
   "SignPadsScan",
   "SignPartialStrict",
   "SignPathAdvance",
