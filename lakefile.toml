@@ -18795,6 +18795,7 @@ globs = [
   "VerifierTopSteps",
   "VerifierTopWords",
   "VerifierTraversal",
+  "VerifierUnpack2752",
   "VerifierWireDividend",
   "VerifierWireFixed2752",
   "VerifierWireRecords",
