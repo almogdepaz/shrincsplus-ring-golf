@@ -3742,6 +3742,7 @@ globs = [
   "Uniform2752DrawCount",
   "Uniform2752DrawDiv",
   "Uniform2752DrawJudge",
+  "Uniform2752EntryRoom",
   "Uniform2752FailureMask",
   "Uniform2752FinalPAverage",
   "Uniform2752FinalPAveraged",
