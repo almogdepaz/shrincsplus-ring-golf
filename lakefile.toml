@@ -4505,6 +4505,7 @@ globs = [
   "Uniform2752FinalPTrialFunded",
   "Uniform2752FinalPUsable",
   "Uniform2752FinalPWeak",
+  "Uniform2752FinalPWeak25",
   "Uniform2752FinalPWindow",
   "Uniform2752FinalPWindowAllowance",
   "Uniform2752FinalPWindowBoundOffset",
