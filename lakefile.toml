@@ -5320,6 +5320,7 @@ globs = [
   "Uniform2752WalkGuardSeedStep",
   "Uniform2752WalkGuardShare",
   "Uniform2752WalkGuardSlots",
+  "Uniform2752WalkGuardSlotsRow",
   "Uniform2752WalkGuardSpillSplit",
   "Uniform2752WalkGuardSteps",
   "Uniform2752WalkGuardSums",
