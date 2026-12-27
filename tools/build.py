@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the uniform2754 import closure one module at a time.
+"""Check the uniform2754 import closure in dependency order.
 
 Every module of this repository lives in src/: flat modules as src/<Module>.lean,
 dotted ones as src/A/B/C.lean. That includes the seven upstream shrincs.golf modules
@@ -26,8 +26,10 @@ reaches one stops with the list of tables it needs (regenerate them into src/ wi
 scripts in generators/, or wait for the Lean definitions that replace them).
 Environment: UNIFORM_LEAN_THREADS (default min(4, cpus)) sets `lean -j`.
 """
-from pathlib import Path
+from collections import deque
 from graphlib import CycleError, TopologicalSorter
+from pathlib import Path
+from threading import Lock
 import argparse, hashlib, json, os, re, subprocess, sys, time
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -183,11 +185,34 @@ def source_size(order, absent, external):
     return int(entries > max_entries or total > max_total or largest > max_file)
 
 
+def check_parallel(deps, check):
+    """Run at most two checks. Release importers only after successful cache publication."""
+    from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+
+    graph = TopologicalSorter(deps)
+    graph.prepare()
+    ready = deque()
+    running = {}
+    workers = 2
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        while graph.is_active():
+            ready.extend(graph.get_ready())
+            while ready and len(running) < workers:
+                module = ready.popleft()
+                running[pool.submit(check, module)] = module
+            finished, _ = wait(running, return_when=FIRST_COMPLETED)
+            for future in finished:
+                future.result()  # On failure, stop dispatching and wait for the other check.
+                graph.done(running.pop(future))
+
+
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0], allow_abbrev=False)
     parser.add_argument('targets', nargs='*', metavar='MODULE',
                         help='roots to check (default: Uniform2754Roots; all modules for '
                              '--check-imports and --missing-tables)')
+    parser.add_argument('--parallel', action='store_true',
+                        help='build up to two independent modules at once (default: one)')
     for flag, help_text in (
         ('--plan', 'print the number of modules and stop'),
         ('--source-size', 'measure local sources without Lean (exit 0 within limits, '
@@ -200,6 +225,8 @@ def main(argv):
         parser.add_argument(flag, dest='flags', action='append_const', const=flag, help=help_text)
     args = parser.parse_intermixed_args(argv)
     flags = set(args.flags or [])
+    if args.parallel and flags:
+        parser.error('--parallel cannot be combined with report modes')
     if '--source-size' in flags and len(flags) > 1:
         print('--source-size cannot be combined with other modes')
         sys.exit(2)
@@ -303,21 +330,32 @@ def main(argv):
 
     OUT.mkdir(exist_ok=True)
     os.environ['LEAN_PATH'] = str(OUT) + os.pathsep + os.environ.get('LEAN_PATH', '')
+    # Each module has one writer, and only completed imports are read.
+    # The timing log is shared even by independent modules.
     stamp = {}
-    for k in order:
+    timings = Lock()
+
+    def check(k):
         dest = OUT / (k.replace('.', '/') + '.olean')
         dest.parent.mkdir(exist_ok=True, parents=True)
         tag = dest.with_suffix('.sha256')
         stamp[k] = hashlib.sha256(src_path(k).read_bytes() + ''.join(stamp[x] for x in deps[k]).encode()).hexdigest()
-        if dest.exists() and tag.exists() and tag.read_text() == stamp[k]: continue
+        if dest.exists() and tag.exists() and tag.read_text() == stamp[k]: return
         tag.unlink(missing_ok=True)
         print('Checking', k, flush=True)
         t0 = time.time()
         extra = VENDORED_ARGS if is_vendored(k) else []
         subprocess.run(['lean', '-j', str(threads), *extra, '-R', str(SRC), '-o', str(dest), str(src_path(k))], check=True)
-        with open(OUT / 'runs.jsonl', 'a') as f:
-            f.write(json.dumps({'module': k, 'seconds': round(time.time() - t0, 2), 'lean_threads': threads}) + '\n')
+        elapsed = round(time.time() - t0, 2)
+        with timings, open(OUT / 'runs.jsonl', 'a') as f:
+            f.write(json.dumps({'module': k, 'seconds': elapsed, 'lean_threads': threads}) + '\n')
         tag.write_text(stamp[k])
+
+    if args.parallel:
+        check_parallel(deps, check)
+    else:
+        for k in order:
+            check(k)
 
 
 if __name__ == '__main__':
