@@ -14438,6 +14438,7 @@ globs = [
   "Uniform2754Margin",
   "Uniform2754MarkerWide",
   "Uniform2754Menu",
+  "Uniform2754MeterVariableFee",
   "Uniform2754Offer",
   "Uniform2754OrderedActivationTail",
   "Uniform2754OrderedAligned",
