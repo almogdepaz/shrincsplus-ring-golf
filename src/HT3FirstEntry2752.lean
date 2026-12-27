@@ -217,13 +217,30 @@ private theorem above_record (port : TopCall.Ports b s t) (e : First p t v) {a :
   · rintro rfl
     exact absurd hi (by decide)
 
-theorem exact_run_frame (c : TopCall.Code im b) (pc : s.pc = b + 0x10)
+/-- The tree frame installation, first query and record stores leave
+the caller's words below the heap intact outside the HASH packet. -/
+def BelowHeap (s u : MachineState) : Prop :=
+  ∀ q : Word, q.toNat < 0x2000 ∨ (0x2060 ≤ q.toNat ∧ q.toNat < 0x92040) →
+    u.getMem q = s.getMem q
+
+private theorem below_heap (port : TopCall.Ports b s t) (e : First p t v) {a : BitVec 256}
+    (h : TopHash.Saved v u a 0 0 1) : BelowHeap s u := by
+  obtain ⟨w,out,slot,entry⟩ := h
+  have dst : TopHash.slot w = 0x4bbb50 :=
+    slot.trans ((fields e).2.2.trans (by decide +kernel))
+  intro q hq
+  have lo : q.toNat < 0x92040 := by omega
+  refine (entry.mem q (.inl (by rw [dst]; exact lt_trans lo (by decide)))).trans
+    ((out.mem q (by omega)).trans ((e.heap.outside q (.inl lo)).trans (port.frame q ?_ ?_)))
+  all_goals rintro rfl; exact absurd hq (by decide)
+
+theorem exact_run_ranges (c : TopCall.Code im b) (pc : s.pc = b + 0x10)
     (tip : CodeAt im p TopHash.code)
     (init : ∀ {t : MachineState}, t.pc = b + 0x34 →
       ∃ v k z, Steps im t k z v ∧ k ≤ z ∧ z ≤ 61078 ∧ First p t v) :
     ∃ i j, i ≤ 61149 ∧ j ≤ 61296 ∧
       SimRun im s (hQuery (TopHash.packet (words s))) i
-        (fun u a cost => (u.pc = p+308 ∧ Stored s u a ∧ AboveRecord s u) ∧ cost = ⟨i,j,1,1⟩) := by
+        (fun u a cost => (u.pc = p+308 ∧ Stored s u a ∧ AboveRecord s u ∧ BelowHeap s u) ∧ cost = ⟨i,j,1,1⟩) := by
   obtain ⟨t, setup, port⟩ := c.ports pc
   obtain ⟨v, k, z, run, kz, bound, e⟩ := init port.pc
   obtain ⟨space, md, nonce, _⟩ := data e
@@ -232,7 +249,20 @@ theorem exact_run_frame (c : TopCall.Code im b) (pc : s.pc = b + 0x10)
   refine ⟨9+k+62,9+z+209,by omega,by omega,
     (SimRun.steps_then (setup.trans run) h).conseq le_rfl ?_⟩
   rintro u a cost ⟨_, ⟨here, saved, rfl⟩, _, rfl⟩ _
-  exact ⟨⟨here,stored port e saved,above_record port e saved⟩,rfl⟩
+  exact ⟨⟨here,stored port e saved,above_record port e saved,
+    below_heap port e saved⟩,rfl⟩
+
+theorem exact_run_frame (c : TopCall.Code im b) (pc : s.pc = b + 0x10)
+    (tip : CodeAt im p TopHash.code)
+    (init : ∀ {t : MachineState}, t.pc = b + 0x34 →
+      ∃ v k z, Steps im t k z v ∧ k ≤ z ∧ z ≤ 61078 ∧ First p t v) :
+    ∃ i j, i ≤ 61149 ∧ j ≤ 61296 ∧
+      SimRun im s (hQuery (TopHash.packet (words s))) i
+        (fun u a cost => (u.pc = p+308 ∧ Stored s u a ∧ AboveRecord s u) ∧ cost = ⟨i,j,1,1⟩) := by
+  obtain ⟨i,j,hi,hj,r⟩ := exact_run_ranges c pc tip init
+  refine ⟨i,j,hi,hj,r.conseq le_rfl ?_⟩
+  rintro u a cost ⟨⟨here,saved,above,_⟩,eq⟩ _
+  exact ⟨⟨here,saved,above⟩,eq⟩
 
 theorem exact_run (c : TopCall.Code im b) (pc : s.pc = b + 0x10)
     (tip : CodeAt im p TopHash.code)
