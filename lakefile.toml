@@ -4953,6 +4953,7 @@ globs = [
   "Uniform2752PhysicalFour",
   "Uniform2752PlanGroups",
   "Uniform2752PlanPaths",
+  "Uniform2752PrefixFoldMoments",
   "Uniform2752PriceTables",
   "Uniform2752PricedCount",
   "Uniform2752PricedCountAll",
