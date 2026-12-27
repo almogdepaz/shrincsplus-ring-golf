@@ -20,8 +20,9 @@ variable {z s t y : MachineState} {input : ShrincsGolf.Input size .verify}
   {a : Accepted} {k : Fin 4} {sig : Wire.Sig2752 k}
   {w : Wire.Sig2752 (Descriptors.profileIndex a)}
 
-private theorem readSlot {p : Word} (lo : 8192 ≤ p.toNat) (hi : p.toNat + 24 < 21632)
-    (same : ∀ q : Word, 8192 ≤ q.toNat → q.toNat < 21632 → t.getMem q = s.getMem q) :
+private theorem readSlot {p : Word} {a b : Nat} (lo : a ≤ p.toNat) (hi : p.toNat + 24 < b)
+    (cap : b ≤ 2^64)
+    (same : ∀ q : Word, a ≤ q.toNat → q.toNat < b → t.getMem q = s.getMem q) :
     Combine.record t p = Combine.record s p ∧ t.getMem (p+24) = s.getMem (p+24) := by
   have off (i : Word) (lt : i.toNat ≤ 24) : t.getMem (p+i) = s.getMem (p+i) := by
     apply same <;> rw [BitVec.toNat_add, Nat.mod_eq_of_lt (by omega)] <;> omega
@@ -29,14 +30,15 @@ private theorem readSlot {p : Word} (lo : 8192 ≤ p.toNat) (hi : p.toNat + 24 <
     off 16 (by decide), off 24 (by decide)]
   exact ⟨rfl,rfl⟩
 
-/-- A single memory frame preserves the typed fields, including
-the distinct path modulus words. -/
-theorem Records.keep (r : Records s sig)
-    (same : ∀ q : Word, 8192 ≤ q.toNat → q.toNat < 21632 → t.getMem q = s.getMem q) :
+/-- The decoder writes between the 143 fixed records and 36 path
+records. Preservation of these two ranges suffices. -/
+theorem Records.keep_regions (r : Records s sig)
+    (fields : ∀ q : Word, 8192 ≤ q.toNat → q.toNat < 12768 → t.getMem q = s.getMem q)
+    (path : ∀ q : Word, 20480 ≤ q.toNat → q.toNat < 21632 → t.getMem q = s.getMem q) :
     Records t sig := by
   have fixed {v : Nat} {p : Word} (f : FixedWire.Record s p v)
-      (lo : 8192 ≤ p.toNat) (hi : p.toNat + 24 < 21632) : FixedWire.Record t p v := by
-    obtain ⟨x,y⟩ := readSlot lo hi same
+      (lo : 8192 ≤ p.toNat) (hi : p.toNat + 24 < 12768) : FixedWire.Record t p v := by
+    obtain ⟨x,y⟩ := readSlot lo hi (by decide) fields
     exact ⟨x.trans f.field,y.trans f.modulus⟩
   refine ⟨⟨fixed r.fixed.guard (by decide) (by decide), ?_,
     fixed r.fixed.lastTip (by decide) (by decide), ?_,
@@ -54,8 +56,15 @@ theorem Records.keep (r : Records s sig)
   · intro i
     have addr : (Combine.slot 0x5000 i.val).toNat = 20480 + 32*i.val :=
       bv_ofNat_toNat_of_lt (by omega)
-    obtain ⟨l,h⟩ := readSlot (p := Combine.slot 0x5000 i.val) (by omega) (by omega) same
+    obtain ⟨l,h⟩ := readSlot (p := Combine.slot 0x5000 i.val)
+      (by omega) (by omega) (by decide) path
     exact ⟨l.trans (r.path i).1,h.trans (r.path i).2⟩
+
+theorem Records.keep (r : Records s sig)
+    (same : ∀ q : Word, 8192 ≤ q.toNat → q.toNat < 21632 → t.getMem q = s.getMem q) :
+    Records t sig :=
+  r.keep_regions (fun q lo hi => same q lo (by omega))
+    (fun q lo hi => same q (by omega) hi)
 
 /-- The unpacker carries all the inputs to the row calculation. -/
 theorem RingEntry.forward (r : RingEntry z y input a w) (c : Forward.Caps z) :
@@ -117,6 +126,7 @@ theorem RingEntry.result (r : RingEntry z y input a w) (p : Forward.Inputs y a) 
   rw [Unary.result,r.header,ser,d,r.query p]
   simp only [Forward.firstRadix,rad,guardResult]
 
+#print axioms Records.keep_regions
 #print axioms Records.keep
 #print axioms RingEntry.forward
 #print axioms RingEntry.header
