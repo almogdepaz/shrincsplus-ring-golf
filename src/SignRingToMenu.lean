@@ -88,23 +88,28 @@ def Storage (a : Word) : Prop :=
 def PathStorage (a : Word) : Prop :=
   Storage a ∨ (0x70d80 ≤ a.toNat ∧ a.toNat < 0x710e0)
 
+/-- Preserve the salt as well as the path. The guard triple at
+0x70018 belongs to the row-2 output. -/
+def InputStorage (a : Word) : Prop :=
+  PathStorage a ∨ (0x70000 ≤ a.toNat ∧ a.toNat < 0x70010)
+
 private theorem copy_storage (out : Row2.Output s t d) (hi : d ≤ 6)
-    (a : Word) (ha : PathStorage a) : t.getMem a = s.getMem a := by
+    (a : Word) (ha : InputStorage a) : t.getMem a = s.getMem a := by
   have cap : 8*2^d ≤ 512 := by
     have := Nat.pow_le_pow_right (n := 2) (by decide) hi
     omega
   apply out.other
   intro w
   have := w.bounds cap
-  unfold PathStorage Storage at ha
+  unfold InputStorage PathStorage Storage at ha
   omega
 
-theorem to_menu_path (h : Hash) (pc : s.pc = 0x69cc) (state : s.getReg .x2 = 0x18d0)
+theorem to_menu_inputs (h : Hash) (pc : s.pc = 0x69cc) (state : s.getReg .x2 = 0x18d0)
     (ht : (s.getMem 4376).toNat = d) (lo : 4 ≤ d) (hi : d ≤ 6) (data : Caps s) :
     ∃ t, Run h s t (price d 44) ∧ MenuReady d s t ∧
       (∀ a : Word, 4192 ≤ a.toNat → a.toNat < 5184 → t.getMem a = s.getMem a) ∧
       (∀ i, i < 46 → t.getMem (Stores.RingMeta.slot i) = item s i) ∧
-      (∀ a, PathStorage a → t.getMem a = s.getMem a) := by
+      (∀ a, InputStorage a → t.getMem a = s.getMem a) := by
   obtain ⟨v,k,setup,_,_,r⟩ := Stores.RingMeta.to_ordinary pc
   obtain ⟨u,rows,here,out,frame⟩ := run h r.entry (initial r state ht lo hi)
   obtain ⟨work,aligned,bound⟩ := out.short
@@ -135,10 +140,19 @@ theorem to_menu_path (h : Hash) (pc : s.pc = 0x69cc) (state : s.getReg .x2 = 0x1
     exact (low _ (by omega) (by omega)).trans (r.saved i hi)
   · intro a ha
     refine (copy_storage result hi a ha).trans ((frame a ?_).trans (r.outside a ?_ ?_ ?_))
-    · unfold PathStorage Storage at ha; unfold Safe; omega
-    · rintro rfl; exact absurd ha (by unfold PathStorage Storage; decide)
-    · rintro rfl; exact absurd ha (by unfold PathStorage Storage; decide)
-    · unfold PathStorage Storage at ha; omega
+    · unfold InputStorage PathStorage Storage at ha; unfold Safe; omega
+    · rintro rfl; exact absurd ha (by unfold InputStorage PathStorage Storage; decide)
+    · rintro rfl; exact absurd ha (by unfold InputStorage PathStorage Storage; decide)
+    · unfold InputStorage PathStorage Storage at ha; omega
+
+theorem to_menu_path (h : Hash) (pc : s.pc = 0x69cc) (state : s.getReg .x2 = 0x18d0)
+    (ht : (s.getMem 4376).toNat = d) (lo : 4 ≤ d) (hi : d ≤ 6) (data : Caps s) :
+    ∃ t, Run h s t (price d 44) ∧ MenuReady d s t ∧
+      (∀ a : Word, 4192 ≤ a.toNat → a.toNat < 5184 → t.getMem a = s.getMem a) ∧
+      (∀ i, i < 46 → t.getMem (Stores.RingMeta.slot i) = item s i) ∧
+      (∀ a, PathStorage a → t.getMem a = s.getMem a) := by
+  obtain ⟨t,run,menu,fields,records,frame⟩ := to_menu_inputs h pc state ht lo hi data
+  exact ⟨t,run,menu,fields,records,fun x hx => frame x (.inl hx)⟩
 
 theorem to_menu_storage (h : Hash) (pc : s.pc = 0x69cc) (state : s.getReg .x2 = 0x18d0)
     (ht : (s.getMem 4376).toNat = d) (lo : 4 ≤ d) (hi : d ≤ 6) (data : Caps s) :
@@ -165,6 +179,7 @@ theorem to_menu (h : Hash) (pc : s.pc = 0x69cc) (state : s.getReg .x2 = 0x18d0)
   obtain ⟨t,path,ready,_⟩ := to_menu_frame h pc state ht lo hi data
   exact ⟨t,path,ready⟩
 
+#print axioms to_menu_inputs
 #print axioms to_menu_path
 #print axioms to_menu_storage
 #print axioms to_menu_frame
