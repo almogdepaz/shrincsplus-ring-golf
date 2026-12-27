@@ -4708,6 +4708,7 @@ globs = [
   "Uniform2752QuietAllSlots",
   "Uniform2752QuietAppend",
   "Uniform2752QuietAssemble",
+  "Uniform2752QuietAvgEq",
   "Uniform2752QuietBound",
   "Uniform2752QuietBounds",
   "Uniform2752QuietChoice",
