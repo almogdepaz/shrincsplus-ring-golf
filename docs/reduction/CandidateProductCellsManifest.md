@@ -12,6 +12,11 @@ under ~11 GB peak memory across all `q = 6..27`.
      `src/Uniform2752FinalPProductCell6_16{Defs,GBankA,GBankB,EBankA1..A4,EBankB1..B4,Data}.lean`.
 
 2. **Remaining 39 Product cells (`generators/CandidateProductCells.py`):**
+   - Run `python3 -B -m unittest tools.test_candidate_product_cells` for all receipt,
+     radius and manifest checks. The manifest test runs the unpacked checks on the
+     latest batch’s first two cells and the radius checks on its first and last cells
+     before releasing each store. The separate radius test covers `(7, 16)` and
+     `(8, 16)`. Fast emission still uses independently computed inputs.
    - **Shared foundation (`20` Lean modules, built once for all 39 cells):**
      - `src/Uniform2752FinalPProductCellCommon.lean`: shared bank types (including sparse
        `PairBank.empty`), `eval%`-materialized `Mix.State` rank banks for `capN = min(q, 9) ∈ {6, 7, 8, 9}`,

@@ -1,6 +1,7 @@
 """Focused unit tests for generators.CandidateProductCells across ACTIVE_BATCHES and rad m >= 5."""
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 from generators import CandidateProductCells as pcells
 
@@ -44,32 +45,48 @@ class TestCandidateProductCells(unittest.TestCase):
 
         active_batches = pcells.ACTIVE_BATCHES
         latest_batch = active_batches[-1]
+        latest_cells = pcells.BATCH_SPECS[latest_batch]["cells"]
+        built = []
+        compute_store = pcells.compute_cell_store
+
+        def checked_store(q, u, *args, **kwargs):
+            # Run extra checks while the bundle still owns this cell, not on a second store.
+            store = compute_store(q, u, *args, **kwargs)
+            built.append((q, u))
+            if (q, u) in latest_cells[:2]:
+                # Independent 49-lane and 72-slot pad checks, in addition to packed verification.
+                with self.subTest(unpacked=(q, u)):
+                    pcells.verify_cell_receipt(store, full_unpacked=True)
+            if (q, u) in (latest_cells[0], latest_cells[-1]):
+                self.check_emitted_rad(q, u, store)
+            return store
+
+        # A warm byte cache would skip store construction and the checks above.
+        pcells.emit_cell_modules_cached.cache_clear()
         active_mods = {}
         latest_mods = {}
 
-        for bname in active_batches:
-            spec = pcells.BATCH_SPECS[bname]
-            is_latest = bname == latest_batch
-            b_mods = pcells.emit_bundle(
-                shared=spec["shared"],
-                shared_v2=spec["shared_v2"],
-                v2_upgrades=spec["v2_upgrades"],
-                gbanks=spec["gbanks"],
-                cells=spec["cells"],
-                v2_cells=spec["v2_cells"],
-                verify=is_latest,
-            )
-            self.assertTrue(set(active_mods.keys()).isdisjoint(set(b_mods.keys())))
-            active_mods.update(b_mods)
-            if is_latest:
-                latest_mods = b_mods
+        with patch.object(pcells, "compute_cell_store", checked_store):
+            for bname in active_batches:
+                spec = pcells.BATCH_SPECS[bname]
+                is_latest = bname == latest_batch
+                b_mods = pcells.emit_bundle(
+                    shared=spec["shared"],
+                    shared_v2=spec["shared_v2"],
+                    v2_upgrades=spec["v2_upgrades"],
+                    gbanks=spec["gbanks"],
+                    cells=spec["cells"],
+                    v2_cells=spec["v2_cells"],
+                    verify=is_latest,
+                )
+                self.assertTrue(set(active_mods.keys()).isdisjoint(set(b_mods.keys())))
+                active_mods.update(b_mods)
+                if is_latest:
+                    latest_mods = b_mods
 
-        # Full un-SIMD 49-lane & 72-slot pad cross-check + fast/full byte-identity check
-        # on the first pair of cells in the latest batch.
-        latest_cells = pcells.BATCH_SPECS[latest_batch]["cells"]
+        self.assertCountEqual(built, latest_cells)
+        # Keep the fast emitter independent of the full stores.
         for q_chk, u_chk in latest_cells[:2]:
-            st_full = pcells.compute_cell_store(q_chk, u_chk, survivors, edge_groups)
-            pcells.verify_cell_receipt(st_full, full_unpacked=True)
             fast_mods = pcells.emit_cell_modules_v2(
                 pcells.compute_cell_emit_spec(q_chk, u_chk, survivors, edge_groups)
             )
@@ -113,10 +130,13 @@ class TestCandidateProductCells(unittest.TestCase):
 
     def test_emitted_rad_covers_all_discarded_queries_and_fails_if_m_ge_5_missing(self):
         survivors, edge_groups = pcells.build_shared_shape_tables()
-        latest_cells = pcells.BATCH_SPECS[pcells.ACTIVE_BATCHES[-1]]["cells"]
-        sample_cells = sorted({(7, 16), (8, 16), latest_cells[0], latest_cells[-1]})
-        for q, u in sample_cells:
-            store = pcells.compute_cell_store(q, u, survivors, edge_groups)
+        # The first and last latest-batch cells are checked during bundle emission.
+        for q, u in ((7, 16), (8, 16)):
+            self.check_emitted_rad(q, u, pcells.compute_cell_store(q, u, survivors, edge_groups))
+
+    def check_emitted_rad(self, q, u, store):
+        with self.subTest(rad=(q, u)):
+            self.assertEqual((store["q"], store["u"]), (q, u))
             emitted = pcells.emitted_rad_table(store)
             queried = pcells.discarded_rad_queries(store)
             nz_m_ge_5 = [(k3, v) for k3, v in queried.items() if k3[2] >= 5 and v > 0]
