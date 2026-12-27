@@ -3032,6 +3032,7 @@ globs = [
   "SignInitialScratch",
   "SignInitialValid",
   "SignInitialZero",
+  "SignLoadedVisits",
   "SignLookupTable",
   "SignLoopTermination",
   "SignLowerDivide",
