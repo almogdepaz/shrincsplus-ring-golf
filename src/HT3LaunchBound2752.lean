@@ -1,5 +1,5 @@
 import HT3LaunchStatic2752
-import HT3BeforeKeygen2752
+import HT3PendingKeygen2752
 
 /-! Keygen bounds from the first parent seek to each supported final
 phase. Execution can exhaust its fuel on either side of the cut. -/
@@ -25,10 +25,47 @@ theorem finish (path : Keygen.FinalPath images2752 t p n aux) (h : Hash) (fuel :
     exact ⟨op,mode,eq⟩
   exact (evaluated_execute_mono _ h fuel t (aux+n+1)).2.trans (proof.eval h).le
 
+/-- The two child arrays also preserve their START words through the
+first record and both empty scans. COMPLETE need not be stable. -/
+theorem Loaded.starts {seed : BitVec 128} {sp ra : Word} {m : Mode}
+    (a : Loaded m h seed ra sp s) :
+    ∃ u v, Frames.Heap 823 u v ∧ read s 0x92100 = read v 0x92100 ∧
+      read s 0x92140 = read v 0x92140 := by
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,stored,parent⟩ := a.trace
+  obtain ⟨u,v,heap,keep⟩ := stored.snapshot.init
+  refine ⟨u,v,heap,?_,?_⟩
+  all_goals
+    unfold TopBatch.read MachineState.getWord32
+    rw [parent.keep _ (by decide) (by decide),keep _ (by decide) (by decide)]
+
+/-- The intervening run keeps the two START words, but supplies
+the completed lengths and the current frame-2 seek position. -/
+structure Partial (s t : MachineState) (i j : Nat) : Prop where
+  four : read t 0x92100 = read s 0x92100
+  five : read t 0x92140 = read s 0x92140
+  left : i ≤ 1492
+  right : j ≤ 1492
+  end4 : read t 0x9212c = read t 0x92100 + 32*i
+  end5 : read t 0x9216c = read t 0x92140 + 32*j
+  next : PendingRead.step t ≤ i+j
+  cursor : PendingRead.cur t = 0 ∨
+    (PendingRead.step t < i+j ∧ PendingRead.Address (PendingRead.cur t))
+
+theorem Partial.ready {i j : Nat} {seed : BitVec 128} {sp ra : Word} {m : Mode}
+    (a : Partial s t i j) (init : Loaded m h seed ra sp s) : PendingRead.Ready t := by
+  obtain ⟨u,v,heap,four,five⟩ := init.starts
+  have sum := Nat.add_le_add a.left a.right
+  apply PendingRead.ready_of_lengths heap (a.four.trans four) (a.five.trans five)
+    a.left a.right a.end4 a.end5 (a.next.trans sum)
+  exact a.cursor.imp id (fun x => ⟨lt_of_lt_of_le x.1 sum,x.2⟩)
+
 inductive Tail (s : MachineState) : MachineState → Nat → Prop where
   | right {t : MachineState} {z : Before.Counts} (pc : t.pc = 0x15f8)
       (keep : Before.Preserved s t) (lists : Before.Incoming t z) (ready : Before.Closed t z) :
       Tail s t 14369
+  | pending {t : MachineState} {z : Before.Counts} {i j : Nat} (pc : t.pc = 0x15f8)
+      (keep : Before.Preserved s t) (lists : Before.Incoming t z) (data : Partial s t i j) :
+      Tail s t (21552-z.k)
   | left {t : MachineState} {g : Loop.Layout} {m n : Nat} (pc : t.pc = 0x15f8)
       (fields : Last.Installed s t 0x1020 n) (input : Loop.Input g 0x92040 m t) :
       Tail s t 7186
@@ -44,6 +81,8 @@ theorem Tail.bound {seed : BitVec 128} {sp : Word} (path : Tail s t cost)
   obtain ⟨initial,a,v,heap,fields⟩ := init.initial
   cases path with
   | right pc keep lists ready => exact Before.keygen_bound pc (initial.move keep) lists ready h fuel
+  | pending pc keep lists data =>
+    exact PendingRead.keygen_bound pc (initial.move keep) lists (.inr (data.ready init)) h fuel
   | @left g m n pc f input =>
     have x : Last.Installed v t 0x1020 n := by
       refine { f with staticFields := ?_ }
@@ -84,6 +123,7 @@ theorem keygen_blocks {sk : SecretKey} {budget : Nat} (run : Middle sk h budget)
     (evalWithAnswerFn h (Riscv.execute Keygen.Image2752.image fuel t)).compressions ≤ _
   omega
 
+#print axioms Partial.ready
 #print axioms keygen_blocks
 #print axioms Tail.bound
 end Alias29.U2752.HT3.Launch
