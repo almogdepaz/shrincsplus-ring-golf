@@ -5227,6 +5227,7 @@ globs = [
   "Uniform2752Security2752",
   "Uniform2752Security2752StoreUAC",
   "Uniform2752SecurityImages2752",
+  "Uniform2752SecurityImagesRootCost",
   "Uniform2752SeedAtStart",
   "Uniform2752ShortBranch",
   "Uniform2752ShortCost",
