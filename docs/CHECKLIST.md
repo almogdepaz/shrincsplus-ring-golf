@@ -164,19 +164,30 @@ Since the table below (dated 25 December), the math worker put on paper, unrefer
 
 Details and references are in [CandidateObligations](reduction/CandidateObligations.md). Everything below in Lean is on main, built clean with standard axioms.
 
-* **T3, hGV2 chain in Lean.** Of the five links an auditor listed, (a), (b), (c) and (e) are closed, and (d) is half done.
-  * (a): `guardFee_flat` is the hGV2 summand by `rfl` and proves it flat, with no weakening (audited).
-  * (e): `pair_slots_of_valid` extracts the slot maps from a valid witness, with q = 0 handled separately. `rho_pow_slotMass_prod` shows that ρ^npend times the product of slot masses is `witnessDen`.
-  * (d1): `bridge_run` bounds the product fill average of the guard fee by `Saturate.run` of the cell guard fee. It rests on slot-type expansion, slot symmetry, reindexing and the draws-average identity (`Uniform2752QuietType`, `QuietSym`, `QuietGuardSym`, `QuietGuardEquiv`, `QuietAvgEq`, `QuietBridge`).
-  * Still open: (d2), the slot-to-state count match with inert slots dropped, and (d3), the cell guard fee against the built bank.
-* **T3, product side.** All 40 product cells and their banks are on main. So is `Uniform2752FinalPProductScalarV2`, which gives base-2^768 survivor extraction, the backward scalar step, `fullRadius` and `ScalarRootBound` from the cell scalars. The 40-cell dispatch is being built.
-* **T4, Lean.** Four modules are now in Lean:
-  * the honest-path certificate (`certificate_of_paths_of`);
-  * the eager complement (`completeness_iff_not_all_le`);
-  * variable reader fees (`Uniform2754MeterVariableFee`, 17 theorems);
-  * the IssueLog X continuation and signature change (`Uniform2754IssueLogContinuation`).
+* **T3, hGV2: closed.** `cstPhysV2_bank` (`Uniform2752QuietHGVFinal`) proves CstPhysV2 k q Oexact 11 s r ≤ guardNumWith/guardDen on every `Supported q 11 s` with r ≤ 48, with no hypothesis. An auditor checked the whole chain: the conclusion is the hGV2 hypothesis of `cstPhysV2_term` exactly, and no hypothesis along the way is vacuous.
+  * The links are (a) `guardFee_flat`, (b)/(c) the witness and fill bounds, (d1) `bridge_run`, (d2) the kind counts (`QuietPending`, `QuietKindList`, `QuietKindPred`, `QuietHSL`), (d3) the cell guard fee against the built bank (`Uniform2752FinalPGuardBank`, with `GuardSupported` for s.k ≤ min q 8) and (e) the slot masses.
+  * The consumer side is in Lean too. `modelRecurV2_bank` (`QuietModelBank`) gives the Model clause, and `CellTableCV2.bounds_bank` (`QuietCellBank`) gives the cell-table bounds with no model hypothesis whenever T.G = bankG. Cell (10, 16) is linked, and the other five cells are next.
+* **T3, product side.** All 40 cells and their banks are on main. So are `ProductScalarV2` and `ProductEventsV2` (the fee and lane toolkit). The 40-cell dispatch and the scalar certificates are being built.
+* **T4, Status comparison.** It is stated (`StatusComparison`, `StatusClasses`, `StatusAmount`). Its inputs are proved as follows, and an auditor found them faithful to the note:
+  * the tabulated draws, the quiet input and the chunk (`StatusKeyed`);
+  * the concrete oracle and the consistent field (`StatusOverlay`);
+  * the key run constant off L, A and M (`StatusKey`);
+  * the header facts (`StatusHeaders`);
+  * the actual root calls (`StatusRoot`);
+  * the call floor (`StatusFloor`);
+  * the plugged chunk as the note's S(e, b) (`StatusSeen`).
 
-  The Status comparison is stated with the billing and reader bounds as named inputs (`Uniform2754StatusComparison`). Discharging those inputs is in progress.
+  Still open:
+  * the low call count, which stays a named input;
+  * the HT3 keygen tree as an oracle computation with its SimRun. The certificate also needs it ([issue #341](https://github.com/bramcohen/shrincsplus-ring-golf/issues/341));
+  * the bound on the note's equation (7) for the law claim. This is open math.
+* **Items 4, 9, 10, 14 and 17d (closed-form steps in Lean).**
+  * Item 4: the mixed book and its warm variant (`OrdMixedBook`, `OrdWarmPlan`).
+  * Item 9: the combined receipt arithmetic at today's paper inputs (`ReceiptSum`).
+  * Item 10: the high-D cut and four-way split (`LargeCut`), and the Sweep row (`LargeSweep`) from named script inputs.
+  * Item 14: the ordinary trial, the trial mean under the funded amount on all nine rows (`FinalPTrialFunded`, checked by the kernel) and the window chain to loaded ≤ q/2^127 (`FinalPWindowFunded`).
+  * Item 17d: the retry-setup steps (`RetrySetupPrice`) and the key-event evidence (`KeyFailure`).
+* **Signing path and verifier (a contributor).** PRs #311 to #344 are merged: owner offers, menu routes, HT3 resume and launch bounds, the signature copy, the first division, the field reconstruction and the last HT3 edge through HALT.
 * **T4, paper (unrefereed, queued for the referee).** Nonce risk at a dirty owner launch, physical owner menus, deep and quarter inputs on one reader, the price of the first inactive issue, and linked reads in the reader's price. Still open: non-issue at the verification place, the upper identification, and the laws of the free and prescribed parts.
 
 ### Evening of 26 December: what moved
