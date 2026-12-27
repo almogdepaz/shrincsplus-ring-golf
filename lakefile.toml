@@ -5283,6 +5283,7 @@ globs = [
   "Uniform2752WalkGuardAge",
   "Uniform2752WalkGuardCube16B1",
   "Uniform2752WalkGuardCubes",
+  "Uniform2752WalkGuardDom",
   "Uniform2752WalkGuardFit",
   "Uniform2752WalkGuardMass",
   "Uniform2752WalkGuardRoot",
