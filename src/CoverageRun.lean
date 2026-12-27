@@ -54,7 +54,16 @@ structure Output (o : MachineState) (ok : Bool) (t : MachineState) : Prop
 variable {im : Image} {o s : MachineState} {base b x a : Word}
   {l n : Nat} {d : (layer l).Word} {i : Fin 9}
 
-theorem enter (hc : CodeAt im o.pc code) (h : Input o l d) :
+/- The verifier branches on the result instead of executing RET. The
+first 19 words implement the same scan in both versions. -/
+namespace Inline
+
+structure Output (o : MachineState) (base : Word) (ok : Bool) (t : MachineState) : Prop
+    extends Frame o t where
+  pc : t.pc = base + 76#64
+  flag : t.getReg .x12 = if ok then 1 else 0
+
+theorem enter (hc : CodeAt im o.pc (code.take 19)) (h : Input o l d) :
     ∃ s, Steps im o 4 4 s ∧ Inv o o.pc l 9 (o.getReg .x10) (o.getReg .x11) 0 s := by
   have sub : CodeAt im o.pc setup := by
     have seg := CodeAt.sub hc 0 4 (by decide)
@@ -68,7 +77,7 @@ theorem enter (hc : CodeAt im o.pc code) (h : Input o l d) :
   exact ⟨_, run, ⟨⟨SymState.regsPreserved rfl o _, fun _ => rfl⟩, rfl,
     h.unit.2, h.need.2, rfl, rfl, rfl, rfl⟩⟩
 
-theorem branch (hc : CodeAt im base code) (pc : s.pc = base + 60#64)
+theorem branch (hc : CodeAt im base (code.take 19)) (pc : s.pc = base + 60#64)
     (left : s.getReg .x7 = BitVec.ofNat 64 n) (hn : n < 9) :
     Steps im s 1 1 (s.setPC (if n = 0 then base + 64#64 else base + 16#64)) := by
   have hf : fetch im s = some (.base (.BNE .x7 .x0 0x1fd4#13)) :=
@@ -83,7 +92,7 @@ theorem branch (hc : CodeAt im base code) (pc : s.pc = base + 60#64)
     rfl
   exact .step hf step (.refl _)
 
-theorem advance (hc : CodeAt im base code) (hs : Inv o base l (n+1) b x a s)
+theorem advance (hc : CodeAt im base (code.take 19)) (hs : Inv o base l (n+1) b x a s)
     (hn : n < 9) (hb : Reads o (b + 16) (adjusted l i)) (hd : Reads o x (digit l d i))
     (small : d (Fin.natAdd (layer l).plain i) < 54) :
     ∃ t, Steps im s 12 15 t ∧
@@ -112,27 +121,26 @@ theorem advance (hc : CodeAt im base code) (hs : Inv o base l (n+1) b x a s)
       delta (s.getMem (s.getReg .x11)) * s.getReg .x5) = _
     rw [hs.acc, hs.table, hs.ptr, hs.unit, hs.mem, hs.mem, hb.2, hd.2, digit, update l i small]
 
-theorem leave (hc : CodeAt im base code) (hs : Inv o base l 0 b x a s) :
-    ∃ t, Steps im s 4 4 t ∧ Output o (a &&& required l == required l) t := by
+theorem leave (hc : CodeAt im base (code.take 19)) (hs : Inv o base l 0 b x a s) :
+    ∃ t, Steps im s 3 3 t ∧ Output o base (a &&& required l == required l) t := by
   have sub : CodeAt im (base + 64#64) finish := CodeAt.sub hc 16 3 (by decide)
   have pc : s.pc = base + 64#64 := hs.pc
   have run := symRun_reloc outRun rfl sub s pc True.intro
   rw [show outRun.res.pc.eval s = 4108#64 by rfl,
     bv_reloc_off base 64#64 4108#64 76#64 (by decide)] at run
-  refine ⟨_, run.trans (Steps.of_ret hc 19 rfl _ rfl), ⟨⟨?_, hs.mem⟩, ?_, ?_⟩⟩
+  refine ⟨_, run, ⟨⟨?_, hs.mem⟩, rfl, ?_⟩⟩
   · have regs := SymState.regsPreserved (clob := clobber) (st := outRun.res.st) rfl s
       (base + 76#64)
     intro r hr
     exact (regs r hr).trans (hs.regs r hr)
-  · exact congrArg (· &&& ~~~1#64) (hs.regs .x1 (by decide))
   · change result (s.getReg .x12) (s.getReg .x6) = _
     rw [hs.acc, hs.need, result_eq]
 
-theorem loop (hc : CodeAt im base code) (hl : l < 4) (valid : (layer l).Valid d)
+theorem loop (hc : CodeAt im base (code.take 19)) (hl : l < 4) (valid : (layer l).Valid d)
     (is : List (Fin 9)) (hn : is.length ≤ 9) (rows : Rows o l d b x is)
     (hs : Inv o base l is.length b x a s) :
-    ∃ t, Steps im s (12 * is.length + 4) (15 * is.length + 4) t ∧
-      Output o (scan l d is a &&& required l == required l) t := by
+    ∃ t, Steps im s (12 * is.length + 3) (15 * is.length + 3) t ∧
+      Output o base (scan l d is a &&& required l == required l) t := by
   induction is generalizing b x a s with
   | nil => exact leave hc hs
   | cons i is ih =>
@@ -144,6 +152,56 @@ theorem loop (hc : CodeAt im base code) (hl : l < 4) (valid : (layer l).Valid d)
     obtain ⟨u, step, next⟩ := advance hc hs (by omega) hb hd small
     obtain ⟨t, tail, out⟩ := ih (by omega) rest next
     exact ⟨t, (step.trans tail).of_eq (by omega) (by omega), out⟩
+
+theorem run (hc : CodeAt im o.pc (code.take 19)) (hl : l < 4) (valid : (layer l).Valid d)
+    (h : Input o l d) : ∃ t, Steps im o 115 142 t ∧ Output o o.pc (wide l d) t := by
+  obtain ⟨s, setupSteps, inv⟩ := enter hc h
+  obtain ⟨t, steps, out⟩ := loop hc hl valid (List.finRange 9) (by decide) h.rows inv
+  exact ⟨t, setupSteps.trans steps, out⟩
+
+#print axioms run
+end Inline
+
+private theorem core (hc : CodeAt im base code) : CodeAt im base (code.take 19) := by
+  have seg := CodeAt.sub hc 0 19 (by decide)
+  rw [Nat.mul_zero, BitVec.add_zero] at seg
+  exact seg
+
+private theorem ret {ok : Bool} {t : MachineState} (hc : CodeAt im base code)
+    (out : Inline.Output o base ok t) : ∃ u, Steps im t 1 1 u ∧ Output o ok u :=
+  ⟨_, Steps.of_ret hc 19 rfl t out.pc, ⟨⟨out.regs, out.mem⟩,
+    congrArg (· &&& ~~~1#64) (out.regs .x1 (by decide)), out.flag⟩⟩
+
+theorem enter (hc : CodeAt im o.pc code) (h : Input o l d) :
+    ∃ s, Steps im o 4 4 s ∧ Inv o o.pc l 9 (o.getReg .x10) (o.getReg .x11) 0 s :=
+  Inline.enter (core hc) h
+
+theorem branch (hc : CodeAt im base code) (pc : s.pc = base + 60#64)
+    (left : s.getReg .x7 = BitVec.ofNat 64 n) (hn : n < 9) :
+    Steps im s 1 1 (s.setPC (if n = 0 then base + 64#64 else base + 16#64)) :=
+  Inline.branch (core hc) pc left hn
+
+theorem advance (hc : CodeAt im base code) (hs : Inv o base l (n+1) b x a s)
+    (hn : n < 9) (hb : Reads o (b + 16) (adjusted l i)) (hd : Reads o x (digit l d i))
+    (small : d (Fin.natAdd (layer l).plain i) < 54) :
+    ∃ t, Steps im s 12 15 t ∧
+      Inv o base l n (b+8) (x+8) (a ||| flags l i (digit l d i)) t :=
+  Inline.advance (core hc) hs hn hb hd small
+
+theorem leave (hc : CodeAt im base code) (hs : Inv o base l 0 b x a s) :
+    ∃ t, Steps im s 4 4 t ∧ Output o (a &&& required l == required l) t := by
+  obtain ⟨t, st, done⟩ := Inline.leave (core hc) hs
+  obtain ⟨u, next, out⟩ := ret hc done
+  exact ⟨u, st.trans next, out⟩
+
+theorem loop (hc : CodeAt im base code) (hl : l < 4) (valid : (layer l).Valid d)
+    (is : List (Fin 9)) (hn : is.length ≤ 9) (rows : Rows o l d b x is)
+    (hs : Inv o base l is.length b x a s) :
+    ∃ t, Steps im s (12 * is.length + 4) (15 * is.length + 4) t ∧
+      Output o (scan l d is a &&& required l == required l) t := by
+  obtain ⟨t, st, done⟩ := Inline.loop (core hc) hl valid is hn rows hs
+  obtain ⟨u, next, out⟩ := ret hc done
+  exact ⟨u, st.trans next, out⟩
 
 /-- The nine MULs each cost four cycles. The 107 other instructions
 include initialization, all loads, the final comparison and RET. -/
