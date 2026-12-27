@@ -401,7 +401,8 @@ The same audit lists cross-note inconsistencies to fix in the notes: one quantit
       - [~] the 7-date release fact: passes as an integer statement; its translation to the Lean event is paper only
       - [~] cover owners do not return: passes as an integer statement (existing check script ran clean); translation to the Lean event is paper only
       - [~] whether the cut-36 lane already admits joins from date 36: no (`Need` allows only covered or one-step supply; no join), so this route is not free and is dropped Evidence: src/Uniform2754ChainCompactWindowMass.lean:17 (`Need`); not yet shown: the no-join reading itself, written down.
-    - [ ] `CensusMass`: census ≤ mass per profile at loads 29 to 77 (`def Link.MassBound` on main, src/Uniform2754HighEndpointMomentRow.lean:35; exact-fold supplier has one unproved step, the looser supplier is 10 to 12 times loose)
+    - [-] `CensusMass`: census ≤ mass per profile at loads 29 to 77 (`def Link.MassBound` on main, src/Uniform2754HighEndpointMomentRow.lean:35; exact-fold supplier has one unproved step, the looser supplier is 10 to 12 times loose) (STRUCK on the direct route, 27 Dec, referee read of CHECKLIST row T4 and Deep §5: no supplier table is used; what remains is the Prefix fold (2) port, census_le_prefix_general plus a check of the emitted Y⁺)
+    - [ ] port Prefix fold (2): `Full.censusRow κ hn hj d ≤ Load.unitCap κ · moments(n,Y⁺)[d]` for κ ∈ {0,1,2}, 29 ≤ n ≤ 77, 26 ≤ j ≤ 43, from `census_le_prefix_general` (src/Uniform2754LatePrefixBound.lean:33) and `massCensus` (src/Uniform2754HighEndpointCensusRow.lean:38); the cut-0 equality and discard estimate (PrefixFold §§5–6) are paper only
     - [ ] fresh moment rows at dates 34 to 44
     - [ ] `deep_of_accounts` brought to main (now on the `bramcohen/w5-owner-followups` branch, `src/Uniform2754OrderedDeepAccounts.lean:60` there, eleven named premises; read 24 Dec)
   - [ ] accounts proof on `main`
