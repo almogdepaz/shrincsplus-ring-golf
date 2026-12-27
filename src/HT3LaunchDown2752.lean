@@ -35,8 +35,8 @@ structure NextTip (m : Mode) (h : Hash) (s v : MachineState) : Prop where
   path : ∃ u, FirstAscent m h s u ∧ Steps m.image u 36 36 v ∧ Kept u v
   marks : ∀ q, Retained.Bank q → v.getMem q = s.getMem q
 
-theorem FirstAscent.next_tip (a : FirstAscent m h s u) (f : BranchFields s) :
-    ∃ v, Steps m.image u 36 36 v ∧ NextTip m h s v := by
+theorem FirstAscent.next_tip_frame (a : FirstAscent m h s u) (f : BranchFields s) :
+    ∃ v, Steps m.image u 36 36 v ∧ NextTip m h s v ∧ Kept u v := by
   have c : CodeAt m.image (seek m) code := by
     cases m with
     | keygen => exact TopSeek.keygen
@@ -52,9 +52,14 @@ theorem FirstAscent.next_tip (a : FirstAscent m h s u) (f : BranchFields s) :
     descend_child c pc frame (by rw [n.ref]; decide) n.mode
       (by unfold Span; decide) n.room257 n.left257 (by decide) n.step257 n.cursor257
   have same := kept.trans last
-  exact ⟨v,down.trans desc,dest,leaf,(last.regs _ (by decide)).trans n.mode,
+  exact ⟨v,down.trans desc,⟨dest,leaf,(last.regs _ (by decide)).trans n.mode,
     (last.regs _ (by decide)).trans n.ref,⟨u,a,down.trans desc,same⟩,
-    fun q bank => (congrFun same.mem q).trans (a.marks q bank)⟩
+    fun q bank => (congrFun same.mem q).trans (a.marks q bank)⟩,same⟩
+
+theorem FirstAscent.next_tip (a : FirstAscent m h s u) (f : BranchFields s) :
+    ∃ v, Steps m.image u 36 36 v ∧ NextTip m h s v := by
+  obtain ⟨v,path,out,_⟩ := a.next_tip_frame f
+  exact ⟨v,path,out⟩
 
 theorem Loaded.next_tip (r : Loaded m h seed ra sp s) :
     ∃ v k, Runs m h s v (205+k) (499+k) 2 ∧ k ≤ 22 ∧ NextTip m h s v := by
@@ -81,6 +86,7 @@ theorem signer_next_tip (sk : SecretKey) (msg : Message) (h : Hash) :
   exact ⟨t,v,_,_,LeafAll.join front path,by omega,by omega,loaded,out,
     marks.trans (Retained.skip ⟨_,2,path⟩ marks.bound out.marks)⟩
 
+#print axioms FirstAscent.next_tip_frame
 #print axioms FirstAscent.next_tip
 #print axioms Loaded.next_tip
 #print axioms keygen_next_tip
