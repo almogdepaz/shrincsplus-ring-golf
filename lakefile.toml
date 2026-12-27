@@ -4829,6 +4829,7 @@ globs = [
   "Uniform2752M1",
   "Uniform2752MachineTransfer",
   "Uniform2752MachineTransferGame",
+  "Uniform2752MarksCovers",
   "Uniform2752MomentOffset",
   "Uniform2752MomentOffsetAdd",
   "Uniform2752Network",
