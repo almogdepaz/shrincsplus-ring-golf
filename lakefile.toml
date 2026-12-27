@@ -4731,6 +4731,7 @@ globs = [
   "Uniform2752QuietFinal",
   "Uniform2752QuietGroup",
   "Uniform2752QuietGroupPair",
+  "Uniform2752QuietGuardEquiv",
   "Uniform2752QuietGuardSym",
   "Uniform2752QuietHistoryRow",
   "Uniform2752QuietHybrid",
