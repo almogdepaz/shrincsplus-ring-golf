@@ -79,6 +79,9 @@ class BuildCliTest(unittest.TestCase):
 
             # Source-only modes stay independent of cache contents.
             self.assertEqual(run('', '--plan').returncode, 0)
+            combined = run('external', '--plan', '--check-imports')
+            self.assertNotEqual(combined.returncode, 0)
+            self.assertIn('shadows external import', combined.stderr)
             (root / 'src/Sub/Leaf.lean').touch()
             self.assertEqual(run('external', '--check-imports').returncode, 0)
             (root / 'src/Sub/Leaf.lean').unlink()
@@ -143,6 +146,16 @@ class BuildCliTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 2, result.stderr)
                 self.assertIn(args[-1], result.stderr)
                 self.assertEqual(result.stdout, '')
+
+    def test_report_modes_cannot_silently_replace_import_checks(self):
+        for report in ('--lake-globs', '--external-targets', '--missing-tables'):
+            for args in [('--check-imports', 'Other', report), (report, '--check-imports')]:
+                with self.subTest(args=args):
+                    result = self.command(*args)
+                    self.assertEqual(result.returncode, 2)
+                    self.assertIn('--check-imports', result.stderr)
+                    self.assertIn(report, result.stderr)
+                    self.assertEqual(result.stdout, '')
 
     def test_plan_between_targets_keeps_both(self):
         result = self.command('Uniform2754Roots', '--plan', 'Other')

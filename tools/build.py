@@ -188,6 +188,10 @@ def main(argv):
     if '--source-size' in flags and len(flags) > 1:
         print('--source-size cannot be combined with other modes')
         sys.exit(2)
+    if '--check-imports' in flags:
+        conflicts = flags - {'--check-imports', '--plan'}
+        if conflicts:
+            parser.error('--check-imports cannot be combined with ' + ', '.join(sorted(conflicts)))
     if '--lake-globs' in flags:
         print('globs = [\n' + ''.join(f'  "{m}",\n' for m in all_modules() if not is_vendored(m)) + ']')
         return
