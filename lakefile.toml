@@ -3201,6 +3201,8 @@ globs = [
   "SignRouteTipExtra",
   "SignRouteTipFirst",
   "SignRouteTipReduce",
+  "SignRouteTipSaved",
+  "SignRouteTipSlot",
   "SignRouteTree",
   "SignRunFrame",
   "SignRunOutput",
