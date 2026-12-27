@@ -71,6 +71,34 @@ theorem security_2752_storeUAC
   security_2752 Ut Us Ub Uo coin v adv Q amount actual ft fs fb fo (_root_.Uniform2754.ChainDetailed.Product.Columns.columnsD rc) hM1 hH1
     colMean colFee colDiag low hi cmp top
 
+/-- `security_2752` on three-lane Product cells: the 99 `TBounds` statements `hT` at the
+    targets `tgt` replace `rc`. -/
+theorem security_2752_threeLane
+    (ft : ∀ ρ sk t x, _root_.Uniform2752.Reuse.Mask.UpperFacts (Ut ρ sk) t x 3)
+    (fs : ∀ ρ sk s x, _root_.Uniform2752.Reuse.Mask.UpperFacts (Us ρ sk) s x 2)
+    (fb : ∀ ρ sk b x, _root_.Uniform2752.Reuse.Mask.UpperFacts (Ub ρ sk) b x 1)
+    (fo : ∀ ρ sk p x, _root_.Uniform2752.Reuse.Mask.OwnerFacts (Uo ρ sk) p x)
+    (tgt : Fin 3 → Fin 28 → ℚ × ℚ × ℚ)
+    (hT : ∀ k i, _root_.Uniform2754.ChainDetailed.Product.Columns.chosen k i →
+      Reentry.ScalarCell.TBounds k i (tgt k i).1 (tgt k i).2.1 (tgt k i).2.2)
+    (hM1 : 10^6 * (5713/4002 : ℚ) * Reentry.tableCost repairRate ≤ 10375)
+    (hH1 : 10^6 * largeBill coreHeavy ≤ 71358/100)
+    (colMean : Draw2754P.ratio point2752 * Reentry.tableCost (Columns.meanCol (_root_.Uniform2754.ChainDetailed.Product.Columns.columnsD3 tgt hT)) ≤ 29625/10^6)
+    (colFee : Draw2754P.ratio point2752 * Reentry.tableCost (Columns.feeCol (_root_.Uniform2754.ChainDetailed.Product.Columns.columnsD3 tgt hT)) +
+      (30980811/151000000000000 : ℚ) ≤ 9625/10^6)
+    (colDiag : Draw2754P.ratio point2752 *
+      Reentry.tableCost (Uniform2754.ChainDetailed.quoteDiagSV ∅ (_root_.Uniform2754.ChainDetailed.Product.Columns.columnsD3 tgt hT)) ≤ 704628/10^8)
+    (low : 3 ≤ Q) (hi : Q-2 ≤ 2^127)
+    (cmp : Comparison point2752
+      (_root_.Uniform2752.Reuse.Mask.productFail (_root_.Uniform2752.Reuse.Mask.L2752 Dm) (_root_.Uniform2752.Reuse.Mask.W2752 Ut Us Ub Uo))
+      coin v adv (fun _ _ => 0) Q amount (fun _ => 0))
+    (top : actual ≤ ENNReal.ofReal (biasFactor:ℝ) *
+      expectedValue (_root_.Uniform2752.Reuse.Mask.avgKeys _root_.Uniform2752.Reuse.Mask.nu (Experiment.original Dm)) amount) :
+    actual ≤ ENNReal.ofReal (((Q:ℚ)*(1/2^127)):ℝ) :=
+  security_2752 Ut Us Ub Uo coin v adv Q amount actual ft fs fb fo (_root_.Uniform2754.ChainDetailed.Product.Columns.columnsD3 tgt hT) hM1 hH1
+    colMean colFee colDiag low hi cmp top
+
+#print axioms security_2752_threeLane
 #print axioms security_2752_storeUAC
 end
 end Short2755.Primary.RootGame.Alias29.External.Strong2754P

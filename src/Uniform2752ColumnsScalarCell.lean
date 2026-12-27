@@ -15,10 +15,12 @@ At every cell (k,i): `literalMean k i ≤ …` and `literalFee`, the literal rat
 (`T0_le`, `Twidth_le`: `firstCellRate selectedPlan`, `cellDirect`, `trueDirectFee_le`, and the
 per-cell literal comparison inside `checkedMean`/`checkedDirect` at `fullTable`).
 
-`scalarCell k i : CellDataC k i`: one root of weight 1, ν uniform on `Bucket q`,
-Z = C · ordinaryMass, a = 1, b = 0, t16 = width, lanes m below 16 and f from 16, `st` false,
-and the zero page (V = Cst = 0, G = 0, offers with payment 0 and no items). Every field is
-proved: no open input. `scalarCell_meanRoot`, `scalarCell_feeRoot`: the readouts are m and f.
+`threeLaneCell k i m h f hT : CellDataC k i`: one root of weight 1, ν uniform on `Bucket q`,
+Z = C · ordinaryMass, a = 1, b = 0, t16 = width, lanes m below 14, h at 14 and 15, f from 16,
+`st` false, and the zero page (V = Cst = 0, G = 0, offers with payment 0 and no items). Its only
+input is `TBounds k i m h f`: T(0) ≤ C m, T(width/4) ≤ C h, T(width) ≤ C f. Readouts:
+`meanRoot = m`, `feeRoot = f`, `diagRoot ≤ 4h/7` (d = 2).
+`scalarCell k i := threeLaneCell` at the literals (m, m, f), with `TBounds_lit`: no open input.
 -/
 set_option autoImplicit false
 
@@ -110,8 +112,8 @@ theorem Twidth_le (k : Fin 3) (i : Fin 28) :
 
 /-! ### The cell -/
 
-/-- Lanes: `m` below 16, `f` from 16. -/
-def lanes (k : Fin 3) (i : Fin 28) : ℕ → ℚ := fun r => if r < 16 then mLit k i else fLit k i
+/-- Three lanes: `m` below 14, `h` at 14 and 15, `f` from 16. -/
+def lanes3 (m h f : ℚ) : ℕ → ℚ := fun r => if r < 14 then m else if r < 16 then h else f
 
 theorem width_pos : (0:ℚ) < Moment.width := by decide +kernel
 
@@ -120,22 +122,35 @@ theorem Th_nonneg (r : ℕ) : 0 ≤ Th Moment.width r := by
   · exact le_rfl
   · have := width_pos; positivity
 
-theorem width_le_Th {r : ℕ} (hr : 16 ≤ r) : Moment.width ≤ Th Moment.width r := by
+theorem Th_ge {r n : ℕ} (hn : n ≤ 16) (hr : n ≤ r) (h0 : r ≠ 0) :
+    Moment.width * 2^n / 2^16 ≤ Th Moment.width r := by
   unfold Th
-  rw [if_neg (by omega)]
-  have hp : (2:ℚ)^16 ≤ 2^r := pow_le_pow_right₀ (by norm_num) hr
+  rw [if_neg h0]
+  have hp : (2:ℚ)^n ≤ 2^r := pow_le_pow_right₀ (by norm_num) hr
   have := width_pos
-  rw [le_div_iff₀ (by positivity)]
+  apply div_le_div_of_nonneg_right _ (by positivity)
   nlinarith
 
-theorem lane_ok (k : Fin 3) (i : Fin 28) (r : ℕ) :
-    fee1 (bucketLaw (i.val+1)) (Z k (i.val+1)) (Th Moment.width r) ≤ Load.unitCap k * lanes k i r := by
-  unfold lanes
-  split_ifs with h
+/-- The three `T` bounds of a three-lane cell: `T(0) ≤ C m`, `T(width/4) ≤ C h`, `T(width) ≤ C f`. -/
+def TBounds (k : Fin 3) (i : Fin 28) (m h f : ℚ) : Prop :=
+  rd k i (ordFeeAt 0) ≤ Load.unitCap k * m ∧
+  rd k i (ordFeeAt (Moment.width/4)) ≤ Load.unitCap k * h ∧
+  rd k i (ordFeeAt Moment.width) ≤ Load.unitCap k * f
+
+theorem lane3_ok (k : Fin 3) (i : Fin 28) {m h f : ℚ} (hT : TBounds k i m h f) (r : ℕ) :
+    fee1 (bucketLaw (i.val+1)) (Z k (i.val+1)) (Th Moment.width r) ≤
+      Load.unitCap k * lanes3 m h f r := by
+  have hw := width_pos
+  unfold lanes3
+  split_ifs with h1 h2
   · refine (fee1_anti k _ le_rfl (Th_nonneg r)).trans ?_
-    rw [fee1_eq]; exact T0_le k i
-  · refine (fee1_anti k _ width_pos.le (width_le_Th (by omega))).trans ?_
-    rw [fee1_eq]; exact Twidth_le k i
+    rw [fee1_eq]; exact hT.1
+  · have e : Moment.width * 2^14 / 2^16 = Moment.width/4 := by ring
+    refine (fee1_anti k _ (by positivity) ((le_of_eq e.symm).trans (Th_ge (n := 14) (by norm_num) (by omega) (by omega)))).trans ?_
+    rw [fee1_eq]; exact hT.2.1
+  · have e : Moment.width * 2^16 / 2^16 = Moment.width := by ring
+    refine (fee1_anti k _ hw.le ((le_of_eq e.symm).trans (Th_ge (n := 16) le_rfl (by omega) (by omega)))).trans ?_
+    rw [fee1_eq]; exact hT.2.2
 
 /-- The zero offers. -/
 def zeroOffers : Uniform2754.ChainDetailed.Product.Offers := ⟨fun _ _ => 0, fun _ _ => []⟩
@@ -156,8 +171,10 @@ theorem zeroModel (q : ℕ) :
   recur := fun _ _ _ _ _ _ => by
     simp [Uniform2754.ChainDetailed.Product.stepSum, zeroOffers]
 
-/-- **The scalar cell** (Columns §2), every field proved. -/
-def scalarCell (k : Fin 3) (i : Fin 28) : CellDataC k i where
+/-- **A three-lane cell** on the zero page: one root of weight 1, `ν` uniform on buckets,
+`Z = C · ordinaryMass`, `a = 1`, `b = 0`, `t16 = width`, `st` false, lanes `lanes3 m h f`. Its only
+input is `TBounds k i m h f`. -/
+def threeLaneCell (k : Fin 3) (i : Fin 28) (m h f : ℚ) (hT : TBounds k i m h f) : CellDataC k i where
   ι := Unit
   C := Bucket (i.val+1)
   finι := inferInstance
@@ -165,7 +182,7 @@ def scalarCell (k : Fin 3) (i : Fin 28) : CellDataC k i where
   w := fun _ => 1
   ν := fun _ => bucketLaw (i.val+1)
   Z := fun _ => Z k (i.val+1)
-  L := fun _ => lanes k i
+  L := fun _ => lanes3 m h f
   a := 1
   b := 0
   t16 := Moment.width
@@ -193,18 +210,48 @@ def scalarCell (k : Fin 3) (i : Fin 28) : CellDataC k i where
   hsc := fun _ h => h.elim
   hL := fun _ h => h.elim
   rootCost := fun _ h => h.elim
-  scalarLane := fun _ _ r _ => lane_ok k i r
+  scalarLane := fun _ _ r _ => lane3_ok k i hT r
 
-theorem scalarCell_meanRoot (k : Fin 3) (i : Fin 28) : (scalarCell k i).meanRoot = mLit k i := by
-  show ∑ _j : Unit, (1:ℚ) * lanes k i 0 = mLit k i
-  rw [Fintype.sum_unique]; simp [lanes]
+theorem threeLane_meanRoot (k : Fin 3) (i : Fin 28) (m h f : ℚ) (hT : TBounds k i m h f) :
+    (threeLaneCell k i m h f hT).meanRoot = m := by
+  show ∑ _j : Unit, (1:ℚ) * lanes3 m h f 0 = m
+  rw [Fintype.sum_unique]; simp [lanes3]
 
-theorem scalarCell_feeRoot (k : Fin 3) (i : Fin 28) : (scalarCell k i).feeRoot = fLit k i := by
-  show ∑ _j : Unit, (1:ℚ) * Phi 1 0 (lanes k i) 0 = fLit k i
-  rw [Fintype.sum_unique]; simp [Phi, lanes]
+theorem threeLane_feeRoot (k : Fin 3) (i : Fin 28) (m h f : ℚ) (hT : TBounds k i m h f) :
+    (threeLaneCell k i m h f hT).feeRoot = f := by
+  show ∑ _j : Unit, (1:ℚ) * Phi 1 0 (lanes3 m h f) 0 = f
+  rw [Fintype.sum_unique]; simp [Phi, lanes3]
+
+/-- The diagonal readout at the choice d = 2: `diagRoot ≤ 4 h / 7`. -/
+theorem threeLane_diagRoot_le (k : Fin 3) (i : Fin 28) (m h f : ℚ) (hT : TBounds k i m h f) :
+    (threeLaneCell k i m h f hT).diagRoot ≤ 4 * h / 7 := by
+  show qCell 1 0 (fun _ : Unit => lanes3 m h f) (fun _ => 1) ≤ 4 * h / 7
+  unfold qCell
+  refine (min_le_right _ _).trans ((Finset.inf'_le _ (Finset.mem_range.mpr (by norm_num : 2 < 16))).trans ?_)
+  rw [Fintype.sum_unique]
+  simp [Phi, lanes3]
+  ring_nf; exact le_rfl
+
+theorem TBounds_lit (k : Fin 3) (i : Fin 28) : TBounds k i (mLit k i) (mLit k i) (fLit k i) := by
+  refine ⟨T0_le k i, ?_, Twidth_le k i⟩
+  have hw := width_pos
+  exact ((fee1_eq k i _).symm.le.trans (fee1_anti k _ le_rfl (by positivity))).trans
+    ((fee1_eq k i 0).le.trans (T0_le k i))
+
+/-- **The scalar cell** (Columns §2): the three-lane cell at the literals `(m, m, f)`; no open input. -/
+def scalarCell (k : Fin 3) (i : Fin 28) : CellDataC k i :=
+  threeLaneCell k i (mLit k i) (mLit k i) (fLit k i) (TBounds_lit k i)
+
+theorem scalarCell_meanRoot (k : Fin 3) (i : Fin 28) : (scalarCell k i).meanRoot = mLit k i :=
+  threeLane_meanRoot k i _ _ _ _
+
+theorem scalarCell_feeRoot (k : Fin 3) (i : Fin 28) : (scalarCell k i).feeRoot = fLit k i :=
+  threeLane_feeRoot k i _ _ _ _
 
 #print axioms T0_le
 #print axioms Twidth_le
+#print axioms threeLaneCell
+#print axioms threeLane_diagRoot_le
 #print axioms scalarCell
 #print axioms scalarCell_meanRoot
 #print axioms scalarCell_feeRoot
