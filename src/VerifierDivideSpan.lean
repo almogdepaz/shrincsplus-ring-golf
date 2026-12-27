@@ -1,7 +1,7 @@
 import VerifierDivideValue
 import VerifierDivideTrim
 
-/-! A complete pass through the first divide site. The same invariant
+/-! A complete pass through the two division sites. The same invariant
 can be used on its next visit, with a different descriptor and span. -/
 namespace Alias29.U2752.Verifier.FirstDivide
 open ShrincsGolf ShrincsGolf.Riscv RiscvZkvm.Rv64
@@ -27,8 +27,8 @@ def cycles (m q : Nat) := 4 + 15*(m+1) + trimCost m (highWord m q)
 
 def changed : List Reg := [.x11,.x15,.x16,.x17,.x18,.x26]
 
-structure Divided (s t : MachineState) (m d x : Nat) : Prop where
-  pc : t.pc = 6004
+structure Divided (s t : MachineState) (m d x : Nat) (nextPC : Word := 6004) : Prop where
+  pc : t.pc = nextPC
   active : Active t (nextIndex m (x/d)) (x/d)
   divisor : t.getReg .x15 = BitVec.ofNat 64 d
   cursor : t.getReg .x16 = 0x5ffc
@@ -53,9 +53,9 @@ theorem Active.full (a : Active s m x) : value s 51 = x := (extend a.bound a.abo
 theorem Active.limbs (a : Active s m x) :
     memLimbs s 0x6000 51 = limbsBE (2^32) 51 x := by rw [decode, a.full]
 
-private theorem after_trim (hm : m ≤ 50) (low : s.getReg .x31 = addrOf 0x6000 0)
+private theorem after_trim {nextPC : Word} (hm : m ≤ 50) (low : s.getReg .x31 = addrOf 0x6000 0)
     (above : ZeroAbove s 0x6000 (m+1) 51) (v : value s (m+1) = q)
-    (endState : Trimmed s t m (highWord m q)) :
+    (endState : Trimmed s t m (highWord m q) nextPC) :
     Active t (nextIndex m q) q := by
   have same : WEq t s := by
     intro a _
@@ -78,24 +78,29 @@ private theorem after_trim (hm : m ≤ 50) (low : s.getReg .x31 = addrOf 0x6000 
   refine ⟨smaller, (endState.regs _ (by decide)).trans low, endState.cursor, z, ?_⟩
   rw [← extend smaller z, value_eq same le_rfl, extend hm above, v]
 
-private theorem at_loop (a : Active s m x) (pc : s.pc = 5936)
+private theorem at_loop {p : Word} (a : Active s m x) (pc : s.pc = p)
     (read : s.getMem (s.getReg .x12) = BitVec.ofNat 64 d) :
-    (prEnd s).pc = 5952 ∧ (prEnd s).getReg .x15 = BitVec.ofNat 64 d ∧
+    (prEnd s).pc = p + 16 ∧ (prEnd s).getReg .x15 = BitVec.ofNat 64 d ∧
     (prEnd s).getReg .x16 = addrOf 0x6000 m ∧ (prEnd s).getReg .x17 = 0 ∧
     (prEnd s).getReg .x31 = addrOf 0x6000 0 := by
   exact ⟨by rw [prEnd_pc, pc]; rfl, (prEnd_x15 s).trans read,
     (prEnd_x16 s).trans a.high, prEnd_x17 s,
     (prEnd_other s _ (by decide) (by decide) (by decide) (by decide)).trans a.low⟩
 
-/-- The executable divide, for any legal active span and high radix at
-this site. It reads the supplied word at x12 and starts the carry at zero. -/
-theorem run (pc : s.pc = 5936) (a : Active s m x) (hd : 0 < d) (bound : d ≤ 2^28)
+/-- Both occurrences of the divide block have the same charges and postcondition
+relative to their entry address. The 17 words include both trim branches. -/
+theorem runAt {p : Word} (site : CodeAt image p divide)
+    (pc : s.pc = p) (a : Active s m x) (hd : 0 < d) (bound : d ≤ 2^28)
     (valid : accessValid (s.getReg .x12) 8 = true)
     (read : s.getMem (s.getReg .x12) = BitVec.ofNat 64 d) :
-    ∃ t, Steps image s (instructions m (x/d)) (cycles m (x/d)) t ∧ Divided s t m d x := by
-  obtain ⟨p, r15, r16, r17, r31⟩ := at_loop a pc read
+    ∃ t, Steps image s (instructions m (x/d)) (cycles m (x/d)) t ∧ Divided s t m d x (p + 68) := by
+  have start : CodeAt image p prologueCode := by
+    simpa using (show CodeAt image (p + 0) prologueCode from CodeAt.sub site 0 4 (by decide))
+  have bodyAt : CodeAt image (p + 16) DivideLoop.loopCode := CodeAt.sub site 4 9 (by decide)
+  have tailAt : CodeAt image (p + 52) trimCode := CodeAt.sub site 13 4 (by decide)
+  obtain ⟨pos, r15, r16, r17, r31⟩ := at_loop a pc read
   obtain ⟨u, body, frame, here, cursor, digit, flag, words, keep⟩ :=
-    loop hd bound a.bound p r15 r16 r17 r31
+    loopAt bodyAt hd bound a.bound pos r15 r16 r17 r31
   have hm : m+1 ≤ 51 := Nat.succ_le_succ a.bound
   have init : WEq (prEnd s) s := fun p _ => prEnd_word s p
   obtain ⟨v, rem, zero⟩ := quotient hd bound hm ((value_eq init hm).trans a.amount) words
@@ -106,8 +111,9 @@ theorem run (pc : s.pc = 5936) (a : Active s m x) (hd : 0 < d) (bound : d ≤ 2^
     ((prEnd_other s _ (by decide) (by decide) (by decide) (by decide)).trans a.high)
   have test : (u.getWord32 (addrOf 0x6000 m)).toNat = highWord m (x/d) := by
     rw [top, v]; rfl
-  obtain ⟨t, tail, done⟩ := trim here a.bound high low test
-  refine ⟨t, ((prologue pc valid).trans body).trans tail, done.pc,
+  obtain ⟨t, tail, done⟩ := trimAt tailAt (by rw [here, BitVec.add_assoc]; rfl) a.bound high low test
+  refine ⟨t, ((prologueAt start pc valid).trans body).trans tail,
+    by rw [done.pc, BitVec.add_assoc]; rfl,
     after_trim a.bound low z v done, ?_, ?_, ?_, done.top, ?_, ?_, ?_, ?_⟩
   · rw [done.regs _ (by decide), keep _ (by decide), r15]
   · rw [done.regs _ (by decide), cursor]; unfold addrOf; rfl
@@ -127,6 +133,14 @@ theorem run (pc : s.pc = 5936) (a : Active s m x) (hd : 0 < d) (bound : d ≤ 2^
       rw [WordMem.getWord32_eq, WordMem.getWord32_eq, done.mem]
     unfold addrOf at eq
     exact same.trans (eq.trans (prEnd_word s _))
+
+/-- The executable divide, for any legal active span and high radix at
+this site. It reads the supplied word at x12 and starts the carry at zero. -/
+theorem run (pc : s.pc = 5936) (a : Active s m x) (hd : 0 < d) (bound : d ≤ 2^28)
+    (valid : accessValid (s.getReg .x12) 8 = true)
+    (read : s.getMem (s.getReg .x12) = BitVec.ofNat 64 d) :
+    ∃ t, Steps image s (instructions m (x/d)) (cycles m (x/d)) t ∧ Divided s t m d x :=
+  runAt CopyHigh.divide_at pc a hd bound valid read
 
 #print axioms Active.limbs
 #print axioms run
