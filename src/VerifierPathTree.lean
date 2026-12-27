@@ -35,6 +35,13 @@ structure Tree {k : Fin 4} (s : MachineState) (sig : Wire.Sig2752 k) (l : Fin 4)
   constants : Row s l
   flag : (if (s.getReg .x26).toNat < cutoff l then 0 else 1) = shallow k l
 
+/-- A shallow leaf starts one level higher and skips half the
+deep positions. The first parent uses kind 2 of the current layer. -/
+def leafIndex (l : Fin 4) (lf : Word) :=
+  if lf.toNat < cutoff l then lf else lf - (BitVec.ofNat 64 (cutoff l) >>> (1 : Nat))
+
+def treeKind (l : Fin 4) := (BitVec.ofNat 64 l.val <<< (12 : Nat)) + 512#64
+
 structure Prepared (s v : MachineState) (k l : Fin 4) : Prop where
   pc : v.pc = 11064
   ptr : v.getReg .x24 = cursor k l.succ
@@ -43,6 +50,11 @@ structure Prepared (s v : MachineState) (k l : Fin 4) : Prop where
   depth : (v.getReg .x28).toNat = shallow k l
   bound : (v.getReg .x25).toNat = limit l
   mem : ∀ w, v.getMem w = s.getMem w
+  index : v.getReg .x22 = leafIndex l (s.getReg .x26)
+  node : Sibling.current v = Sibling.current s
+  sibling : Sibling.value v = Last.wide (s.getMem 4416) (s.getMem 4424)
+  kind : v.getReg .x26 = treeKind l
+  position : v.getReg .x27 = s.getReg .x27
 
 variable {s : MachineState} {k l : Fin 4} {sig : Wire.Sig2752 k}
 
@@ -50,7 +62,10 @@ private theorem Tree.pick_steps (h : Tree s sig l) :
     ∃ u, Steps image s (8 + 3 * shallow k l) (8 + 3 * shallow k l) u ∧
       u.pc = 11052 ∧ u.getReg .x24 = cursor k l.succ ∧
       u.getReg .x4 = Order.row l.val ∧ (u.getReg .x23).toNat = l.val ∧
-      (u.getReg .x28).toNat = shallow k l ∧ ∀ w, u.getMem w = s.getMem w := by
+      (u.getReg .x28).toNat = shallow k l ∧ (∀ w, u.getMem w = s.getMem w) ∧
+      u.getReg .x22 = leafIndex l (s.getReg .x26) ∧ Sibling.current u = Sibling.current s ∧
+      Sibling.value u = Last.wide (s.getMem 4416) (s.getMem 4424) ∧
+      u.getReg .x27 = s.getReg .x27 := by
   have valid : pick.res.obligs s := by
     simp only [Result.obligs, pick.res, Oblig.all, Oblig.holds, Addr.eval, E.eval, h.control]
     exact (row_addresses l).2.2.1
@@ -66,15 +81,19 @@ private theorem Tree.pick_steps (h : Tree s sig l) :
   split
   · rename_i deep
     rw [if_pos deep] at next
-    exact ⟨t, run, next, h.saved, h.control, h.layer, rfl, fun _ => rfl⟩
+    exact ⟨t, run, next, h.saved, h.control, h.layer, rfl, fun _ => rfl,
+      (if_pos deep).symm, rfl, rfl, rfl⟩
   · rename_i short
     rw [if_neg short] at next
     have tail := symRun_sound adjust adjustAt t next trivial
-    exact ⟨_, run.trans tail, rfl, h.saved, h.control, h.layer, rfl, fun _ => rfl⟩
+    refine ⟨_, run.trans tail, rfl, h.saved, h.control, h.layer, rfl, fun _ => rfl,
+      ?_, rfl, rfl, rfl⟩
+    change s.getReg .x26 - (s.getMem (s.getReg .x4 + 64) >>> (1 : Nat)) = _
+    rw [leafIndex, if_neg short, h.control, h.constants.cut]
 
 theorem Tree.setup (h : Tree s sig l) :
     ∃ v, Steps image s (setupCost k l) (setupCost k l) v ∧ Prepared s v k l := by
-  obtain ⟨u, run, pc, ptr, ctrl, layer, depth, mem⟩ := h.pick_steps
+  obtain ⟨u, run, pc, ptr, ctrl, layer, depth, mem, idx, x, y, pos⟩ := h.pick_steps
   have valid : load.res.obligs u := by
     simp only [Result.obligs, load.res, Oblig.all, Oblig.holds, Addr.eval, E.eval, ctrl]
     exact (row_addresses l).2.2.2
@@ -82,7 +101,9 @@ theorem Tree.setup (h : Tree s sig l) :
   have num : 8 + 3 * shallow k l + 3 = setupCost k l := by unfold setupCost; omega
   have full := run.trans tail
   rw [num] at full
-  refine ⟨_, full, rfl, ptr, ctrl, layer, depth, ?_, mem⟩
+  have tag : (u.getReg .x23 <<< (12 : Nat)) + 512#64 = treeKind l := by
+    rw [treeKind, ← layer, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  refine ⟨_, full, rfl, ptr, ctrl, layer, depth, ?_, mem, idx, x, y, tag, pos⟩
   change (u.getMem (u.getReg .x4 + 88)).toNat = _
   have small := (parameters l).2.2.2
   rw [ctrl, mem, h.constants.bound, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]

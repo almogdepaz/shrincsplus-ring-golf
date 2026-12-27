@@ -68,10 +68,10 @@ private theorem identify (s : MachineState) (p : Pair) (w : ℕ → Word)
   | 5 => exact hi'
   | n + 6 => exact pad n
 
-private theorem input_eq (a : AtParent s t p) (q : PathMerge.Pair)
+private theorem input_eq (s : MachineState) (p : Pair) (q : PathMerge.Pair)
     (first : header s = q.words 0) (tree : s.getReg .x27 = q.indexWord)
     (left : q.left = p.1.setWidth 129) (right : q.right = p.2.setWidth 129) :
-    hashInput t = q.query := by
+    mkQuery 1 le_rfl (words s p) = q.query := by
   have limbs (x : Node) (y : BitVec 129) (e : y = x.setWidth 129) :
       nodeLo0 x = y.extractLsb' 0 64 ∧ nodeLo1 x = y.extractLsb' 64 64 := by
     rw [e, BitVec.extractLsb'_setWidth_of_le (by decide),
@@ -80,18 +80,27 @@ private theorem input_eq (a : AtParent s t p) (q : PathMerge.Pair)
   have l := limbs _ _ left
   have r := limbs _ _ right
   have eq := identify s p q.words first tree l.1 l.2 r.1 r.2 (fun _ => rfl)
-  exact a.input.trans (congrArg (mkQuery 1 le_rfl) eq)
+  exact congrArg (mkQuery 1 le_rfl) eq
 
 /-- With the address fields in range, the actual packet is precisely
 the reference circuit query with step zero and zero-extended children. -/
+theorem circuit_words (s : MachineState) (p : Pair) (kind layer : Fin 16)
+    (tag : (s.getReg .x26).toNat = kind.val * 2^8 + layer.val * 2^12)
+    (index : (s.getReg .x22).toNat / 2 < 4096) (height : (s.getReg .x28).toNat < 32) :
+    mkQuery 1 le_rfl (words s p) = (PathMerge.circuit kind.val layer.val (s.getReg .x27).toNat
+      ((s.getReg .x22).toNat / 2) (s.getReg .x28).toNat 0
+      (p.1.setWidth 129) (p.2.setWidth 129)).query :=
+  input_eq s p _ (circuit_first p kind layer tag index height)
+    (show s.getReg .x27 = BitVec.ofNat 64 (s.getReg .x27).toNat by simp) rfl rfl
+
 theorem AtParent.circuit (a : AtParent s t p) (kind layer : Fin 16)
     (tag : (s.getReg .x26).toNat = kind.val * 2^8 + layer.val * 2^12)
     (index : (s.getReg .x22).toNat / 2 < 4096) (height : (s.getReg .x28).toNat < 32) :
     hashInput t = (PathMerge.circuit kind.val layer.val (s.getReg .x27).toNat
       ((s.getReg .x22).toNat / 2) (s.getReg .x28).toNat 0
       (p.1.setWidth 129) (p.2.setWidth 129)).query :=
-  input_eq a _ (circuit_first p kind layer tag index height)
-    (show s.getReg .x27 = BitVec.ofNat 64 (s.getReg .x27).toNat by simp) rfl rfl
+  a.input.trans (circuit_words s p kind layer tag index height)
 
+#print axioms circuit_words
 #print axioms AtParent.circuit
 end Alias29.U2752.Verifier.Order
