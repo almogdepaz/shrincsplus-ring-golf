@@ -4881,6 +4881,7 @@ globs = [
   "Uniform2752LimbSet",
   "Uniform2752ListBudget",
   "Uniform2752LoadedOfImage",
+  "Uniform2752LocalFourCost",
   "Uniform2752LocalFourFee",
   "Uniform2752Loop",
   "Uniform2752Loop2752",
