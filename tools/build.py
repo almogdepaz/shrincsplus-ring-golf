@@ -97,9 +97,21 @@ def lean_path_dirs():
     return [Path(p) for p in os.environ.get('LEAN_PATH', '').split(os.pathsep) if p]
 
 
+def package_marker(directory, package):
+    """Lean.SearchPath.findWithExt picks the first package, not the first complete path."""
+    folder = directory / package
+    if folder.is_dir(): return folder
+    obj = directory / (package + '.olean')
+    if obj.exists(): return obj
+    return None
+
+
 def external_exists(mod, dirs):
-    rel = mod.replace('.', '/') + '.olean'
-    return any((d / rel).exists() for d in dirs)
+    package = mod.partition('.')[0]
+    for d in dirs:
+        if package_marker(d, package):
+            return (d / (mod.replace('.', '/') + '.olean')).is_file()
+    return False
 
 
 def excluded_tables():
@@ -236,12 +248,17 @@ def main(argv):
     print(len(order), 'modules,', len(external), 'external imports, with', threads, 'Lean threads per process')
     print(sum(map(is_vendored, order)), 'of them vendored from shrincs.golf (src/ShrincsGolf*)')
     if '--plan' in flags and '--check-imports' not in flags: return
-    # Lean searches OUT first. A deleted local source can leave an object that
-    # masks a missing dependency or shadows its replacement on LEAN_PATH.
+    # OUT comes first, including packages this build will create on a cache miss.
+    local_packages = {m.partition('.')[0] for m in order}
     for imp in sorted(external):
+        package = imp.partition('.')[0]
+        if package in local_packages:
+            sys.exit(f'External import {imp} shares package {package} with local modules; '
+                     'Lean cannot split a package across .build and LEAN_PATH.')
         cached = OUT / (imp.replace('.', '/') + '.olean')
-        if cached.exists():
-            sys.exit(f'Local cache shadows external import {imp}: {cached}\n'
+        conflict = cached if cached.exists() else package_marker(OUT, package)
+        if conflict:
+            sys.exit(f'Local cache shadows external import {imp}: {conflict}\n'
                      'Restore the local source or move .build aside and rebuild.')
     if '--check-imports' in flags:
         if not dirs: sys.exit('LEAN_PATH is empty: run under `lake env`')
