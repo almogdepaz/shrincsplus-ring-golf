@@ -5313,6 +5313,7 @@ globs = [
   "Uniform2752WalkGuardShare",
   "Uniform2752WalkGuardSteps",
   "Uniform2752WalkGuardSums",
+  "Uniform2752WalkGuardWsumTotal",
   "Uniform2752Wide",
   "Uniform2752WindowBudget",
   "Uniform2752WitnessMass",
