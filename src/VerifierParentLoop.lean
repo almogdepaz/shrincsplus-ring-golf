@@ -38,12 +38,12 @@ structure Complete (s t : MachineState) (sig : Wire.Sig2752 k) (i : Fin 36) (n :
   last : ∃ a, t.getReg .x21 ++ t.getReg .x20 = PathMerge.parent a
   bound : Sibling.current t < 131 * 2^120
 
-private theorem finish_one (r : Ready s sig i 1) (d : Done s t a) : Complete s t sig i 1 := by
+theorem finish_one (r : Ready s sig i 1) (d : Done s t a) : Complete s t sig i 1 := by
   refine ⟨d.toFrame, ?_, r.tab.keep d.toFrame, d.cursor r.ptr, ?_, d.index, ⟨a, d.node⟩, d.bound⟩
   · rw [r.branch d, if_pos rfl]
   · exact BitVec.eq_of_toNat_eq (r.depth_after d)
 
-private theorem prepend (r : Ready s sig i (n+2)) (d : Done s t a)
+theorem prepend (r : Ready s sig i (n+2)) (d : Done s t a)
     (endState : Complete t u sig (i+1) (n+1)) : Complete s u sig i (n+2) := by
   refine ⟨d.toFrame.trans endState.toFrame, ?_, endState.tab, ?_, endState.height, ?_,
     endState.last, endState.bound⟩
