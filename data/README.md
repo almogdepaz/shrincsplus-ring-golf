@@ -128,6 +128,8 @@ Per-module compile measurements read by `../tools/schedule.py`. Columns: `module
 `source` and `match` (provenance; the report counts rows by source). To use timings from another
 machine, pass a table with the first four columns as `--table`. Include the header even for
 an empty sample. Use unique timing column names and one nonempty module name per row.
+Each CSV row must have as many fields as the header, including any extra columns.
+Leave empty fields in place and quote text containing commas so measurements do not shift.
 `--schedule-out` must name a different file from the input table. Times and peaks must be
 finite and nonnegative. Omit the row for an unmeasured module rather than entering
 `NaN` or a negative sentinel. The same limits apply to scale factors, budgets and
