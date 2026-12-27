@@ -91,14 +91,31 @@ private theorem halves (v : Word) :
   rw [BitVec.or_zero,BitVec.or_zero,BitVec.and_assoc]
   exact BitVec.and_zero
 
-/-- Both links, label and twin flag are zero. The first tip has nonce
-zero, no right child and a parent with modulus one. -/
-theorem Landed.store_mem (out : Landed h l u s t) (data : FirstSlot l t) (x : Word) :
+/-- A reduced nonce-zero draw with an empty destination and a
+modulus-one parent. The two first siblings share these conditions. -/
+structure Vacant (l : Layer) (node dst : Word) (a : BitVec 256) (t : MachineState) : Prop where
+  parsed : Parsed l t a
+  nonce : t.getReg .x17 = 0
+  ptr : t.getReg .x4 = node
+  batch : t.getReg .x7 = 0
+  dest : TopHash.slot t = dst
+  start : TopHash.start t = dst
+  modulus : TopHash.modulus t = 1
+  space : TopHash.Space t
+
+theorem Landed.vacant (out : Landed h l u s t) (data : FirstSlot l t) :
+    Vacant l (addr (cut l)) (headSlot l) (firstAnswer l h u) t :=
+  ⟨out.parsed,out.nonce,out.node,out.batch,data.slot,data.start,data.modulus,data.space out.node⟩
+
+variable {node dst : Word} {a : BitVec 256}
+
+/-- Both links, label and twin flag are zero. -/
+theorem Vacant.store_mem (out : Vacant l node dst a t) (x : Word) :
     (stored t (codeBase l)).getMem x =
-       if x = headSlot l + 24 then 0
-       else if x = headSlot l + 16 then 0
-       else if x = headSlot l + 8 then high l (firstAnswer l h u)
-       else if x = headSlot l then (firstAnswer l h u).extractLsb' 0 64
+       if x = dst + 24 then 0
+       else if x = dst + 16 then 0
+       else if x = dst + 8 then high l a
+       else if x = dst then a.extractLsb' 0 64
        else t.getMem x := by
   have raw : (stored t (codeBase l)).getMem x =
        if x = slot t + 24 then
@@ -114,8 +131,39 @@ theorem Landed.store_mem (out : Landed h l u s t) (data : FirstSlot l t) (x : Wo
     simp only [stored,SymState.toState_getMem,TopHash.store.res,memEval_cons,memEval_nil,
       Addr.eval,E.eval,UnOp.eval,BinOp.eval,BitVec.add_zero]
     rfl
-  rw [raw,data.modulus,zeroLabel,data.slot,out.nonce,out.parsed.right,
+  rw [raw,out.modulus,zeroLabel,out.dest,out.nonce,out.parsed.right,
     halves,halves,out.parsed.lo,out.parsed.hi]
+
+theorem Vacant.store (out : Vacant l node dst a t) :
+    Steps image t 18 33 (stored t (codeBase l)) ∧
+    (stored t (codeBase l)).pc = TopSeek.loc (seekPC l) (matched l + 43) ∧
+    RegsPreserved [.x8,.x9,.x16,.x19] t (stored t (codeBase l)) ∧
+    (stored t (codeBase l)).getReg .x8 = dst ∧
+    (stored t (codeBase l)).getReg .x16 = dst ∧
+    TopTwins.Layout (stored t (codeBase l)) 0 := by
+  have space := out.space
+  have go := space.steps_shared (site l).pair
+    (out.parsed.pc.trans (by cases l <;> rfl))
+  let v := stored t (codeBase l)
+  have regs : RegsPreserved [.x8,.x9,.x16,.x19] t v := SymState.regsPreserved rfl t _
+  have f : v.getReg .x8 = dst := out.dest
+  have p : v.getReg .x16 = dst := out.start
+  have frame : v.getReg .x4 = t.getReg .x4 := regs _ (by decide)
+  refine ⟨go,by cases l <;> rfl,regs,f,p,⟨?_,?_,?_⟩,?_,?_⟩
+  · rw [p,←out.dest]; exact space.dest.align
+  · rw [p,f]; rfl
+  · rw [f,←out.dest]; exact space.dest.hi
+  · rw [frame]; exact space.nodeFrame.align
+  · rw [frame,p,←out.dest]; exact le_trans (Nat.add_le_add_left (by decide : 8 ≤ 64) _) space.nodeBefore
+
+theorem Landed.store_mem (out : Landed h l u s t) (data : FirstSlot l t) (x : Word) :
+    (stored t (codeBase l)).getMem x =
+       if x = headSlot l + 24 then 0
+       else if x = headSlot l + 16 then 0
+       else if x = headSlot l + 8 then high l (firstAnswer l h u)
+       else if x = headSlot l then (firstAnswer l h u).extractLsb' 0 64
+       else t.getMem x :=
+  (out.vacant data).store_mem x
 
 theorem Landed.store (out : Landed h l u s t) (data : FirstSlot l t) :
     Steps image t 18 33 (stored t (codeBase l)) ∧
@@ -123,23 +171,11 @@ theorem Landed.store (out : Landed h l u s t) (data : FirstSlot l t) :
     RegsPreserved [.x8,.x9,.x16,.x19] t (stored t (codeBase l)) ∧
     (stored t (codeBase l)).getReg .x8 = headSlot l ∧
     (stored t (codeBase l)).getReg .x16 = headSlot l ∧
-    TopTwins.Layout (stored t (codeBase l)) 0 := by
-  have space := data.space out.node
-  have go := space.steps_shared (site l).pair
-    (out.parsed.pc.trans (by cases l <;> rfl))
-  let v := stored t (codeBase l)
-  have regs : RegsPreserved [.x8,.x9,.x16,.x19] t v := SymState.regsPreserved rfl t _
-  have f : v.getReg .x8 = headSlot l := data.slot
-  have p : v.getReg .x16 = headSlot l := data.start
-  obtain ⟨lo,hi,al⟩ := head_span l
-  have frame : v.getReg .x4 = addr (cut l) := (regs _ (by decide)).trans out.node
-  refine ⟨go,by cases l <;> rfl,regs,f,p,⟨?_,?_,?_⟩,?_,?_⟩
-  · rw [p]; exact al
-  · rw [p,f]; rfl
-  · rw [f]; exact le_trans (Nat.add_le_add_right hi 32) (by decide)
-  · rw [frame]; cases l <;> decide
-  · rw [frame,p]; exact le_trans (by cases l <;> decide) lo
+    TopTwins.Layout (stored t (codeBase l)) 0 :=
+  (out.vacant data).store
 
+#print axioms Vacant.store_mem
+#print axioms Vacant.store
 #print axioms Landed.firstSlot
 #print axioms Landed.store_mem
 #print axioms Landed.store

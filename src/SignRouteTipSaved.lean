@@ -30,12 +30,33 @@ structure Saved (l : Layer) (a : BitVec 256) (t z : MachineState) : Prop where
     (x.toNat < (headSlot l).toNat ∨ (headSlot l).toNat + 32 ≤ x.toNat) →
     z.getMem x = t.getMem x
 
-theorem Landed.save (out : Landed h l u s t) (init : Initial l r u s) :
-    ∃ z k, Steps image t k (k+15) z ∧ k ≤ 23 ∧ Saved l (firstAnswer l h u) t z := by
-  have data := out.firstSlot init
-  obtain ⟨go,pc,kept,ptr,_,ready⟩ := out.store data
+/-- A first insertion at an arbitrary tip frame with parent modulus one. -/
+structure SavedAt (l : Layer) (p dst : Word) (a : BitVec 256) (t z : MachineState) : Prop where
+  pc : z.pc = TopSeek.loc (seekPC l) 18
+  regs : RegsPreserved [.x8,.x9,.x16,.x19] t z
+  record : z.getReg .x8 = dst
+  cursor : z.getReg .x16 = dst + 32
+  start : (extractWord32 (z.getMem p) 0).zeroExtend 64 = dst
+  finish : (extractWord32 (z.getMem p) 1).toNat = dst.toNat + 32
+  lo : z.getMem dst = a.extractLsb' 0 64
+  hi : z.getMem (dst + 8) = high l a
+  links : z.getMem (dst + 16) = 0
+  flags : z.getMem (dst + 24) = 0
+  mem : ∀ x : Word, x ≠ p →
+    (x.toNat < dst.toNat ∨ dst.toNat + 32 ≤ x.toNat) →
+    z.getMem x = t.getMem x
+
+theorem Vacant.save {p dst : Word} {a : BitVec 256} (out : Vacant l p dst a t) :
+    ∃ z k, Steps image t k (k+15) z ∧ k ≤ 23 ∧ SavedAt l p dst a t z := by
+  have below : p.toNat < dst.toNat := by
+    have bound := out.space.nodeBefore
+    rw [out.ptr,out.dest] at bound
+    omega
+  have upper : dst.toNat + 32 ≤ MEMORY_BYTES := out.dest ▸ out.space.dest.hi
+  have small : MEMORY_BYTES < 2^64 := by decide
+  obtain ⟨go,pc,kept,ptr,_,ready⟩ := out.store
   let v := stored t (codeBase l)
-  have node : v.getReg .x4 = addr (cut l) := (kept _ (by decide)).trans out.node
+  have node : v.getReg .x4 = p := (kept _ (by decide)).trans out.ptr
   have mode : v.getReg .x7 = 0 := (kept _ (by decide)).trans out.batch
   obtain ⟨z,k,step,cap,w⟩ := OwnerMatched.scan (site l) pc ready
   obtain ⟨y,res,flag,after⟩ := w.scan
@@ -51,35 +72,31 @@ theorem Landed.save (out : Landed h l u s t) (init : Initial l r u s) :
       exact flag.trans (same.trans (kept _ hj))
     exact (w.regs j (by simp only [List.mem_cons,List.not_mem_nil] at hj ⊢; tauto)).trans (kept _ hj)
   have outside (x : Word)
-      (gap : x.toNat < (headSlot l).toNat ∨ (headSlot l).toNat + 32 ≤ x.toNat) :
+      (gap : x.toNat < dst.toNat ∨ dst.toNat + 32 ≤ x.toNat) :
       v.getMem x = t.getMem x := by
-    have outside (d : Word) (hd : d.toNat < 32) : x ≠ headSlot l + d := by
-      have hi := (head_span l).2.1
+    have outside (d : Word) (hd : d.toNat < 32) : x ≠ dst + d := by
       intro e
       rw [e,BitVec.toNat_add_of_lt (by omega)] at gap
       omega
-    rw [show v = stored t (codeBase l) from rfl,out.store_mem data x,if_neg (outside _ (by decide)),if_neg (outside _ (by decide)),
+    rw [show v = stored t (codeBase l) from rfl,out.store_mem x,if_neg (outside _ (by decide)),if_neg (outside _ (by decide)),
       if_neg (outside _ (by decide)),if_neg (by rintro rfl; omega)]
-  have start : (extractWord32 (z.getMem (addr (cut l))) 0).zeroExtend 64 = headSlot l := by
+  have start : (extractWord32 (z.getMem p) 0).zeroExtend 64 = dst := by
     have eq := w.start
     rw [node] at eq
-    have bound : (addr (cut l)).toNat < 0xc0000 := by cases l <;> decide
-    rw [eq,outside _ (.inl (lt_of_lt_of_le bound (head_span l).1)),←out.node]
-    exact data.start
-  have read (x : Word) (hx : x ≠ addr (cut l)) : z.getMem x = v.getMem x :=
+    rw [eq,outside _ (.inl below),←out.ptr]
+    exact out.start
+  have read (x : Word) (hx : x ≠ p) : z.getMem x = v.getMem x :=
     (after x (by rw [node]; exact hx)).trans (unchanged x)
-  have apart (d : Word) (hd : d.toNat < 32) : headSlot l + d ≠ addr (cut l) := by
-    obtain ⟨lo,hi,_⟩ := head_span l
-    have bound : (addr (cut l)).toNat < 0xc0000 := by cases l <;> decide
+  have apart (d : Word) (hd : d.toNat < 32) : dst + d ≠ p := by
     intro e
-    rw [← e,BitVec.toNat_add_of_lt (by omega)] at bound
+    rw [← e,BitVec.toNat_add_of_lt (by omega)] at below
     omega
-  have ne (d e : Word) (h : d ≠ e) : headSlot l + d ≠ headSlot l + e :=
+  have ne (d e : Word) (h : d ≠ e) : dst + d ≠ dst + e :=
     fun eq => h ((BitVec.add_right_inj _).mp eq)
-  have ne0 (d : Word) (h : 0 ≠ d) : headSlot l ≠ headSlot l + d := by
+  have ne0 (d : Word) (h : 0 ≠ d) : dst ≠ dst + d := by
     simpa using ne 0 d h
-  have mem (x : Word) (hx : x ≠ addr (cut l)) :=
-    (read x hx).trans (out.store_mem data x)
+  have mem (x : Word) (hx : x ≠ p) :=
+    (read x hx).trans (out.store_mem x)
   refine ⟨z,18+(k+3),?_,by omega,?_,reg,?_,?_,start,?_,?_,?_,?_,?_,?_⟩
   · rw [show 18 + (k+3) + 15 = 33 + (k+3) by omega]
     exact go.trans step'
@@ -97,6 +114,12 @@ theorem Landed.save (out : Landed h l u s t) (init : Initial l r u s) :
   · rw [mem _ (apart _ (by decide)),if_pos rfl]
   · intro x hx gap
     exact (read x hx).trans (outside x gap)
+
+theorem Landed.save (out : Landed h l u s t) (init : Initial l r u s) :
+    ∃ z k, Steps image t k (k+15) z ∧ k ≤ 23 ∧ Saved l (firstAnswer l h u) t z := by
+  obtain ⟨z,k,run,lim,res⟩ := (out.vacant (out.firstSlot init)).save
+  exact ⟨z,k,run,lim,res.pc,res.regs,res.record,res.cursor,res.start,res.finish,
+    res.lo,res.hi,res.links,res.flags,res.mem⟩
 
 variable {a : BitVec 256}
 
@@ -150,6 +173,7 @@ theorem piece_after_save {budget : Nat} (req : Request A old decoded p n b l s)
     PaidSign.Piece image h (Report A p l s) s budget :=
   piece req ok covers tab leaves (include_save later) fits
 
+#print axioms Vacant.save
 #print axioms Landed.save
 #print axioms first_saved
 #print axioms piece_after_save

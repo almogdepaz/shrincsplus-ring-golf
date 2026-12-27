@@ -73,3 +73,45 @@ tips add five blocks across the three layers, so `two_tip_price`
 gives 5,375,275 plus the three remaining search allowances. The
 continuation must still cover the second insertion, subsequent
 draws and resumes after declined offers.
+
+## The second insertion and the first parent pair
+
+[TwoTips.insert](../src/SignRouteTipInsert.lean) uses the sibling's
+installed frame to recover its empty list and its parent's modulus
+of one. Both siblings use [Vacant.store](../src/SignRouteTipSlot.lean)
+and [Vacant.save](../src/SignRouteTipSaved.lean). The signer stores
+the two reply limbs, clears the links and flags, advances END by
+32 bytes and returns to seek instruction 18. The first record survives
+because the second list begins beyond the full first record.
+
+[Shared.one_draw](../src/TopSeekOne.lean) resumes at STEP one.
+The right child contributes one record and the left child supplies
+the only partner. The labels agree because both are zero. The signer
+puts the left and right record pointers in x17 and x18, leaves STEP
+at one and sets CUR to the left record address plus 32.
+
+| Segment | Instructions | Cycles | HASH blocks |
+| --- | ---: | ---: | ---: |
+| Store sibling, scan empty list and update END | ≤ 23 | ≤ 38 | 0 |
+| Resume parent, compare labels and select pair | 25 | 25 | 0 |
+| From reduced sibling reply to matched branch | ≤ 48 | ≤ 63 | 0 |
+
+[TwoTips.pair](../src/SignRouteTipMatched.lean) combines these steps.
+At the branch, `PairEntry.records` gives both 32-byte records.
+`PairEntry.ready` supplies the HASH ports and child spans.
+`PairEntry.table` recovers the empty parent list and the modulus
+of the next higher frame for [the matched routine](../src/OwnerMatched2752.lean).
+
+| Layer | Matched PC | Parent frame index | Next higher modulus |
+| --- | --- | ---: | ---: |
+| HT0 | `0x3ae0` | 256 | 16 |
+| HT1 | `0x45f4` | 512 | 1 |
+| HT2 | `0x50f8` | 256 | 8 |
+
+[loaded_pair](../src/SignRouteTipAtPair.lean) reaches this branch
+from the lower request and its count table with the same HASH bounds
+as `loaded_tips`. The offer counter and tree index are unchanged.
+`PairEntry.read` retains every exported triple and the selected
+mark buffer. `piece_pair` and `VisitData.Searches.of_pair` accept
+the initial continuation at this branch. It still covers the first
+parent HASH, later draws and resumes after a declined offer.
