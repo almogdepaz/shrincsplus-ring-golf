@@ -4640,6 +4640,8 @@ globs = [
   "Uniform2752FinalPProductRootCostV1",
   "Uniform2752FinalPProductRootCostV2",
   "Uniform2752FinalPProductRootCostV3",
+  "Uniform2752FinalPProductRootCostV4",
+  "Uniform2752FinalPProductRootCostV5",
   "Uniform2752FinalPProductRootV2",
   "Uniform2752FinalPProductRouteV2",
   "Uniform2752FinalPProductScalarAllV2",
