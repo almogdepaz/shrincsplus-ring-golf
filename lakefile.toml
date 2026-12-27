@@ -5293,6 +5293,7 @@ globs = [
   "Uniform2752WalkGuardFoldDom",
   "Uniform2752WalkGuardMass",
   "Uniform2752WalkGuardRoot",
+  "Uniform2752WalkGuardRowEnough",
   "Uniform2752WalkGuardSample",
   "Uniform2752WalkGuardSeed",
   "Uniform2752WalkGuardSeedCheck",
