@@ -61,18 +61,26 @@ private theorem writes (s : MachineState) (a : Word) (ws : List Word)
     rw [MachineState.writeWords,ih _ _ (by omega) (by omega)]
     exact MachineState.getMem_setMem_ne (by rintro rfl; exact outside ⟨al,by omega⟩)
 
+/-- Checked instructions preserve all memory-function keys outside the
+aligned doublewords of the machine, independently of the image. -/
+theorem steps_outside {im : Image} {k c : Nat} (st : Steps im s k c t)
+    (outside : ¬ InMemory x) : t.getMem x = s.getMem x := by
+  induction st with
+  | refl => rfl
+  | step _ op _ ih => exact ih.trans (ordinary op outside)
+
+theorem hash_outside (valid : hashArgumentsValid s = true) (a : BitVec 256)
+    (outside : ¬ InMemory x) : (writeHash s a).getMem x = s.getMem x := by
+  simp only [hashArgumentsValid,rangeValid,Bool.and_eq_true,decide_eq_true_eq,
+    MEMORY_BYTES] at valid
+  rw [writeHash,MachineState.getMem_setPC]
+  exact writes _ _ _ valid.1.2 (of_decide_eq_true valid.2) outside
+
 theorem outside_mem (r : RingRows.Run h s t n) (outside : ¬ InMemory x) :
     t.getMem x = s.getMem x := by
   induction r with
-  | steps e =>
-    induction e with
-    | refl => rfl
-    | step _ op _ ih => exact ih.trans (ordinary op outside)
-  | hash _ _ valid _ =>
-    simp only [hashArgumentsValid,rangeValid,Bool.and_eq_true,decide_eq_true_eq,
-      MEMORY_BYTES] at valid
-    rw [writeHash,MachineState.getMem_setPC]
-    exact writes _ _ _ valid.1.2 (of_decide_eq_true valid.2) outside
+  | steps e => exact steps_outside e outside
+  | hash _ _ valid _ => exact hash_outside valid _ outside
   | trans _ _ a b => exact b.trans a
 
 private theorem both (a b : Word) (lo : extractWord32 a 0 = extractWord32 b 0)
@@ -85,6 +93,23 @@ private theorem both (a b : Word) (lo : extractWord32 a 0 = extractWord32 b 0)
   have := b.isLt
   omega
 
+theorem mem_of_halves (ok : InMemory x)
+    (lo : TopBatch.read t x.toNat = TopBatch.read s x.toNat)
+    (hi : TopBatch.read t (x.toNat+4) = TopBatch.read s (x.toNat+4)) :
+    t.getMem x = s.getMem x := by
+  obtain ⟨al,lim⟩ := ok
+  have a : alignToDword x = x := by
+    apply BitVec.eq_of_toNat_eq
+    rw [alignToDword_toNat,al,Nat.sub_zero]
+  have b : alignToDword (w (x.toNat+4)) = x := by
+    apply BitVec.eq_of_toNat_eq
+    rw [alignToDword_toNat,small (by omega)]
+    omega
+  unfold TopBatch.read MachineState.getWord32 at lo hi
+  rw [show w x.toNat = x by simp [w],a,byteOffset_eq,al] at lo
+  rw [b,byteOffset_eq,small (by omega),show (x.toNat+4)%8 = 4 by omega] at hi
+  exact both _ _ (BitVec.eq_of_toNat_eq lo) (BitVec.eq_of_toNat_eq hi)
+
 /-- Lift a frame proved for 32-bit reads to the actual memory function. -/
 theorem mem_of_reads (run : RingRows.Run h s t n)
     (reads : InMemory x → TopBatch.read t x.toNat = TopBatch.read s x.toNat ∧
@@ -92,20 +117,12 @@ theorem mem_of_reads (run : RingRows.Run h s t n)
     t.getMem x = s.getMem x := by
   by_cases ok : InMemory x
   · obtain ⟨lo,hi⟩ := reads ok
-    obtain ⟨al,lim⟩ := ok
-    have a : alignToDword x = x := by
-      apply BitVec.eq_of_toNat_eq
-      rw [alignToDword_toNat,al,Nat.sub_zero]
-    have b : alignToDword (w (x.toNat+4)) = x := by
-      apply BitVec.eq_of_toNat_eq
-      rw [alignToDword_toNat,small (by omega)]
-      omega
-    unfold TopBatch.read MachineState.getWord32 at lo hi
-    rw [show w x.toNat = x by simp [w],a,byteOffset_eq,al] at lo
-    rw [b,byteOffset_eq,small (by omega),show (x.toNat+4)%8 = 4 by omega] at hi
-    exact both _ _ (BitVec.eq_of_toNat_eq lo) (BitVec.eq_of_toNat_eq hi)
+    exact mem_of_halves ok lo hi
   exact outside_mem run ok
 
+#print axioms steps_outside
+#print axioms hash_outside
+#print axioms mem_of_halves
 #print axioms outside_mem
 #print axioms mem_of_reads
 end Alias29.U2752.Signer.Scan.Attached.Route.LowerCall.Batch
