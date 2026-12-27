@@ -3132,6 +3132,7 @@ globs = [
   "SignHeadRoute",
   "SignHeadSources",
   "SignHeadStages",
+  "SignHeadTopInputs",
   "SignHeadTransfer",
   "SignHeadValues",
   "SignHistoryAttached",
