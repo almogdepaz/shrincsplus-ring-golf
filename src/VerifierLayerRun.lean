@@ -56,7 +56,7 @@ theorem Saved.pairsEnd {u : MachineState} {h : Hash} {v : Uniform2752.CountScree
     fun q lo => (pe.high q lo).trans (d.data q lo),
     ⟨m, n, dig, fun q lo hi => (pe.mid q lo hi).trans (keep q lo hi)⟩⟩
 
-/-- at_tree premises, per reply 7b0d0388de items 1-9. -/
+/-- The tree entry at PC 11008: every premise of `PathBudget.at_tree`, carried from the draw state by the leaf, pairs and plain-chain frames. -/
 theorem tree_of_leaf {kg sg : Image} {input : ShrincsGolf.Input size .verify}
     (hz : z = initialState (submission kg sg image) .verify input)
     {u v : MachineState} {h : Hash} {p : Keygen.RootPackets.Pair}
@@ -86,7 +86,7 @@ theorem tree_of_leaf {kg sg : Image} {input : ShrincsGolf.Input size .verify}
         ((pe.high q (Nat.le_trans (Nat.le_add_right base 0x2700) lo)).trans
           (d.data q (Nat.le_trans (Nat.le_add_right base 0x2700) lo)))
 
-/-- Budget side condition. NOT checked; see notes. -/
+/-- Budget side condition for the cycle seam: the pairs and leaf cost fit in the rest allowance at every layer. -/
 theorem fits (l : Fin 4) :
     Pairs.cost l + 1 + 546 + Leaf.residual l ≤ 9*55 + writer l + 128 := by
   revert l; decide +kernel
