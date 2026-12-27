@@ -18,7 +18,7 @@ Contents:
   packet is the corresponding word of the 2,754 `Wire.upper p (.merge h i) x y`.
 * `offer_match`: likewise word by word, the layer-0 judge draw `OfferClass.words 0 (p % 512)
   (p / 512) …` and `Wire.upper p .offer x y`.
-* `ownerPlace`: the place of a ring quarter/half (`w0 / 256`), owner root (`w1 % 2^48`) and owner
+* `ownerPlace`: the place of a ring unary/quarter/half (`w0 / 256`), owner root (`w1 % 2^48`) and owner
   join (`w1`) packet, by `classifyQuery`. `posAddr`: the leaf address of a position,
   `p = a + 2^9 b + 2^19 c + 2^28 d`. `ownerAddr := ownerPlace.bind posAddr`.
 * `inG`, `G2752`: the math worker's G: `.prf`, `.wotsChain` at every layer, the layer-3 HT
@@ -30,9 +30,10 @@ Contents:
   position from the 2,754 `Wire.upper` / `Ring.packet` / `Root.packet` words, for all labels.
   `classes2752 := ⟨row2752, G2752, hG⟩` with `hG` proved; `layout2752 D := classes2752.layout D`.
 
-Not claimed: that every owner-row cell the owner search reads freshly is in one of these classes
-(for instance ring unary steps `.ringUnary` are left in no block), and the machine invariants that
-the place words equal S[4320].
+Every `Ring.packet` kind the classifier names (`.ringUnary`, `.ringQuarter`, `.ringHalf`) is read
+at `w0 / 256`, so Lₚ's ring cells (degrees 0–6, row < 2) are all in the owner block.
+Not claimed: that every owner-row cell the owner search reads freshly is in one of these classes,
+and the machine invariants that the place words equal S[4320].
 -/
 namespace Alias29.U2752.MaskClasses
 open ShrincsGolf
@@ -126,9 +127,10 @@ def posAddr (n : ℕ) : Option Addr :=
       ⟨n / 2 ^ 19 % 512, Nat.mod_lt _ (by decide)⟩, ⟨n / 2 ^ 28, h.2⟩))
   else none
 
-/-- The place of an owner-row packet of kind `k`: ring quarter/half, owner root, owner join. -/
+/-- The place of an owner-row packet of kind `k`: ring unary/quarter/half, owner root, owner join. -/
 def placeOf (k : PacketKind) (q : Query) : Option ℕ :=
   match k with
+  | .ringUnary => some ((unpackWord q.2 0).toNat / 256)
   | .ringQuarter => some ((unpackWord q.2 0).toNat / 256)
   | .ringHalf => some ((unpackWord q.2 0).toNat / 256)
   | .bgsOwnerRoot _ => some ((unpackWord q.2 1).toNat % 2 ^ 48)
