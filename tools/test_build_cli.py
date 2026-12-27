@@ -83,7 +83,50 @@ class BuildCliTest(unittest.TestCase):
             self.assertEqual(run('external', '--check-imports').returncode, 0)
             (root / 'src/Sub/Leaf.lean').unlink()
             cached.rename(cached.with_suffix('.saved'))
+            # The package directory alone still wins over the later search entry.
+            for flags in [(), ('--check-imports',)]:
+                with self.subTest(flags=flags):
+                    result = run('external', *flags)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn(str(cached.parent.resolve()), result.stderr)
+            (root / '.build').rename(root / 'saved')
             self.assertEqual(run('external', '--check-imports').returncode, 0)
+
+    def test_first_package_on_lean_path_wins(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for directory in ('tools', 'src', 'first/Sub', 'second/Sub'):
+                (root / directory).mkdir(parents=True)
+            shutil.copyfile(Path(__file__).with_name('build.py'), root / 'tools/build.py')
+            (root / 'src/Root.lean').write_text('import Sub.Leaf\n')
+            (root / 'second/Sub/Leaf.olean').touch()
+
+            def check(*entries):
+                return subprocess.run(
+                    [sys.executable, '-B', 'tools/build.py', '--check-imports', 'Root'], cwd=root,
+                    env={**os.environ, 'LEAN_PATH': os.pathsep.join(entries)},
+                    capture_output=True, text=True)
+
+            for marker in ('directory', 'object'):
+                with self.subTest(marker=marker):
+                    if marker == 'object':
+                        (root / 'first/Sub').rmdir()
+                        (root / 'first/Sub.olean').touch()
+                    result = check('first', 'second')
+                    self.assertEqual(result.returncode, 1)
+                    self.assertIn('UNRESOLVED Sub.Leaf', result.stdout)
+                    self.assertEqual(check('second', 'first').returncode, 0)
+            (root / 'first/Sub.olean').rename(root / 'first/Other.olean')
+            self.assertEqual(check('first', 'second').returncode, 0)
+
+            # A fresh build would itself create a conflicting package in .build.
+            (root / 'src/Sub').mkdir()
+            (root / 'src/Sub/Local.lean').touch()
+            (root / 'src/Root.lean').write_text('import Sub.Local\nimport Sub.Leaf\n')
+            result = check('second')
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('Sub.Leaf', result.stderr)
+            self.assertFalse((root / '.build').exists())
 
     def test_help_does_not_build(self):
         for flag in ('--help', '-h'):
