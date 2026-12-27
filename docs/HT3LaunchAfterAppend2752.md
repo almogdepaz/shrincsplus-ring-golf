@@ -1,0 +1,51 @@
+# The second pair in frame 256
+
+[Group.append_pair](../src/HT3LaunchAppendPair2752.lean) runs the
+lazy pair handler with any number of older records satisfying
+`Matched.Table`. It takes 43 instructions and 190 cycles to hash the
+pair and write a fresh record. The scan then costs `scanSteps v n`
+instructions and cycles. For one older record, `PairAppend.price`
+reads the old limbs in the state before insertion.
+
+| Comparison with the reduced reply | Scan and return | Effect |
+| --- | ---: | --- |
+| Low limbs differ | 9 | New flag clear |
+| Only high limbs differ | 11 | New flag clear |
+| Both limbs equal | 12 | Both flags and x26 set |
+
+After a [frame 64 miss](HT3LaunchLeftCompare2752.md), the frame 256
+packet contains header `0x3200`, the original tree word, the two
+reduced limbs from the nonce-one tip reply, the live words at
+`0x4bbcb8` and `0x4bbcc0`, and two zeros. [Return256.record](../src/HT3LaunchReturn2562752.lean)
+reads back the reduced pair reply and child references `0x4bbb70`
+and `0x4bbcb8` at the new slot `0x48f470`. END becomes `0x48f490`.
+
+[Waiting128](../src/HT3LaunchWaiting1282752.lean) tracks the right
+label from frame 257. It and the new left label are both zero, even
+on a twin. [Return256.up](../src/HT3LaunchRefill1282752.lean) executes
+the 25 instructions through the next match. Frame 128 has STEP 2,
+CUR `0x48f818`, header `0x10003200` and one older record. Its next
+slot is `0x3c3050`.
+
+## Both loader paths
+
+[AfterAppend.cost](../src/HT3LaunchAfterAppend2752.lean) counts from
+the frame 64 decision. Each path adds two HASH blocks and costs 294
+cycles more than its instruction count.
+
+| Frame 64 | Destination | Keygen / signing PC | Instructions |
+| --- | --- | --- | ---: |
+| Match | Resume 520 after first tip | `0x13c4` / `0x5a84` | 212 |
+| Miss | Pair 128 before HASH | `0x1508` / `0x5bc8` | 293, 295, 296, 297, 298 or 299 |
+
+[The loader theorems](../src/HT3LaunchAfterAppendLoaded2752.lean)
+reach 380,739 cumulative HASH blocks with the same fixed HASH function.
+Signing retains all 389,340 mark witnesses.
+
+| Theorem | Maximum instructions | Maximum cycles |
+| --- | ---: | ---: |
+| `keygen_after_append64` | 29,278,073 | 87,100,454 |
+| `signer_after_append64` | 31,228,065 | 89,051,682 |
+
+The next steps are the sibling of tip 520 on a match and the
+frame 128 pair HASH on a miss.
