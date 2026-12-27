@@ -10,6 +10,7 @@ import Uniform2752RunDomain
 * `Dm` (MachineReader's D⁺) with `hDm : runDomain2752 a ⊆ Dm` (D⁺ contains the run domain; the
   `DrawSplit` fields of the facts need its blocks to carry the 2^256 draw cells);
 * the four W* rows `Ut Us Ub Uo` and the first-pass facts `ft fs fb fo` at `layoutDeep Dm`;
+* `rows : RowsPremise …`: UpperLaw §5.1's premises (i) record factorization, (ii) `rec K = keep B`;
 * the reader: `coin v adv amount`, `cmp` (n = gap = 0) and `top` (6) at `win a Q`.
 
 `security_images2752 : images2752.Security` from
@@ -46,6 +47,32 @@ open Draw2754P.FundedOffPoint
 def win (a : ShrincsGolf.Adversary _root_.Alias29.U2752.images2752.sizes) (Q : ℕ) : ℝ≥0∞ :=
   Pr[fun (won, calls) => won = true ∧ calls ≤ Q | _root_.Alias29.U2752.images2752.securityExperiment a]
 
+/-- UpperLaw §5.1's two premises on the rows ("which row data may use the raw table and the
+secret"): (i) the four evaluated row decisions factor through a record `record : RawTable × Seed D → B₀` (the note's `rec`)
+via fixed predicates `bt bs bb bo`; (ii) on the supported joint draw (`joint`, whose first marginal
+is the key law), `rec K = keep B`. Hypotheses only: no Lean statement in the chain consumes them;
+they are the premises under which the reader's `cmp` and `top` are proved. -/
+structure RowsPremise (Dm : Finset ShrincsGolf.Query)
+    (Ut : _root_.Alias29.U2754.Images.RawTable → ShrincsGolf.SecretKey → _root_.Uniform2752.Reuse.Mask.UpperRow (_root_.Uniform2752.Reuse.Mask.layoutDeep Dm).top (_root_.Uniform2752.Reuse.Mask.upperHiTop (_root_.Uniform2752.Reuse.Mask.layoutDeep Dm)))
+    (Us : _root_.Alias29.U2754.Images.RawTable → ShrincsGolf.SecretKey → _root_.Uniform2752.Reuse.Mask.UpperRow (_root_.Uniform2752.Reuse.Mask.layoutDeep Dm).suffix (_root_.Uniform2752.Reuse.Mask.upperHiSuffix (_root_.Uniform2752.Reuse.Mask.layoutDeep Dm)))
+    (Ub : _root_.Alias29.U2754.Images.RawTable → ShrincsGolf.SecretKey → _root_.Uniform2752.Reuse.Mask.UpperRow (_root_.Uniform2752.Reuse.Mask.layoutDeep Dm).branch (_root_.Uniform2752.Reuse.Mask.upperHiBranch (_root_.Uniform2752.Reuse.Mask.layoutDeep Dm)))
+    (Uo : _root_.Alias29.U2754.Images.RawTable → ShrincsGolf.SecretKey → _root_.Uniform2752.Reuse.Mask.OwnerRow (_root_.Uniform2752.Reuse.Mask.layoutDeep Dm)) where
+  B₀ : Type
+  record : _root_.Alias29.U2754.Images.RawTable × Experiment.Seed Dm → B₀
+  bt : B₀ → Fin 412 → Prop
+  bs : B₀ → _root_.Short2755.Primary.RootGame.FitsCert.Tail → Prop
+  bb : B₀ → _root_.Short2755.Primary.RootGame.FitsCert.Branch → Prop
+  bo : B₀ → _root_.Short2755.Primary.RootGame.FitsCert.P → Prop
+  rec_top : ∀ ρ sk y t, (Ut ρ sk).W t y ↔ bt (record (ρ, (sk, y))) t
+  rec_suffix : ∀ ρ sk y s, (Us ρ sk).W s y ↔ bs (record (ρ, (sk, y))) s
+  rec_branch : ∀ ρ sk y b, (Ub ρ sk).W b y ↔ bb (record (ρ, (sk, y))) b
+  rec_owner : ∀ ρ sk y p, (Uo ρ sk).W p y ↔ bo (record (ρ, (sk, y))) p
+  B : Type
+  keep : B → B₀
+  joint : ProbComp ((_root_.Alias29.U2754.Images.RawTable × Experiment.Seed Dm) × B)
+  joint_fst : Prod.fst <$> joint = _root_.Uniform2752.Reuse.Mask.avgKeys _root_.Uniform2752.Reuse.Mask.nu (Experiment.original Dm)
+  rec_keep : ∀ z ∈ support joint, record z.1 = keep z.2
+
 /-- What the MachineReader note supplies at one adversary and budget. -/
 structure Reader2752 (a : ShrincsGolf.Adversary _root_.Alias29.U2752.images2752.sizes) (Q : ℕ) where
   Dm : Finset ShrincsGolf.Query
@@ -58,6 +85,7 @@ structure Reader2752 (a : ShrincsGolf.Adversary _root_.Alias29.U2752.images2752.
   fs : ∀ ρ sk s x, _root_.Uniform2752.Reuse.Mask.UpperFacts (Us ρ sk) s x 2
   fb : ∀ ρ sk b x, _root_.Uniform2752.Reuse.Mask.UpperFacts (Ub ρ sk) b x 1
   fo : ∀ ρ sk p x, _root_.Uniform2752.Reuse.Mask.OwnerFacts (Uo ρ sk) p x
+  rows : RowsPremise Dm Ut Us Ub Uo
   Msg : Type
   C : Type
   [fMsg : Fintype Msg]
