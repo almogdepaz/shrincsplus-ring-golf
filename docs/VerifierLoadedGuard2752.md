@@ -33,6 +33,8 @@ otherwise. `RingEntry.result` identifies the final three words with
 Since `d ≤ 22`, the total is at most 36 blocks. The execution resumes
 with any remaining fuel. `AtSibling` supplies the ordered row information
 for all 46 slots, the row 45 cursor, sibling pointer, quarter nonce,
-HASH ports and guard output. All 179 typed records, input bytes, decoder
+HASH ports and guard output. The x24 limit still uses the serial from
+the same ring entry, so later rows can rule out the extra guard lane.
+All 179 typed records, input bytes, decoder
 tables and the image data remain available. The sibling calls and rest
 of the verifier are separate obligations.

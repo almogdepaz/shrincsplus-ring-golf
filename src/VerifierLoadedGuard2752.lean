@@ -24,6 +24,7 @@ structure AtSibling (z v : MachineState) (input : ShrincsGolf.Input size .verify
   ports : Unary.Ports v (tag a)
   result : Unary.Value v (guardResult a w.guard.val h)
   normal : v.getReg .x3 = 131
+  limit : ∃ y, RingEntry z y input a w ∧ v.getReg .x24 = Forward.serial y + 8704
   row : v.getReg .x9 = 45
   pointer : v.getReg .x8 = Forward.slot 45
   sibling : v.getReg .x19 = 9664
@@ -44,6 +45,7 @@ theorem RingEntry.next (r : RingEntry z y input a w) (p : Forward.Inputs y a)
   have nonce : y.getMem 0x3120 = BitVec.ofNat 64 w.ringNonce.val := by
     rw [← r.records.fixed.ring,BitVec.ofNat_toNat]; rfl
   refine ⟨d.pc, r.header ▸ d.ports, r.result p h ▸ d.node, d.normal,
+    ⟨y,r,d.limit⟩,
     (k.regs _ (by decide)).trans g.row,
     (k.regs _ (by decide)).trans g.pointer,
     (k.regs _ (by decide)).trans g.sibling, ?_, ?_,
