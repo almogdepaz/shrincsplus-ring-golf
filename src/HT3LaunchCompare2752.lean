@@ -24,9 +24,9 @@ structure FirstPair (m : Mode) (s w : MachineState) : Prop where
   cursor : word w (addr 256) 28 = 0x4bbb70
   keep : ∀ p : Word, 0x4bbcd8 ≤ p.toNat → w.getMem p = s.getMem p
 
-theorem RightDraw.pair (d : RightDraw s v) (pc : v.pc = loc (seek m) 24)
+theorem RightDraw.pair_full (d : RightDraw s v) (pc : v.pc = loc (seek m) 24)
     (start : word s (addr 512) 0 = 0x4bbb50) :
-    ∃ w, Steps m.image v 19 19 w ∧ FirstPair m s w := by
+    ∃ w, Steps m.image v 19 19 w ∧ FirstPair m s w ∧ PairKept v w := by
   have c : CodeAt m.image (seek m) TopSeek.code := by
     cases m with
     | keygen => exact TopSeek.keygen
@@ -60,7 +60,7 @@ theorem RightDraw.pair (d : RightDraw s v) (pc : v.pc = loc (seek m) 24)
   obtain ⟨w,test,dest,write,left,right⟩ := found c here
     (by rw [frame]; unfold Span; decide) (n := 0) (fun i hi => by omega) more same
   rw [side,r.side,d.side,p,draw,pos] at left right
-  refine ⟨w,(row.trans read).trans test,dest,write.frame.trans frame,?_,left,right,?_,?_⟩
+  refine ⟨w,(row.trans read).trans test,⟨dest,write.frame.trans frame,?_,left,right,?_,?_⟩,?_,?_⟩
   · exact (write.regs _ (by decide)).trans ((keep.regs _ (by decide)).trans
       ((r.regs _ (by decide)).trans d.mode))
   · have saved := write.stored
@@ -72,6 +72,21 @@ theorem RightDraw.pair (d : RightDraw s v) (pc : v.pc = loc (seek m) 24)
     rw [write.keep q (by rw [stateAddr,frame]; rintro rfl; exact absurd hq (by decide)),
       MachineState.getMem,keep.mem,r.mem]
     exact d.keep q hq
+
+  · intro reg hr
+    simp only [FirstEntry.persistent,List.mem_cons,List.not_mem_nil,or_false] at hr
+    rcases hr with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;>
+      exact (write.regs _ (by decide)).trans ((keep.regs _ (by decide)).trans (r.regs _ (by decide)))
+  · intro q lo hi
+    rw [write.keep q (by rw [stateAddr,frame]; rintro rfl; exact absurd hi (by decide)),
+      MachineState.getMem,keep.mem,r.mem]
+    rfl
+
+theorem RightDraw.pair (d : RightDraw s v) (pc : v.pc = loc (seek m) 24)
+    (start : word s (addr 512) 0 = 0x4bbb50) :
+    ∃ w, Steps m.image v 19 19 w ∧ FirstPair m s w := by
+  obtain ⟨w,test,out,_⟩ := d.pair_full pc start
+  exact ⟨w,test,out⟩
 
 theorem Loaded.first_partner (r : Loaded m h seed ra sp s)
     (start : word s (addr 512) 0 = 0x4bbb50) :
