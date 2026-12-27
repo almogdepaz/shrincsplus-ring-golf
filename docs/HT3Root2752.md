@@ -57,3 +57,35 @@ after the return. Only the seed call consumes a block in this interval.
 These claims begin at root combination. Establishing the input lists,
 link and selected subtree bounds from earlier traversal is a separate
 obligation.
+
+## Fixed HASH execution
+
+[Last.Ready.fixed](../src/HT3RootFixed2752.lean) starts at root
+combine with the two lists, saved link and alignment of the first
+match. Its `Decision` records the exact return state, result and cost
+`k`. It recovers both `Last.Pick` and `Root.Returned`. The result and
+cost are unique for a given incoming state and list lengths. Even a
+hit on the last pair costs less than exhaustion, so `k` is at most
+412,807,023 when both list lengths are at most 7,183. This is a
+structural upper bound on the scan and return alone.
+
+The [continuation proofs](../src/HT3RootFixedEnd2752.lean) use the same
+HASH function and preserve the execution equations for arbitrary
+remaining fuel. The charges below start at the link return, after the
+`k` steps and cycles of the scan.
+
+| Continuation | Steps | Cycles | Blocks |
+|---|---:|---:|---:|
+| Keygen through the three root queries | 35 | 431 | 3 |
+| Keygen through publishing both key words | 73 | 484 | 3 |
+| Keygen through successful HALT | 74 | 485 | 3 |
+| Signing miss through failure HALT | 5 | 5 | 0 |
+| Signing hit through entry to save_top | 1 | 1 | 0 |
+| Signing hit through the copy, given readable sources | 14,383 | 14,383 | 0 |
+
+`Last.keygen_fixed` identifies the 16 bytes at address 32 with the
+evaluation of `Pk.root` on the selected pair or the zero pair on
+exhaustion. `Last.keygen_blocks` also covers every shorter fuel prefix.
+`Last.signer_fixed` reaches failure or the copy entry directly.
+Continuing through the 822-record copy requires `Root.Readable` for
+the selected subtrees. The hit proof stops at token arithmetic.
