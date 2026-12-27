@@ -18629,6 +18629,7 @@ globs = [
   "VerificationStages",
   "VerificationUnrank",
   "VerificationWholeRun",
+  "VerifierCompare2752",
   "VerifierEvidence",
   "VerifierExample",
   "VerifierImage2752",
