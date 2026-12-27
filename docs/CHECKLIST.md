@@ -160,6 +160,25 @@ Since the table below (dated 25 December), the math worker put on paper, unrefer
 * **T2:** a combined receipt at K = 5713 that passes both K-ledger tests (pool 20,663 ≤ 21,150, high 1,090 ≤ 1,150) even with the old F and E allowances. It is conditional arithmetic over the paper bounds, the per-cell proofs, F's repaired rate being installed and a combined Lean build; the window test is separate.
 * **T3:** item 12 (the Product comparison) complete on paper: guard and `QuietSurvivorLink`, quota and late pairs, the scalar root, the root, and the detailed steps. It needs the full radius tables (cells (7,16)–(11,32) are being regenerated) and the corrected `Pinned4P` clause (landed).
 
+### Night of 26 to 27 December: what moved
+
+Details and references are in [CandidateObligations](reduction/CandidateObligations.md). Everything below in Lean is on main, built clean with standard axioms.
+
+* **T3, hGV2 chain in Lean.** Of the five links an auditor listed, (a), (b), (c) and (e) are closed, and (d) is half done.
+  * (a): `guardFee_flat` is the hGV2 summand by `rfl` and proves it flat, with no weakening (audited).
+  * (e): `pair_slots_of_valid` extracts the slot maps from a valid witness, with q = 0 handled separately. `rho_pow_slotMass_prod` shows that ρ^npend times the product of slot masses is `witnessDen`.
+  * (d1): `bridge_run` bounds the product fill average of the guard fee by `Saturate.run` of the cell guard fee. It rests on slot-type expansion, slot symmetry, reindexing and the draws-average identity (`Uniform2752QuietType`, `QuietSym`, `QuietGuardSym`, `QuietGuardEquiv`, `QuietAvgEq`, `QuietBridge`).
+  * Still open: (d2), the slot-to-state count match with inert slots dropped, and (d3), the cell guard fee against the built bank.
+* **T3, product side.** All 40 product cells and their banks are on main. So is `Uniform2752FinalPProductScalarV2`, which gives base-2^768 survivor extraction, the backward scalar step, `fullRadius` and `ScalarRootBound` from the cell scalars. The 40-cell dispatch is being built.
+* **T4, Lean.** Four modules are now in Lean:
+  * the honest-path certificate (`certificate_of_paths_of`);
+  * the eager complement (`completeness_iff_not_all_le`);
+  * variable reader fees (`Uniform2754MeterVariableFee`, 17 theorems);
+  * the IssueLog X continuation and signature change (`Uniform2754IssueLogContinuation`).
+
+  The Status comparison is stated with the billing and reader bounds as named inputs (`Uniform2754StatusComparison`). Discharging those inputs is in progress.
+* **T4, paper (unrefereed, queued for the referee).** Nonce risk at a dirty owner launch, physical owner menus, deep and quarter inputs on one reader, the price of the first inactive issue, and linked reads in the reader's price. Still open: non-issue at the verification place, the upper identification, and the laws of the free and prescribed parts.
+
 ### Evening of 26 December: what moved
 
 Details and references are in [CandidateObligations](reduction/CandidateObligations.md).
