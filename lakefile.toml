@@ -4788,6 +4788,7 @@ globs = [
   "Uniform2752OneSpecJudge",
   "Uniform2752OneSpecJudge2",
   "Uniform2752OrdMixedBook",
+  "Uniform2752OrdMixedPrice",
   "Uniform2752OrdWarmPlan",
   "Uniform2752OrderAgrees",
   "Uniform2752OrderAgrees2",
