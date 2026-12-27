@@ -4523,6 +4523,7 @@ globs = [
   "Uniform2752FinalPProductCellBoundsC",
   "Uniform2752FinalPProductCellCommon",
   "Uniform2752FinalPProductCellCommonV2",
+  "Uniform2752FinalPProductCellCompact",
   "Uniform2752FinalPProductCellTableC",
   "Uniform2752FinalPProductCellTableCV2",
   "Uniform2752FinalPProductCellsAll",
