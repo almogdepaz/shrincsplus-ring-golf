@@ -3614,6 +3614,7 @@ globs = [
   "Uniform2752FinalPFundedOffset",
   "Uniform2752FinalPFundedPoint4",
   "Uniform2752FinalPGuardArrivals",
+  "Uniform2752FinalPGuardBank",
   "Uniform2752FinalPGuardFee",
   "Uniform2752FinalPGuardFeeConv",
   "Uniform2752FinalPGuardHistLink",
