@@ -133,6 +133,13 @@ the usual cache and timing log; diagnostics can interleave. On failure, the chec
 waits for any other running check but does not start dependents of the failed
 module. Use one checker per checkout, and omit `--parallel` for reports.
 
+Pass `--timings` to summarize a successful build, as CI does in the job summary.
+It reports wall time for local module checks (including cache lookups), how many
+modules compiled or hit `.build/`, and up to five slowest compilations. It excludes
+Lake setup, external dependencies and previous runs. On Linux, peak child
+resident set size (RSS) is the largest single child’s peak in KiB, not combined
+memory use or the runner’s peak. It is omitted on a fully cached build.
+
 Lean searches `.build/` before `LEAN_PATH` and selects the first entry containing the
 package directory or its top-level `.olean`. For example, even an empty `.build/Sub/`
 or a lone `.build/Sub.olean` hides `Sub/Leaf.olean` in later entries. Both the build

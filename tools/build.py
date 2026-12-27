@@ -206,6 +206,27 @@ def check_parallel(deps, check):
                 graph.done(running.pop(future))
 
 
+def report_timings(total, compiled, wall):
+    """Report only this invocation, not earlier entries in .build/runs.jsonl."""
+    lines = ['### Local Lean build', '',
+             f'{len(compiled)} compiled, {total - len(compiled)} cache hits; wall time: {wall:.2f} s']
+    if compiled and sys.platform == 'linux':
+        import resource
+        # Linux reports the largest child, not the sum of concurrent processes.
+        peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+        lines[-1] += f'; peak child RSS: {peak} KiB'
+    if compiled:
+        lines.extend(['', 'Slowest modules:', ''])
+        for seconds, module in sorted(compiled, key=lambda row: (-row[0], row[1]))[:5]:
+            lines.append(f'    {seconds:.2f} s  {module}')
+    report = '\n'.join(lines)
+    print(report)
+    summary = os.environ.get('GITHUB_STEP_SUMMARY')
+    if summary:
+        with open(summary, 'a', encoding='utf-8') as f:
+            print(report, file=f)
+
+
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0], allow_abbrev=False)
     parser.add_argument('targets', nargs='*', metavar='MODULE',
@@ -213,6 +234,8 @@ def main(argv):
                              '--check-imports and --missing-tables)')
     parser.add_argument('--parallel', action='store_true',
                         help='build up to two independent modules at once (default: one)')
+    parser.add_argument('--timings', action='store_true',
+                        help='summarize this build on stdout and in GITHUB_STEP_SUMMARY if set')
     for flag, help_text in (
         ('--plan', 'print the number of modules and stop'),
         ('--source-size', 'measure local sources without Lean (exit 0 within limits, '
@@ -225,6 +248,8 @@ def main(argv):
         parser.add_argument(flag, dest='flags', action='append_const', const=flag, help=help_text)
     args = parser.parse_intermixed_args(argv)
     flags = set(args.flags or [])
+    if args.timings and flags:
+        parser.error('--timings cannot be combined with report modes')
     if args.parallel and flags:
         parser.error('--parallel cannot be combined with report modes')
     if '--source-size' in flags and len(flags) > 1:
@@ -334,6 +359,8 @@ def main(argv):
     # The timing log is shared even by independent modules.
     stamp = {}
     timings = Lock()
+    compiled = []
+    start = time.monotonic()
 
     def check(k):
         dest = OUT / (k.replace('.', '/') + '.olean')
@@ -343,12 +370,14 @@ def main(argv):
         if dest.exists() and tag.exists() and tag.read_text() == stamp[k]: return
         tag.unlink(missing_ok=True)
         print('Checking', k, flush=True)
-        t0 = time.time()
+        t0 = time.monotonic()
         extra = VENDORED_ARGS if is_vendored(k) else []
         subprocess.run(['lean', '-j', str(threads), *extra, '-R', str(SRC), '-o', str(dest), str(src_path(k))], check=True)
-        elapsed = round(time.time() - t0, 2)
+        elapsed = round(time.monotonic() - t0, 2)
         with timings, open(OUT / 'runs.jsonl', 'a') as f:
             f.write(json.dumps({'module': k, 'seconds': elapsed, 'lean_threads': threads}) + '\n')
+            if args.timings:
+                compiled.append((elapsed, k))
         tag.write_text(stamp[k])
 
     if args.parallel:
@@ -356,6 +385,8 @@ def main(argv):
     else:
         for k in order:
             check(k)
+    if args.timings:
+        report_timings(len(order), compiled, time.monotonic() - start)
 
 
 if __name__ == '__main__':
