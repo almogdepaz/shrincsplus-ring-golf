@@ -5277,6 +5277,7 @@ globs = [
   "Uniform2752VerifySegments",
   "Uniform2752VisitFromJudge",
   "Uniform2752VisitHT3Open",
+  "Uniform2752WalkGuardCube16B1",
   "Uniform2752WalkGuardMass",
   "Uniform2752WalkGuardSeedCheck",
   "Uniform2752Wide",
