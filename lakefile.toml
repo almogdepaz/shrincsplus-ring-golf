@@ -4767,6 +4767,7 @@ globs = [
   "Uniform2752QuietSite",
   "Uniform2752QuietSiteCap",
   "Uniform2752QuietSlotDom",
+  "Uniform2752QuietSlotRows",
   "Uniform2752QuietSlotSum",
   "Uniform2752QuietSlots",
   "Uniform2752QuietSplit",
