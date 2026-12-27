@@ -14,9 +14,12 @@ c = 7046.28/10^6 (§6). Its hypotheses are exactly the named list of the note:
 * **signer visit, verifier traces, honest completeness, §§1, 3–5** — the reader's
   `coin v adv amount`, `cmp : Comparison …` (§4.2, at n = 0 and gap = 0), `top` in the form
   `actual ≤ β · E amount` ((6) of §5.3), and `low`, `hi` (§1);
-* **the three receipts, §6** — `D` (Columns §§2–3 cell data at every cell, as `CellDataV`; it
-  carries the 33 `rootCostV` comparisons against the checked pages), `hM1 : M₁ ≤ 10375`, `hH1 : H₁ ≤ 713.58`; and the column sums
-  of `D` (`colMean`, `colFee`, `colDiag`, Columns §4), which are readouts of `D`.
+* **the three receipts, §6** — `D` (cell data at every cell, as `CellDataV`; whatever Product
+  premise it carries is the caller's: `security_2752_storeUAC` takes the 33 `RootCostV`
+  comparisons, `security_2752_threeLane`/`security_2752_targets` the 99 `TBounds`),
+  `hM1 : M₁ ≤ 10375`, `hH1 : H₁ ≤ 713.58`; and the column sums of `D` (`colMean`, `colFee`,
+  `colDiag`, Columns §4), which are readouts of `D` (proved for the targets in
+  `Uniform2752ColumnsTargets`).
 
 Instantiate at `Dm := D⁺` (MachineReader correction): layout, original, first passes, law and
 keys are all taken at the same `Dm`.
