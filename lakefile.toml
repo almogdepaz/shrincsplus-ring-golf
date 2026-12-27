@@ -18086,6 +18086,7 @@ globs = [
   "Uniform2754SmallWidenStep",
   "Uniform2754SmallWire",
   "Uniform2754SmallWitness",
+  "Uniform2754StatusAmount",
   "Uniform2754StatusClasses",
   "Uniform2754StatusComparison",
   "Uniform2754Suffix",
