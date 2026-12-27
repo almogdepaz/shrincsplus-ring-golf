@@ -4787,6 +4787,7 @@ globs = [
   "Uniform2752QuietGuardEquiv",
   "Uniform2752QuietGuardSym",
   "Uniform2752QuietHGV",
+  "Uniform2752QuietHGVFinal",
   "Uniform2752QuietHSL",
   "Uniform2752QuietHistoryRow",
   "Uniform2752QuietHybrid",
