@@ -88,10 +88,12 @@ def Storage (a : Word) : Prop :=
 def PathStorage (a : Word) : Prop :=
   Storage a ∨ (0x70d80 ≤ a.toNat ∧ a.toNat < 0x710e0)
 
-/-- Preserve the salt as well as the path. The guard triple at
-0x70018 belongs to the row-2 output. -/
+/-- The first triple, lower marks, nonces and carries survive the ring.
+The guard at 0x70018 and the sibling triples in [0x70060,0x70480)
+belong to the row-2 output. -/
 def InputStorage (a : Word) : Prop :=
-  PathStorage a ∨ (0x70000 ≤ a.toNat ∧ a.toNat < 0x70010)
+  PathStorage a ∨ (0x70000 ≤ a.toNat ∧ a.toNat < 0x70018) ∨
+    (0x70480 ≤ a.toNat ∧ a.toNat < 0x70d80)
 
 private theorem copy_storage (out : Row2.Output s t d) (hi : d ≤ 6)
     (a : Word) (ha : InputStorage a) : t.getMem a = s.getMem a := by

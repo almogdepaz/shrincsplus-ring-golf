@@ -41,20 +41,27 @@ theorem SameSalt.lower {r k : Nat} {ps : Lower.Pairs}
   constructor <;> apply out.frame <;> cases l <;>
     exact ⟨⟨.inl (by decide), by decide⟩, by decide, .inl (by decide)⟩
 
-/-- The packer input frame includes both salt words outside the row-2
+/-- The packer input frame includes all three salt words outside the row-2
 outputs, as well as the entire path buffer. -/
-theorem Ring.seek_salt (r : Ring A old d p n b s) (q : Hash)
+theorem Ring.seek_inputs (r : Ring A old d p n b s) (q : Hash)
     (support : ∀ x, A x → RingRows.Storage x) :
     ∃ t, RingRows.Run q s t (RingRows.price (height p).value.toNat 44) ∧
-      Search A old d p n b s t ∧ Span s t ∧ SameSalt s t := by
+      Search A old d p n b s t ∧ (∀ x, RingRows.InputStorage x → t.getMem x = s.getMem x) := by
   obtain ⟨t,run,inst,seek,frame⟩ := Stores.Menu.to_seek_inputs q r.parameters r.pc r.base r.height
   have storage : ∀ x, RingRows.Storage x → t.getMem x = s.getMem x :=
     fun x hx => frame x (.inl (.inl hx))
   have next := r.toSaved.move (Frame.seek support seek storage) seek.state
   exact ⟨t,run,⟨next,r,inst,seek,
     (seek.saved 0x1908 (by decide) (by decide) (by decide)).trans r.cursor,storage⟩,
-    fun x lo hi => frame x (.inl (.inr ⟨lo,hi⟩)),
-    frame _ (.inr (by decide)), frame _ (.inr (by decide))⟩
+    frame⟩
+
+theorem Ring.seek_salt (r : Ring A old d p n b s) (q : Hash)
+    (support : ∀ x, A x → RingRows.Storage x) :
+    ∃ t, RingRows.Run q s t (RingRows.price (height p).value.toNat 44) ∧
+      Search A old d p n b s t ∧ Span s t ∧ SameSalt s t := by
+  obtain ⟨t,run,search,frame⟩ := r.seek_inputs q support
+  exact ⟨t,run,search,fun x lo hi => frame x (.inl (.inr ⟨lo,hi⟩)),
+    frame _ (by right; decide), frame _ (by right; decide)⟩
 
 def SaltCalls (h : Hash) (fee : Layer → Nat) (support : Word → Prop)
     (scan : MachineState) (place : Place) (left paid : Nat) :=
@@ -76,15 +83,20 @@ private theorem end_call {test : MachineState → Prop} (run : Piece image q tes
   obtain ⟨o,r⟩ := PaidSign.Piece.bind (c := 0) (final := post) run (fun t ht => ⟨0,.next (done t ht)⟩)
   exact ⟨o,r.weaken (Nat.zero_le rest) le_rfl⟩
 
-theorem SaltCalls.follow (calls : SaltCalls q budget A old p n b)
-    (req : Request A old d p n b l s) (salt : SameSalt d s)
+/-- Keep the actual selected handoff and any additional frame supplied by
+the tree body. Retry and terminal paths need only the original report. -/
+theorem Request.follow_selected {R : MachineState → Prop} {fee : Nat}
+    (req : Request A old d p n b l s)
+    (call : Piece image q (fun w => Report A p l s w ∧
+      (w.getReg .x10 = 1 → Span s w ∧ R w)) s fee)
     (live : Live entry q mark (withMemory entry q P) (n+1) (b+1) st old)
     (stable : Stable P A)
     (retry : ∀ t, Retry entry q mark P n b st p l t → post t)
-    (hit : ∀ t, PathWire.Stage p (lower l) s t → SameSalt d t →
+    (hit : ∀ t, ∀ stage : PathWire.Stage p (lower l) s t, R stage.first →
+      Handoff l (row p l) (Route.cursor p l) stage.pairs stage.first t →
       Following A old d p n b l t → Piece image q post t rest) :
-    Piece image q post s (budget l + rest) := by
-  refine (calls req).bind ?_
+    Piece image q post s (fee + rest) := by
+  refine call.bind ?_
   rintro t ⟨back,frame⟩
   rcases back.tag with selected | miss | stop
   · obtain ⟨span,same⟩ := frame selected
@@ -94,10 +106,22 @@ theorem SaltCalls.follow (calls : SaltCalls q budget A old p n b)
       (pick.inputs prev (cur.trans req.cursor)).handoff_framed back.back selected
     rw [row_eq,cursor_eq] at path
     obtain ⟨_,tail⟩ := hit u ⟨t,v,pairs,prev.table,span,path,keep,after⟩
-      ((salt.trans same).trans (.lower out)) (advance stable.bounds prev out)
+      same out (advance stable.bounds prev out)
     exact ⟨_,.steps go tail⟩
   · exact end_call (back.failed req live stable miss) retry
   · exact end_call (stopped_piece back.back stop q) (fun _ h => h.elim)
+
+theorem SaltCalls.follow (calls : SaltCalls q budget A old p n b)
+    (req : Request A old d p n b l s) (salt : SameSalt d s)
+    (live : Live entry q mark (withMemory entry q P) (n+1) (b+1) st old)
+    (stable : Stable P A)
+    (retry : ∀ t, Retry entry q mark P n b st p l t → post t)
+    (hit : ∀ t, PathWire.Stage p (lower l) s t → SameSalt d t →
+      Following A old d p n b l t → Piece image q post t rest) :
+    Piece image q post s (budget l + rest) := by
+  refine req.follow_selected (R := SameSalt s) (calls req) live stable retry ?_
+  intro t stage same out next
+  exact hit t stage ((salt.trans same).trans (.lower out)) next
 
 structure SaltRecords (p : Place) (a : BitVec 256) (old d s : MachineState)
     extends Records p a old d s where
