@@ -160,6 +160,35 @@ Since the table below (dated 25 December), the math worker put on paper, unrefer
 * **T2:** a combined receipt at K = 5713 that passes both K-ledger tests (pool 20,663 ≤ 21,150, high 1,090 ≤ 1,150) even with the old F and E allowances. It is conditional arithmetic over the paper bounds, the per-cell proofs, F's repaired rate being installed and a combined Lean build; the window test is separate.
 * **T3:** item 12 (the Product comparison) complete on paper: guard and `QuietSurvivorLink`, quota and late pairs, the scalar root, the root, and the detailed steps. It needs the full radius tables (cells (7,16)–(11,32) are being regenerated) and the corrected `Pinned4P` clause (landed).
 
+### Evening of 26 December: what moved
+
+Details and references are in [CandidateObligations](reduction/CandidateObligations.md).
+
+* **T3, Lean.** `quietSurvivorLink` is proved with no hypothesis, and so is the quiet history card bound (`quietHistoryCard_eleven_proved`, S.card ≤ 39/40·(u−1)·2^44). About sixteen quiet-chain pieces for hGV2 are on main, all built clean with standard axioms:
+  * the site and pin caps, the row bounds (quiet rate 5/9984, exactly the table value; pin rate 1/2048), the moment and fee sums, and the coupled-pair card;
+  * the cover, slots, witness and history rows;
+  * for the coupled pair, the union-of-first-slices quiet row and the pair sum. These carry the 39/40 factor that a vacuity audit had found missing.
+* **T3, open in Lean (rework, not a lost booking).** A numeric audit of all 2,205 guard leaves showed that the second-moment fee branch alone (fee ≤ z²/4θ) cannot reach the booked guard block on most lanes with θ > 0. The note books the exact fee shape, which the bound has to follow: the first-moment branch everywhere, plus the exact histograms for (1,0), (2,0) and (1,1). The witness bound is being restated on that route, starting with a per-helper replacement lemma that compares any nonnegative fee directly, with no moments.
+* **T4, signer side, on paper and refereed.** The new [signer visit](reduction/Uniform2754WorkerThreeSignerVisit.md) note discharges the entry assumptions of lower inputs §4 from an actual successful signature. Before it, they were only restated. It also runs the induction across visits and shows that sign success implies the actual keygen output; the fuel premise is settled (one 2^36 instruction limit). Every Lean lemma it cites was checked on main. Its five prose obligations are being stated explicitly.
+* **T4, ring and owner descent, refereed.**
+  * The circular deferral between Selection and SignerSlots is gone; they now form an ordered per-invocation chain.
+  * Accepted bytes now derives all five premises the ring trace's memory table had assumed.
+  * No menu or chain load touches the ticket offsets before opening.
+  * The sign image is byte-identical across the four pins.
+* **T4, still open.**
+  * that a verifier win matches an issued opening (release), and packets of unexamined origin;
+  * the step from one invocation to many;
+  * independence of unused answers;
+  * the physical price and expected cost.
+
+  A route that uses the existing completeness field to remove every signer-absence exception for at most 2^-128 is on paper and under referee.
+* **Machine-level Lean from a contributor.** Thirty-one more pull requests are on main. Among them:
+  * owner return to a successful HALT outputting exactly the 2,752 packed bytes, which unpack back to the signature;
+  * a selected owner offer bounded through HALT;
+  * the HT0–HT2 leaf groups with exact HASH counts;
+  * the 36 typed path fields;
+  * conditional keygen bounds: 7,186 and 14,369 blocks, from the frame-2 and frame-3 entries.
+
 ### Where the math stands at 2,752 (25 December) (as of then)
 
 Stages, in order, per part: **approach** (a route is chosen), **estimate** (a figure for the truth), **math** (an argument on paper that a second reader has reproduced), **Lean**. A part is derisked when its math stage is done, whatever the state of its Lean. Nothing below is concluded for the candidate; every figure in the linked notes is conditional.
