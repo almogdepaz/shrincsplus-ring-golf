@@ -87,8 +87,9 @@ private theorem zeroLabel (x y : Word) : TopHash.residue 1 x y = 0 := by
 
 private theorem halves (v : Word) :
     replaceWord32 (replaceWord32 v 0 ((0 : Word).truncate 32)) 1 ((0 : Word).truncate 32) = 0 := by
-  simp only [replaceWord32]
-  bv_decide
+  change (((v &&& 0xffffffff00000000#64) ||| 0#64) &&& 0x00000000ffffffff#64) ||| 0#64 = 0#64
+  rw [BitVec.or_zero,BitVec.or_zero,BitVec.and_assoc]
+  exact BitVec.and_zero
 
 /-- Both links, label and twin flag are zero. The first tip has nonce
 zero, no right child and a parent with modulus one. -/

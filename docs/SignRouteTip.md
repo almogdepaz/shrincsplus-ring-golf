@@ -41,7 +41,8 @@ END coincide, and the parent modulus is one. The 18 store instructions
 take 33 cycles. The first two doublewords receive the reduced reply.
 The next two doublewords are zero, since the nonce, right child,
 label and twin flag are all zero. This holds for arbitrary previous
-contents of the destination.
+contents of the destination. The two zero stores leave complementary
+masks whose bitwise AND is zero.
 
 [SignRouteTipSaved](../src/SignRouteTipSaved.lean) checks the empty
 twin scan and the END update. `Landed.save` takes at most 23 instructions
