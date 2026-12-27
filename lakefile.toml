@@ -3128,6 +3128,7 @@ globs = [
   "SignOwnerPathInputs",
   "SignOwnerPathLoop",
   "SignOwnerPathWalk",
+  "SignOwnerPrefix",
   "SignOwnerPrefixCaller",
   "SignOwnerPrefixDraw",
   "SignOwnerPrefixFinish",
