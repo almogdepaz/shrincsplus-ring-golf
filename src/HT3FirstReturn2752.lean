@@ -96,6 +96,7 @@ structure Parent (u w : MachineState) : Prop where
   mode : w.getReg .x7 = 0
   flag : w.getReg .x26 = 0
   stack : w.getReg .x2 = u.getReg .x2
+  start : word w (addr 512) 0 = 0x4bbb50
   finish : (extractWord32 (w.getMem (addr 512)) 1).toNat = 0x4bbb70
   step : word w (addr 256) 24 = 1
   cursor : word w (addr 256) 28 = 0
@@ -130,13 +131,14 @@ private theorem empty (c : CodeAt im b code) (pc : v.pc = loc b 24) (d : Draw u 
   have state := store.stored
   rw [stateAddr, frame, incWord, count] at state
   refine ⟨_, (row.trans call).trans skip, dest, store.frame.trans frame, ?_, ?_, ?_, ?_,
-    ?_, ?_, fun q a e => (mem q e).trans (d.mem q a),?_⟩
+    ?_, ?_, ?_, fun q a e => (mem q e).trans (d.mem q a),?_⟩
   · exact (store.regs _ (by decide)).trans ((keep.regs _ (by decide)).trans
       ((r.regs _ (by decide)).trans d.mode))
   · exact (store.regs _ (by decide)).trans ((keep.regs _ (by decide)).trans
       ((r.regs _ (by decide)).trans d.flag))
   · exact (store.regs _ (by decide)).trans ((keep.regs _ (by decide)).trans
       ((r.regs _ (by decide)).trans d.stack))
+  · rw [word,mem _ (by decide)]; exact d.start
   · rw [mem _ (by decide)]; exact d.finish
   · change (extractWord32 (w.getMem (addr 256 + 24)) 0).zeroExtend 64 = 1
     rw [state, (WordMem.extractWord32_replaceWord32_other _ _).2,
