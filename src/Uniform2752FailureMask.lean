@@ -8,7 +8,8 @@ mask g built from the 2,752 signer. This module builds g for any block layout an
 predicates, proves §3's `keep` and §5's assembly, and leaves §4 open as named inputs.
 
 * `RowLayout`, `Layout`: per address of a row (top `Fin 412`, suffix `Tail`, branch `Branch`, leaf
-  `P`), its block `J a ↪ D` and its fixed set `F a` (its own block and the higher rows' blocks).
+  `P`), its block `J a ↪ D` and its fixed set `F a`. `F a` is required to contain its own block,
+  every higher row's blocks and a common set `fixed` (chain, HT3, installed data).
 * `field F W x`: the addresses `a` with a table `y` that equals `x` on `F a` and satisfies the
   witness `W a y`. These are §2's upper rows ("some successful sign has a completed zero at that
   call, allowing every extension" off `F a`).
@@ -55,6 +56,7 @@ structure RowLayout (D : Finset Query) (A : Type) where
   [jd : ∀ a, DecidableEq (J a)]
   block : ∀ a, J a ↪ D
   F : A → Set D
+  own : ∀ a j, block a j ∈ F a
   apart : ∀ a b, b ≠ a → ∀ j, block a j ∉ F b
 
 attribute [instance] RowLayout.jf RowLayout.jd
@@ -97,6 +99,19 @@ structure Layout (D : Finset Query) where
   owner_top : ∀ p j t, leaf.block p j ∉ top.F t
   owner_suffix : ∀ p j s, leaf.block p j ∉ suffix.F s
   owner_branch : ∀ p j b, leaf.block p j ∉ branch.F b
+  /-- The data held fixed in every test (chain, HT3, installed coefficients). -/
+  fixed : Set D
+  fixed_top : ∀ t, fixed ⊆ top.F t
+  fixed_suffix : ∀ s, fixed ⊆ suffix.F s
+  fixed_branch : ∀ b, fixed ⊆ branch.F b
+  fixed_leaf : ∀ p, fixed ⊆ leaf.F p
+  /-- Every higher block is held fixed (§2). -/
+  up_suffix : ∀ s t j, top.block t j ∈ suffix.F s
+  up_branch_top : ∀ b t j, top.block t j ∈ branch.F b
+  up_branch : ∀ b s j, suffix.block s j ∈ branch.F b
+  up_leaf_top : ∀ p t j, top.block t j ∈ leaf.F p
+  up_leaf_suffix : ∀ p s j, suffix.block s j ∈ leaf.F p
+  up_leaf : ∀ p b j, branch.block b j ∈ leaf.F p
 
 /-- NAMED INPUT. §2's zero witnesses: for an upper row, "a successful sign on this table has a
 completed zero at the call"; for the leaf, the physical bit sₚ = 0. -/

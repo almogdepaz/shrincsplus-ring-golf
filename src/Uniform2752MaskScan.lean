@@ -8,8 +8,8 @@ each address's witness is the exhaustion of its own offer scan in the CarryPath 
 `(data ℓ).offers` distinct words of the address's own block, and `init` reads only the fixed data
 F a outside the block (§2: "hold all higher blocks and the address's own block fixed").
 
-* `Scan L ℓ`: per address the offer draws `draw a : Fin (data ℓ).offers ↪ J a`, a policy, an init
-  reading only `F a` off the block (`init_fixed`), and `own` (the block lies in `F a`).
+* `Scan L ℓ`: per address the offer draws `draw a : Fin (data ℓ).offers ↪ J a`, a policy, and an init
+  reading only `F a` off the block (`init_fixed`). The block lies in `F a` by `RowLayout.own`.
 * `field_scan`: the field of a scan is just "the scan at the current table exhausts". The
   extension quantifier of §2 collapses because the scan reads only `F a`.
 * `Scan.row`: the `FreshRetry.Row` at the address. Its prefix is `Unit`, its table is the block
@@ -20,9 +20,13 @@ F a outside the block (§2: "hold all higher blocks and the address's own block 
   embedding. `Row.ofCard` builds a Row from that inequality alone, for any policy and init.
 
 NAMED INPUTS: `Layout` (blocks and disjointness, §3) and `Scans` (the draws, policies and init
-with `init_fixed`, `own`). The identification of `Policy.step` with judgeAll acceptance
+with `init_fixed`). The identification of `Policy.step` with judgeAll acceptance
 (Draw.accept versus judgeAll_ok/bad_iff), and of the scan with genuine sign executions (§2,
 rootFail), is not claimed here.
+
+CAVEAT (sign_image_2752.py 304-317, 655-658): `tree l` calls `offer (l+1)` on its ordered
+children, so the draws an upper address reads are chosen by lower results. `Scan.draw` is fixed,
+so this instance does not model that dependence; see the report of 27 Dec.
 -/
 namespace Uniform2752.Reuse.Mask
 open Alias29.Shortage Alias29.Shortage.Keys
@@ -47,7 +51,6 @@ structure Scan {A : Type} (L : RowLayout D A) (ℓ : ℕ) where
   State : Type
   policy : A → Policy ℓ State
   init : A → (D → Ans) → State
-  own : ∀ a j, L.block a j ∈ L.F a
   init_fixed : ∀ a (y y' : D → Ans),
     (∀ d ∈ L.F a, (∀ j, L.block a j ≠ d) → y d = y' d) → init a y = init a y'
 
@@ -64,7 +67,7 @@ theorem fails_congr {a : A} {y y' : D → Ans} (h : ∀ d ∈ L.F a, y d = y' d)
   unfold fails
   rw [S.init_fixed a y y' (fun d hd _ => h d hd)]
   have : (fun t => y (L.block a (S.draw a t))) = (fun t => y' (L.block a (S.draw a t))) :=
-    funext fun t => h _ (S.own a _)
+    funext fun t => h _ (L.own a _)
   rw [this]
 
 theorem field_scan (x : D → Ans) (a : A) : a ∈ field L.F S.fails x ↔ S.fails a x := by
