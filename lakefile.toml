@@ -4902,6 +4902,7 @@ globs = [
   "Uniform2752ListBudget",
   "Uniform2752LoadedOfImage",
   "Uniform2752LocalFourCharges",
+  "Uniform2752LocalFourChecked",
   "Uniform2752LocalFourCost",
   "Uniform2752LocalFourFamily",
   "Uniform2752LocalFourFee",
