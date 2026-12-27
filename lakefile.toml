@@ -3744,6 +3744,7 @@ globs = [
   "Uniform2752Clash",
   "Uniform2752ColumnsCellData",
   "Uniform2752ColumnsScalarCell",
+  "Uniform2752ColumnsTargets",
   "Uniform2752ComparisonBills",
   "Uniform2752CompressionBudgets",
   "Uniform2752CoverCovers",

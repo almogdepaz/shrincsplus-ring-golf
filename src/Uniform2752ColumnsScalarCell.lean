@@ -131,6 +131,10 @@ theorem Th_ge {r n : ℕ} (hn : n ≤ 16) (hr : n ≤ r) (h0 : r ≠ 0) :
   apply div_le_div_of_nonneg_right _ (by positivity)
   nlinarith
 
+theorem width_le_Th {r : ℕ} (hr : 16 ≤ r) : Moment.width ≤ Th Moment.width r := by
+  have e : Moment.width * 2^16 / 2^16 = Moment.width := by ring
+  exact (le_of_eq e.symm).trans (Th_ge le_rfl hr (by omega))
+
 /-- The three `T` bounds of a three-lane cell: `T(0) ≤ C m`, `T(width/4) ≤ C h`, `T(width) ≤ C f`. -/
 def TBounds (k : Fin 3) (i : Fin 28) (m h f : ℚ) : Prop :=
   rd k i (ordFeeAt 0) ≤ Load.unitCap k * m ∧
@@ -231,6 +235,20 @@ theorem threeLane_diagRoot_le (k : Fin 3) (i : Fin 28) (m h f : ℚ) (hT : TBoun
   rw [Fintype.sum_unique]
   simp [Phi, lanes3]
   ring_nf; exact le_rfl
+
+theorem threeLane_diagRoot_le_mean (k : Fin 3) (i : Fin 28) (m h f : ℚ) (hT : TBounds k i m h f) :
+    (threeLaneCell k i m h f hT).diagRoot ≤ m / 2 := by
+  show qCell 1 0 (fun _ : Unit => lanes3 m h f) (fun _ => 1) ≤ m / 2
+  unfold qCell
+  refine (min_le_left _ _).trans ?_
+  rw [Fintype.sum_unique]; simp [lanes3]
+
+theorem threeLane_diagRoot_le_fee (k : Fin 3) (i : Fin 28) (m h f : ℚ) (hT : TBounds k i m h f) :
+    (threeLaneCell k i m h f hT).diagRoot ≤ f := by
+  show qCell 1 0 (fun _ : Unit => lanes3 m h f) (fun _ => 1) ≤ f
+  unfold qCell
+  refine (min_le_right _ _).trans ((Finset.inf'_le _ (Finset.mem_range.mpr (by norm_num : 0 < 16))).trans ?_)
+  rw [Fintype.sum_unique]; simp [Phi, lanes3]; norm_num
 
 theorem TBounds_lit (k : Fin 3) (i : Fin 28) : TBounds k i (mLit k i) (mLit k i) (fLit k i) := by
   refine ⟨T0_le k i, ?_, Twidth_le k i⟩
