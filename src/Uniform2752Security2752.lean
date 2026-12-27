@@ -1,23 +1,33 @@
-import Uniform2752FinalPTops2752
+import Uniform2752FinalPTopPoint36StoreUAC
 import Uniform2752MaskFirstFacts
-import Uniform2752ComparisonBills
 /-!
-# The 2,752 security statement at the concrete mask
+# The 2,752 security statement, hypotheses as in the MachineReader note
 
-`security_2752`: one statement, `actual ≤ Q · 2^-127`, whose hypotheses are exactly what remains
-(see its docstring). Route: Comparison (the `*_2752` Comparison top), with the key law from the
-per-row facts and the short and weak bills derived from the Comparison. The other six `*_2752`
-tops compose the same way (the law part is identical); this module states the Comparison route.
+`security_2752`: `actual ≤ Q · 2^-127` from `witnessed_point2752_36cStoreUAC` with A = ∅,
+keys and fail of MachineReader §2 (`avgKeys nu (original D)`, `productFail (L2752 D) (W2752 …)`),
+the law from the per-row facts (`law_of_facts`), n and gap zero (§5.3), a = 20000, dd = 1150,
+c = 7046.28/10^6 (§6). Its hypotheses are exactly the named list of the note:
+
+* **local image arguments, §2** — W* rows `Ut Us Ub Uo` (`UpperRow`, `OwnerRow`), and the
+  first passes through `UpperFacts`/`OwnerFacts` `ft fs fb fo` (machine premise `issue`);
+* **signer visit, verifier traces, honest completeness, §§1, 3–5** — the reader's
+  `coin v adv amount`, `cmp : Comparison …` (§4.2, at n = 0 and gap = 0), `top` in the form
+  `actual ≤ β · E amount` ((6) of §5.3), and `low`, `hi` (§1);
+* **the three receipts, §6** — `D` (Columns §§2–3 cell data at every cell; it carries the 33
+  physical `rootCost` comparisons), `hM1 : M₁ ≤ 10375`, `hH1 : H₁ ≤ 713.58`; and the column sums
+  of `D` (`colMean`, `colFee`, `colDiag`, Columns §4), which are readouts of `D`.
+
+Classifier soundness is presupposed by the intended `Ut Us Ub Uo` and facts (not a Lean
+hypothesis); see `Uniform2752FinalPTops2752`.
 -/
 set_option autoImplicit false
-namespace Short2755.Primary.RootGame.Alias29.External.Strong2754P
-noncomputable section
 
-section
+namespace Short2755.Primary.RootGame.Alias29.External.Strong2754P
 open Windows RateAudit Finset Counter92
 open ShrincsGolfCandidate.Bgs4.Ext2899.R97
 open OracleComp OracleSpec OracleComp.EvalDist
 open scoped ENNReal Classical
+noncomputable section
 set_option maxHeartbeats 3500000
 set_option maxRecDepth 16000
 set_option exponentiation.threshold 10000
@@ -29,69 +39,85 @@ open KeyTail
 open Distinct Reentry Coverage Credit Shared Grid.Join.CoverageSplit Moment AllRows Gain CellChoice.Prefix
 open Final2754P.Interval
 open Draw2754P.FundedOffPoint
+
+namespace Columns
+variable (D : ∀ k i, (k,i) ∉ (∅ : Set (Fin 3 × Fin 28)) → Reentry.CellDataC k i)
+
+/-- The ordinary mean column `C m` of Columns (1). -/
+def meanCol : Reentry.Rates := fun k i => Load.unitCap k * (D k i (Set.notMem_empty _)).meanRoot
+/-- The ordinary fee column `C f` of Columns (1). -/
+def feeCol : Reentry.Rates := fun k i => Load.unitCap k * (D k i (Set.notMem_empty _)).feeRoot
+
+theorem tableCost_add (r s : Reentry.Rates) :
+    Reentry.tableCost (fun k i => r k i + s k i) = Reentry.tableCost r + Reentry.tableCost s := by
+  simp only [Reentry.tableCost, mul_add, Finset.sum_add_distrib]
+
+theorem qMean_eq : Uniform2754.ChainDetailed.qMeanSC ∅ D = fun k i => repairRate k i + meanCol D k i := by
+  funext k i
+  simp only [Uniform2754.ChainDetailed.qMeanSC, meanCol, Set.mem_empty_iff_false, dif_neg not_false]
+
+theorem qFee_eq : Uniform2754.ChainDetailed.qFeeSC ∅ D = fun k i => repairRate k i + feeCol D k i := by
+  funext k i
+  simp only [Uniform2754.ChainDetailed.qFeeSC, feeCol, Set.mem_empty_iff_false, dif_neg not_false]
+end Columns
+
 variable {Dm : Finset ShrincsGolf.Query}
     (Ut : _root_.Alias29.U2754.Images.RawTable → ShrincsGolf.SecretKey → _root_.Uniform2752.Reuse.Mask.UpperRow (_root_.Uniform2752.Reuse.Mask.layoutDeep Dm).top (_root_.Uniform2752.Reuse.Mask.upperHiTop (_root_.Uniform2752.Reuse.Mask.layoutDeep Dm)))
     (Us : _root_.Alias29.U2754.Images.RawTable → ShrincsGolf.SecretKey → _root_.Uniform2752.Reuse.Mask.UpperRow (_root_.Uniform2752.Reuse.Mask.layoutDeep Dm).suffix (_root_.Uniform2752.Reuse.Mask.upperHiSuffix (_root_.Uniform2752.Reuse.Mask.layoutDeep Dm)))
     (Ub : _root_.Alias29.U2754.Images.RawTable → ShrincsGolf.SecretKey → _root_.Uniform2752.Reuse.Mask.UpperRow (_root_.Uniform2752.Reuse.Mask.layoutDeep Dm).branch (_root_.Uniform2752.Reuse.Mask.upperHiBranch (_root_.Uniform2752.Reuse.Mask.layoutDeep Dm)))
     (Uo : _root_.Alias29.U2754.Images.RawTable → ShrincsGolf.SecretKey → _root_.Uniform2752.Reuse.Mask.OwnerRow (_root_.Uniform2752.Reuse.Mask.layoutDeep Dm))
-include Ut Us Ub Uo
 variable {Msg C : Type} [Fintype Msg] [DecidableEq Msg] [Fintype C]
     (coin : (_root_.Alias29.U2754.Images.RawTable × Experiment.Seed Dm) → Law C)
-    (v : (_root_.Alias29.U2754.Images.RawTable × Experiment.Seed Dm) → C → Wide.Scan2754P.Input point2752) (adv : (_root_.Alias29.U2754.Images.RawTable × Experiment.Seed Dm) → C → Adv Salt Msg Answer) (n : (_root_.Alias29.U2754.Images.RawTable × Experiment.Seed Dm) → C → ℕ)
-    (Q : ℕ) (amount gap : (_root_.Alias29.U2754.Images.RawTable × Experiment.Seed Dm) → ℝ≥0∞) (actual : ℝ≥0∞)
+    (v : (_root_.Alias29.U2754.Images.RawTable × Experiment.Seed Dm) → C → Wide.Scan2754P.Input point2752)
+    (adv : (_root_.Alias29.U2754.Images.RawTable × Experiment.Seed Dm) → C → Adv Salt Msg Answer)
+    (Q : ℕ) (amount : (_root_.Alias29.U2754.Images.RawTable × Experiment.Seed Dm) → ℝ≥0∞) (actual : ℝ≥0∞)
 
-/-- **The 2,752 security statement** on the Comparison route at the concrete mask.
-
-Conclusion: `actual ≤ Q · 2^-127`. Everything is composed: the key law from the per-row facts
-(`law_of_facts` / `firstPasses_of_facts`), the short and weak bills from the Comparison
-(`short_of_comparison` with `shortWeak_interval ends_5713 point2752 point2752_inScan`,
-`weak_of_comparison`), and `witnessed_point2752_36cComparison_2752`.
-
-What remains is exactly the hypothesis list:
-* W* data: `Ut Us Ub` (`UpperRow`: enabled, e, zeros with `enabled_hi`, `e_hi`) and `Uo`
-  (`OwnerRow`: the owner's physical bit, `exitOne`, `t`, `nb` with `t_hi`, `nb_F`).
-* Per-row facts `ft fs fb fo` (`UpperFacts`, `OwnerFacts`): the §2 constructions, the `loss`
-  counts (LocalRows §§3.3–3.4) and the MACHINE PREMISES `issue` (LocalRows §§4–5).
-* The reader: `coin v adv n amount gap` with `cmp : Comparison …` (MaskCosts §3), the counter
-  bound `hn` on support coins, `loss` (the gap mean) and `top` (the bridge to `actual`).
-* Numeric receipts: `cellMean cellFee total hd hm hr hh cellDiag hcol hc` (the ledger table at
-  point2752) and `low`, `hi` (the range of Q).
-* Not a Lean hypothesis, but presupposed by the intended `Ut Us Ub Uo` and facts: classifier
-  soundness (the signer's chain, HT3 and coefficient packets classify as the kinds of G, and its
-  tips, joins, judge draws and owner packets as the block kinds of `classes2752`).
--/
-theorem security_2752 {qMean qFee : Reentry.Rates} {a dd : ℚ}
-    (ft : ∀ ρ sk t x, _root_.Uniform2752.Reuse.Mask.UpperFacts (Ut ρ sk) t x 3) (fs : ∀ ρ sk s x, _root_.Uniform2752.Reuse.Mask.UpperFacts (Us ρ sk) s x 2)
-    (fb : ∀ ρ sk b x, _root_.Uniform2752.Reuse.Mask.UpperFacts (Ub ρ sk) b x 1) (fo : ∀ ρ sk p x, _root_.Uniform2752.Reuse.Mask.OwnerFacts (Uo ρ sk) p x)
-    (cellMean : ∀ k i, Reentry.tableRead Load.linearFee k i ≤ qMean k i)
-    (cellFee : ∀ k i, Reentry.tableRead Load.directFee k i ≤ qFee k i)
-    (total : a+dd ≤ 21150) (hd : dd ≤ 1150)
-    (hm : Draw2754P.ratio point2752 * tableCost qMean ≤ 40000/10^6)
-    (hr : Draw2754P.ratio point2752 * tableCost qFee +
-      (30980811/151000000000000 : ℚ) ≤ a/10^6)
-    (hh : Draw2754P.ratio point2752 * (largeBill coreHeavy + 92/10^6 + 2/10^16) ≤ dd/10^6)
-    (quoteDiag : Fin 3 → Fin 28 → ℚ)
-    (cellDiag : 380688 ≤ Q-2 →
-      ∀ k i, (actualGrid.dist k i).ev (fun b => Draw2754P.ordDiag (actualGrid.cell k i b)) ≤ quoteDiag k i)
-    (c : ℚ) (hcol : Draw2754P.ratio point2752 * Reentry.tableCost quoteDiag ≤ c)
-    (hc : c ≤ (36/100 * 19573)/10^6)
+/-- **The 2,752 security statement** with the MachineReader note's named inputs (module doc). -/
+theorem security_2752
+    -- local image arguments (§2): W* rows are the variables `Ut Us Ub Uo`; first passes:
+    (ft : ∀ ρ sk t x, _root_.Uniform2752.Reuse.Mask.UpperFacts (Ut ρ sk) t x 3)
+    (fs : ∀ ρ sk s x, _root_.Uniform2752.Reuse.Mask.UpperFacts (Us ρ sk) s x 2)
+    (fb : ∀ ρ sk b x, _root_.Uniform2752.Reuse.Mask.UpperFacts (Ub ρ sk) b x 1)
+    (fo : ∀ ρ sk p x, _root_.Uniform2752.Reuse.Mask.OwnerFacts (Uo ρ sk) p x)
+    -- receipts (§6): cell data, M₁, H₁ and the column sums of the cell data
+    (D : ∀ k i, (k,i) ∉ (∅ : Set (Fin 3 × Fin 28)) → Reentry.CellDataC k i)
+    (hM1 : 10^6 * (5713/4002 : ℚ) * Reentry.tableCost repairRate ≤ 10375)
+    (hH1 : 10^6 * largeBill coreHeavy ≤ 71358/100)
+    (colMean : Draw2754P.ratio point2752 * Reentry.tableCost (Columns.meanCol D) ≤ 29625/10^6)
+    (colFee : Draw2754P.ratio point2752 * Reentry.tableCost (Columns.feeCol D) +
+      (30980811/151000000000000 : ℚ) ≤ 9625/10^6)
+    (colDiag : Draw2754P.ratio point2752 *
+      Reentry.tableCost (Uniform2754.ChainDetailed.quoteDiagSC ∅ D) ≤ 704628/10^8)
+    -- the reader (§§1, 3–5): signer visit, verifier traces, honest completeness
     (low : 3 ≤ Q) (hi : Q-2 ≤ 2^127)
-    (cmp : Comparison point2752 (_root_.Uniform2752.Reuse.Mask.productFail (_root_.Uniform2752.Reuse.Mask.L2752 Dm) (_root_.Uniform2752.Reuse.Mask.W2752 Ut Us Ub Uo)) coin v adv n Q amount gap)
-    (hn : ∀ k i, 0 < (coin k).wt i → n k i ≤ 2^41)
-    (loss : expectedValue (_root_.Uniform2752.Reuse.Mask.avgKeys _root_.Uniform2752.Reuse.Mask.nu (Experiment.original Dm)) gap ≤ ENNReal.ofReal ((((Q-2:ℕ):ℚ)*Final2754.perAction):ℝ))
-    (top : actual ≤ ENNReal.ofReal ((1/2^132:ℚ):ℝ) + ENNReal.ofReal (biasFactor:ℝ) *
-      expectedValue (_root_.Uniform2752.Reuse.Mask.avgKeys _root_.Uniform2752.Reuse.Mask.nu (Experiment.original Dm)) amount) :
-    actual ≤ ENNReal.ofReal (((Q:ℚ)*(1/2^127)):ℝ) :=
-  witnessed_point2752_36cComparison_2752 Ut Us Ub Uo
-    (fun ρ _ => _root_.Uniform2752.Reuse.Mask.firstPasses_of_facts Ut Us Ub Uo ρ (ft ρ) (fs ρ) (fb ρ) (fo ρ))
-    coin v adv n Q amount gap actual cellMean cellFee total hd hm hr hh quoteDiag cellDiag c hcol hc
-    low cmp hi
-    (short_of_comparison point2752 (_root_.Uniform2752.Reuse.Mask.productFail (_root_.Uniform2752.Reuse.Mask.L2752 Dm) (_root_.Uniform2752.Reuse.Mask.W2752 Ut Us Ub Uo)) coin v adv n Q amount gap
-      (shortWeak_interval ends_5713 point2752 point2752_inScan) cmp)
-    (weak_of_comparison point2752 (_root_.Uniform2752.Reuse.Mask.productFail (_root_.Uniform2752.Reuse.Mask.L2752 Dm) (_root_.Uniform2752.Reuse.Mask.W2752 Ut Us Ub Uo)) coin v adv n Q amount gap cmp hi hn)
-    loss top
+    (cmp : Comparison point2752
+      (_root_.Uniform2752.Reuse.Mask.productFail (_root_.Uniform2752.Reuse.Mask.L2752 Dm)
+        (_root_.Uniform2752.Reuse.Mask.W2752 Ut Us Ub Uo))
+      coin v adv (fun _ _ => 0) Q amount (fun _ => 0))
+    (top : actual ≤ ENNReal.ofReal (biasFactor:ℝ) *
+      expectedValue (_root_.Uniform2752.Reuse.Mask.avgKeys _root_.Uniform2752.Reuse.Mask.nu
+        (Experiment.original Dm)) amount) :
+    actual ≤ ENNReal.ofReal (((Q:ℚ)*(1/2^127)):ℝ) := by
+  have hr2 : Draw2754P.ratio point2752 = 5713/4002 := by
+    unfold Draw2754P.ratio; rw [point2752_K]; norm_num
+  have hrep : Draw2754P.ratio point2752 * Reentry.tableCost repairRate ≤ 10375/10^6 := by
+    rw [hr2]; linarith
+  refine witnessed_point2752_36cStoreUAC _ _ coin v adv (fun _ _ => 0) Q amount (fun _ => 0) actual
+    ∅ D (a := 20000) (dd := 1150) (by norm_num) le_rfl ?hm ?hr ?hh (704628/10^8) colDiag
+    (by norm_num) low cmp hi
+    (_root_.Uniform2752.Reuse.Mask.law_of_facts Ut Us Ub Uo ft fs fb fo)
+    (fun _ _ => by norm_num) ?loss ?top
+  case hm =>
+    rw [Columns.qMean_eq, Columns.tableCost_add, mul_add]; linarith
+  case hr =>
+    rw [Columns.qFee_eq, Columns.tableCost_add, mul_add]; linarith
+  case hh =>
+    rw [hr2]; linarith
+  case loss =>
+    rw [expectedValue_const (by simp)]; exact bot_le
+  case top =>
+    exact top.trans le_add_self
 
 #print axioms security_2752
-end
 end
 end Short2755.Primary.RootGame.Alias29.External.Strong2754P
