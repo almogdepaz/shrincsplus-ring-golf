@@ -5289,6 +5289,7 @@ globs = [
   "Uniform2752WalkGuardAgeBounds",
   "Uniform2752WalkGuardBridge",
   "Uniform2752WalkGuardCube16B1",
+  "Uniform2752WalkGuardCubeSum",
   "Uniform2752WalkGuardCubeTerm",
   "Uniform2752WalkGuardCubes",
   "Uniform2752WalkGuardDom",
