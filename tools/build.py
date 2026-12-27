@@ -122,6 +122,21 @@ def excluded_tables():
         return {r['module'] for r in csv.DictReader(h)}
 
 
+def uniform_globs(text):
+    """Locate the generated block in this repository's line-oriented Lake file."""
+    # Stop at the next table header, even when this library has no globs.
+    sections = re.finditer(r'^\[\[lean_lib\]\]\n.*?(?=^[ \t]*\[|\Z)', text, re.M | re.S)
+    libraries = [s for s in sections if re.search(r'^name = "Uniform2754"$', s.group(), re.M)]
+    if len(libraries) != 1:
+        raise ValueError('lakefile.toml: expected one Uniform2754 library')
+    library = libraries[0]
+    pattern = re.compile(r'^globs = \[\n.*?^\]\n', re.M | re.S)
+    blocks = list(pattern.finditer(text, library.start(), library.end()))
+    if len(blocks) != 1:
+        raise ValueError('lakefile.toml: expected one generated globs block in Uniform2754')
+    return blocks[0]
+
+
 def all_modules():
     return sorted('.'.join(p.relative_to(SRC).with_suffix('').parts) for p in SRC.rglob('*.lean'))
 

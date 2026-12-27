@@ -6,6 +6,12 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
+
+if __package__:
+    from . import d1_bundle
+else:
+    import d1_bundle
 
 
 class BuildableTest(unittest.TestCase):
@@ -21,6 +27,40 @@ class BuildableTest(unittest.TestCase):
         for name in ("build.py", "buildable.py"):
             shutil.copyfile(Path(__file__).with_name(name), root / "tools" / name)
         self.cmd = [sys.executable, "-B", root / "tools/buildable.py"]
+
+    def test_globs_belong_to_the_uniform_library(self):
+        (self.src / "Root.lean").touch()
+        lake = self.src.parent / "lakefile.toml"
+        other = '[[lean_lib]]\nname = "Other"\n'
+        uniform = '[[lean_lib]]\nname = "Uniform2754"\nsrcDir = "src"\n'
+        correct = 'globs = [\n  "Root",\n]\n'
+        stale = 'globs = [\n  "Removed",\n]\n'
+
+        def check(text):
+            lake.write_text(text)
+            return subprocess.run([*self.cmd, "--check-globs"], capture_output=True, text=True)
+
+        for text in (other + correct + uniform + stale, uniform + other + correct,
+                     other + correct, uniform + correct + uniform + stale):
+            with self.subTest(text=text):
+                result = check(text)
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn("Uniform2754", result.stdout)
+                self.assertNotIn("Traceback", result.stderr)
+        result = check(other + stale + uniform + correct)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_d1_staging_preserves_an_earlier_library(self):
+        root = self.src.parent
+        other = '[[lean_lib]]\nname = "Other"\nglobs = [\n  "Keeper",\n]\n'
+        uniform = '[[lean_lib]]\nname = "Uniform2754"\nglobs = [\n  "Original",\n]\n'
+        (root / "lakefile.toml").write_text(other + uniform)
+        out = root / "stage"
+        # With no named batches the single input goes to the Rest bundle.
+        with patch.multiple(d1_bundle, ROOT=root, LIGHT="", HEAVY=""):
+            d1_bundle.generate(out, {"Root": "def one := 1\n"})
+        self.assertEqual((out / "lakefile.toml").read_text(),
+                         other + uniform.replace("Original", "Uniform2754D1BundleRest"))
 
     def test_cycle_with_excluded_table_is_not_buildable(self):
         (self.src / "A.lean").write_text("import B\nimport Table\n")

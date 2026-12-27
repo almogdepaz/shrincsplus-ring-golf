@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
 sys.path.insert(0, str(TOOLS))
-from build import header_imports
+from build import header_imports, uniform_globs
 
 PREFIX = 'Uniform2754IncompleteD1'
 BUNDLE = 'Uniform2754D1Bundle'
@@ -78,7 +78,7 @@ Channels CloseBatch SplitBatch SplitLayer PackedAnchor SeedPlan
 
 def collect(stage):
     lake = (ROOT / 'lakefile.toml').read_text()
-    names = re.findall(r'^  "(Uniform2754IncompleteD1\w+)",?$', lake, re.M)
+    names = re.findall(r'^  "(Uniform2754IncompleteD1\w+)",?$', uniform_globs(lake).group(), re.M)
     paths = {n: ROOT / 'src' / (n+'.lean') for n in names}
     commands = {
         'generated': ['sh', TOOLS / 'd1_generate_all.sh', stage],
@@ -166,8 +166,8 @@ def generate(out, sources):
     # This staging tree imports the rest of the project via LEAN_PATH.
     globs = 'globs = [\n' + ''.join(f'  "{n}",\n' for n in sorted(groups)) + ']\n'
     lake = (ROOT / 'lakefile.toml').read_text()
-    (out / 'lakefile.toml').write_text(re.sub(r'^globs = \[\n.*?\n\]\n', globs,
-                                              lake, count=1, flags=re.M | re.S))
+    block = uniform_globs(lake)
+    (out / 'lakefile.toml').write_text(lake[:block.start()] + globs + lake[block.end():])
     (out / 'tools').mkdir(exist_ok=True)
     for tool in ('build.py', 'buildable.py'):
         shutil.copyfile(TOOLS / tool, out / 'tools' / tool)
