@@ -3323,6 +3323,7 @@ globs = [
   "SignOwnerScanOutput",
   "SignOwnerScanReads",
   "SignOwnerSecond",
+  "SignOwnerSecondPoints",
   "SignOwnerSeek",
   "SignOwnerSelected",
   "SignOwnerSibling",
