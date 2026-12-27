@@ -2134,6 +2134,7 @@ globs = [
   "HT3LaunchBranchFields2752",
   "HT3LaunchCompare2752",
   "HT3LaunchDown2752",
+  "HT3LaunchDownBound2752",
   "HT3LaunchInsert2752",
   "HT3LaunchInsertBound2752",
   "HT3LaunchInsertFrame2752",
