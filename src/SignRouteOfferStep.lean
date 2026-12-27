@@ -59,6 +59,7 @@ structure Again (h : Hash) (l : Layer) (s t : MachineState) : Prop where
   done : Completed (parent l) s t (h (query (parent l) s))
   next : Resume (parent l) s t
   more : Stores.UpperOffer.count t ≠ 0
+  atOffer : s.pc = (parent l).base
 
 theorem Again.env {h : Hash} (r : Again h l s t) (a : Environment l s) : Environment l t := by
   refine ⟨r.done.base,?_,(kept r.done).counts a.tab⟩
@@ -113,7 +114,7 @@ theorem act (h : Hash) (env : Environment l s) (stop : Stop p l s) :
   | last _ _ back => exact .inl (closed back (.inl rfl))
   | veto _ _ back => exact .inl (closed back (.inl rfl))
   | resume _ more go =>
-    refine .inr ⟨⟨out,go,out.debit.symm ▸ more⟩,rfl,?_⟩
+    refine .inr ⟨⟨out,go,out.debit.symm ▸ more,pc⟩,rfl,?_⟩
     unfold slots at le ⊢
     rw [out.debit,BitVec.toNat_sub_of_le (show (1 : BitVec 32) ≤ Stores.UpperOffer.count s from le),
       show (1 : BitVec 32).toNat = 1 from rfl]

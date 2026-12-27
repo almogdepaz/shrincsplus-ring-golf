@@ -17,3 +17,17 @@ preserves doublewords in `[0x94000, 0x96080)` except the START/END
 and STEP/CUR pairs of frame 256. Frame 256's own START shares the
 word updated when END advances. Preserving START across that write
 needs the lower-half readback from the insertion.
+
+## Descending into the sibling
+
+[Loaded.branch_fields](../src/HT3LaunchBranchFields2752.lean)
+recovers both unsigned END < LIMIT checks and both LEFT pointers
+from the installed heap. Frame 128 points to frame 256 and frame
+257 points to frame 514. Frame 257 has STEP and CUR equal to zero.
+The first return also supplies the root register `x6 = 0x92040`
+and mode `x7 = 0`.
+
+`BranchFields.move` preserves these facts when the same memory
+range is protected with a third exception for frame 128's STEP/CUR
+doubleword, and both registers are preserved. This allows the parent
+cursor to advance before entry into its right child.

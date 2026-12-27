@@ -94,6 +94,31 @@ private theorem zero (pc : s.pc = h.link + 12) (missed : s.getReg .x10 = 0) :
     cases h <;> rfl
   exact ⟨_,r.trans (jump_retry up),rfl,rfl,fun _ => rfl⟩
 
+/-- The caller checks x10 immediately after the tree has returned. -/
+theorem link_retry (pc : s.pc = h.link) (missed : s.getReg .x10 = 0) :
+    ∃ t, Steps image s 4 4 t ∧ t.pc = 0x1450 ∧ t.getReg .x2 = s.getReg .x2 ∧
+      ∀ a, t.getMem a = s.getMem a := by
+  obtain ⟨w,g,f,y,d,k⟩ := probe pc
+  rw [missed, if_neg (by decide)] at f
+  obtain ⟨t,j,p,a,l⟩ := zero f (y.trans missed)
+  exact ⟨t,g.trans j,p,a.trans d,fun z => (l z).trans (k z)⟩
+
+theorem link_reject (pc : s.pc = h.link) (stop : s.getReg .x10 = 4) :
+    ∃ t, Steps image s 3 3 t ∧ t.pc = 0x136c ∧ t.getReg .x2 = s.getReg .x2 ∧
+      ∀ a, t.getMem a = s.getMem a := by
+  obtain ⟨w,g,f,_,d,k⟩ := probe pc
+  rw [if_pos stop] at f
+  exact ⟨_,g.trans (jump_reject f),rfl,d,k⟩
+
+theorem return_retry (pc : s.pc = h.miss + 4)
+    (ctrl : s.getReg .x3 = 0x100000) (link : s.getMem 0x100000 = h.link)
+    (missed : s.getReg .x10 = 0) :
+    ∃ t, Steps image s 6 6 t ∧ t.pc = 0x1450 ∧ t.getReg .x2 = s.getReg .x2 ∧
+      ∀ a, t.getMem a = s.getMem a := by
+  obtain ⟨v,q,e,x,b,m⟩ := return_run pc ctrl link
+  obtain ⟨t,j,p,a,l⟩ := link_retry e (x.trans missed)
+  exact ⟨t,q.trans j,p,a.trans b,fun z => (l z).trans (m z)⟩
+
 /-- A miss overwrites any previous x10 status. The only memory premise
 is the saved link, as installed by `to_seek`. -/
 theorem miss_retry (pc : s.pc = h.miss)
@@ -106,13 +131,8 @@ theorem miss_retry (pc : s.pc = h.miss)
   have r := symRun_reloc miss (by decide) code s pc True.intro
   let u := miss.res.st.toState s (miss.res.pc.eval s + (h.miss - 0x1000#64))
   have up : u.pc = h.miss + 4 := by cases h <;> rfl
-  obtain ⟨v,q,e,x,b,m⟩ := return_run up ctrl link
-  obtain ⟨w,g,f,y,d,k⟩ := probe e
-  have val : v.getReg .x10 = 0 := x
-  rw [val, if_neg (by decide)] at f
-  obtain ⟨t,j,p,a,l⟩ := zero f (y.trans val)
-  exact ⟨t,((r.trans q).trans g).trans j,p,a.trans (d.trans b),
-    fun z => (l z).trans ((k z).trans (m z))⟩
+  obtain ⟨t,j,p,a,l⟩ := return_retry up ctrl link rfl
+  exact ⟨t,r.trans j,p,a,l⟩
 
 /-- A propagated stop bypasses the miss instruction. -/
 theorem stop_reject (pc : s.pc = h.miss + 4)
@@ -121,10 +141,12 @@ theorem stop_reject (pc : s.pc = h.miss + 4)
     ∃ t, Steps image s 5 5 t ∧ t.pc = 0x136c ∧ t.getReg .x2 = s.getReg .x2 ∧
       ∀ a, t.getMem a = s.getMem a := by
   obtain ⟨v,q,e,x,b,m⟩ := return_run pc ctrl link
-  obtain ⟨w,g,f,_,d,k⟩ := probe e
-  rw [if_pos (x.trans stop)] at f
-  exact ⟨_,(q.trans g).trans (jump_reject f),rfl,d.trans b,fun z => (k z).trans (m z)⟩
+  obtain ⟨t,j,p,a,l⟩ := link_reject e (x.trans stop)
+  exact ⟨t,q.trans j,p,a.trans b,fun z => (l z).trans (m z)⟩
 
+#print axioms link_retry
+#print axioms link_reject
+#print axioms return_retry
 #print axioms miss_retry
 #print axioms stop_reject
 end Alias29.U2752.Signer.Scan.Stores.Owner

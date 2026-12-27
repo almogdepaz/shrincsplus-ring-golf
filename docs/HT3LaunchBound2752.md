@@ -22,11 +22,17 @@ tail allowance must fit in `budget`.
 | Entry to the remaining execution | Required facts | Block allowance |
 | --- | --- | ---: |
 | Right batch at frame 3 | Preserved words, incoming lists and closure for the next batch | 14,369 |
+| Right batch with unfinished work on frame 2 | Preserved words and starts, incoming lists, completed lengths and cursor bounds | 21,552 − k |
 | Left batch at frame 2 | Installed fields and loop input | 7,186 |
 | Root scan | Root entry and alignment for a selected pair | 3 |
 | Final packet path | Three-block final execution | 3 |
 
-`Tail.bound` uses the initial header facts in the first two cases.
+`Tail.bound` uses the initial header facts in the first three cases.
+For a pending frame 2, k is its current record count. `Loaded.starts`
+recovers the two child array starts from the installer. `Partial.ready`
+combines these with the completed lengths, STEP and CUR to cover
+remaining partner scans, new draws and insertions. The cheaper closed
+case remains available when frame 2 needs no further work.
 The final path comparison evaluates a sufficiently long execution,
 then uses monotonicity for shorter runs.
 

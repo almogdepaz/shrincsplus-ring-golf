@@ -28,3 +28,18 @@ root address and child link, a record allocation between 0x104000 and
 allocation. The complete execution also uses the initial owner control
 words and table. Establishing these inputs from the earlier traversal
 and handling the owner result in the caller remain separate.
+
+## Memory retained for the visit
+
+`SignRunFrame` proves directly from checked ordinary stores and HASH
+writes that `RingRows.Run` preserves every memory key outside the set
+of aligned doublewords in the 16 MiB address space. This matters because
+the interpreter models memory by a total function and visit projections
+quantify over all its keys.
+
+`SignOwnerRootFrame` combines this result with the two 32-bit halves of
+each protected word. The resulting `Last.memory` covers the addresses
+below the packet, between the packet and frame heap, and beyond the
+active allocation. If the allocation ends by 0xff6000, `Last.frame`
+preserves the whole visit projection, including both bitmaps, all count
+tables, the saved path, retry words, decoded fields and the high payload.

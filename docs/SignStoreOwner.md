@@ -82,3 +82,32 @@ contains its first entry, with zero twin marker. The result retains
 the root, both opening links and the menu frame guarantees.
 The subsequent search, further menu requests, offers, failure exits
 and selected-pair path still need composition with this segment.
+
+## Resume and second tip
+
+[SignOwnerSibling](../src/SignOwnerSibling.lean) recovers the first two
+parent links, the right list address and its owner number from the final
+row of stores. [SignOwnerNeighbors](../src/SignOwnerNeighbors.lean)
+checks the common parent and the available space in both frames. These
+facts survive the first menu because its write to the left frame updates
+the list end in a separate doubleword.
+
+| Height | Parent | Second frame | Second list |
+| --- | --- | --- | --- |
+| 4 | `0x101200` | `0x101440` | `0x3ac190` |
+| 5 | `0x101400` | `0x101840` | `0x3d3a60` |
+| 6 | `0x101800` | `0x102040` | `0x3fdda8` |
+
+[SignOwnerParent](../src/SignOwnerParent.lean) follows the resume link
+and reads the newly installed left label. The right range is empty at
+step zero. These 21 instructions change only the doubleword at the
+parent frame plus 24, setting the step to one and the cursor to zero.
+[SignOwnerSecond](../src/SignOwnerSecond.lean) executes the next 24
+instructions, which visit the parent and descend to the right tip
+at the same menu PC. Owner one has an empty list.
+
+`Owner.Resumed.second` gives all 45 steps and cycles plus the second
+menu entry from the return and the preserved fields. The complete
+`Owner.from_ring_second` derives those fields during setup and starts
+with the same assumptions and compression allowance as `Owner.first_menu`.
+It stops before the second call.
