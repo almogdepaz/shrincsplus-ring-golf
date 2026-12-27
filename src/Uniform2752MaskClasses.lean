@@ -24,7 +24,10 @@ Contents:
 * `inG`, `G2752`: the math worker's G: `.prf`, `.wotsChain` at every layer, the layer-3 HT
   classes, `.pkMerge`, `.pkRepeat0`, `.pkRepeat1`.
 * `row2752 q := kindRow (classifyQuery q) q`: HT tips and joins (`htOfKind`, the body of
-  `MaskLayout.htAddr` at the kind level), else judge draws (`offerAddr`), else owner packets.
+  `MaskLayout.htAddr` at the kind level), else judge draws (`offerAddr2752`: at layer 0 the
+  position `(w0 >> 12) % 512 + 512 · w1`, the owner-block reading), else owner packets.
+* `place_offer`, `place_merge`, `place_ring`, `place_root`: each place reading recovers the
+  position from the 2,754 `Wire.upper` / `Ring.packet` / `Root.packet` words, for all labels.
   `classes2752 := ⟨row2752, G2752, hG⟩` with `hG` proved; `layout2752 D := classes2752.layout D`.
 
 Not claimed: that every owner-row cell the owner search reads freshly is in one of these classes
@@ -163,6 +166,45 @@ theorem offerOf_class {q : Query} {o : OfferClass.Offer} (h : offerOf q = some o
   refine ⟨(unpackWord q.2 0).toNat / 4096 % 16 % 4, ?_⟩
   simp [classifyWords, h3.1]
 
+/-- The judge-draw address with the owner-block reading at layer 0: the leaf digit is
+`(w0 >> 12) % 512` (bits 48, 49 of word 0 carry the high label bits in `Wire.upper .offer`)
+and the position is that digit plus `512 · w1`. Layers 1–3 as `OfferClass.judgeAddr`. -/
+def judgeAddr2752 (o : OfferClass.Offer) : Option Addr :=
+  if o.layer = 0 then posAddr (o.leaf % 512 + 512 * o.parent) else OfferClass.judgeAddr o
+
+def offerAddr2752 (q : Query) : Option Addr := (offerOf q).bind judgeAddr2752
+
+/-- `Wire.upper .offer` for any labels (129-bit included): tag 4, layer field 0, and the
+position recovered as `(w0 / 2^12) % 512 + 512 · w1`. -/
+theorem place_offer (p : Place) (x y : Uniform2754.Calls.Wire.Label) :
+    Uniform2754.Calls.Wire.header p x y .offer % 256 = 4 ∧
+    Uniform2754.Calls.Wire.header p x y .offer / 256 % 16 = 0 ∧
+    Uniform2754.Calls.Wire.header p x y .offer / 2 ^ 12 % 512 +
+      512 * Uniform2754.Calls.Wire.second p .offer = p.val := by
+  have hp := p.isLt
+  have h1 := (hi x).isLt; have h2 := (hi y).isLt
+  simp only [Uniform2754.Calls.Wire.header, Uniform2754.Calls.Wire.second]
+  omega
+
+/-- `Wire.upper (.merge h i)`: word 1 is the position. -/
+theorem place_merge (p : Place) (h : Fin 5) (i : Fin 32) :
+    Uniform2754.Calls.Wire.second p (.merge h i) = p.val := rfl
+
+/-- Ring packets: word 0 over 256 is the position. -/
+theorem place_ring (r : Uniform2754.Calls.Wire.Ring) : r.packet % 2 ^ 64 / 256 = r.p.val := by
+  have hp := r.p.isLt
+  unfold Uniform2754.Calls.Wire.Ring.packet
+  omega
+
+/-- Owner-root packets: word 1 mod 2^48 is the position. -/
+theorem place_root (r : Uniform2754.Calls.Wire.Root) :
+    r.packet / 2 ^ 64 % 2 ^ 64 % 2 ^ 48 = r.p.val := by
+  have hp := r.p.isLt; have ho := r.owner.isLt
+  have h1 := (hi r.x).isLt; have h2 := (hi r.y).isLt
+  have h3 := (lo r.x).isLt; have h4 := (lo r.y).isLt
+  unfold Uniform2754.Calls.Wire.Root.packet
+  omega
+
 /-- HT tips and joins at the kind level (the body of `MaskLayout.htAddr`). -/
 def htOfKind : PacketKind → Option Addr
   | .htLeafFirst l n _ => treeAddr l n
@@ -173,7 +215,7 @@ def htOfKind : PacketKind → Option Addr
 /-- The classification of a query of kind `k`: HT tips and joins, then judge draws, then owner
 packets. -/
 def kindRow (k : PacketKind) (q : Query) : Option Addr :=
-  (htOfKind k).orElse fun _ => (offerAddr q).orElse fun _ => (placeOf k q).bind posAddr
+  (htOfKind k).orElse fun _ => (offerAddr2752 q).orElse fun _ => (placeOf k q).bind posAddr
 
 def row2752 (q : Query) : Option Addr := kindRow (classifyQuery q) q
 
@@ -189,9 +231,9 @@ theorem hG : ∀ q ∈ G2752, row2752 q = none := by
   rw [G2752, Set.mem_setOf_eq] at hq
   unfold row2752
   generalize hk : classifyQuery q = k at hq ⊢
-  have ho : offerAddr q = none := by
+  have ho : offerAddr2752 q = none := by
     cases e : offerOf q with
-    | none => simp only [offerAddr, e, Option.bind_none]
+    | none => simp only [offerAddr2752, e, Option.bind_none]
     | some o =>
       obtain ⟨n, hn⟩ := offerOf_class e
       rw [hk] at hn
@@ -208,6 +250,9 @@ def layout2752 (D : Finset Query) : Uniform2752.Reuse.Mask.Layout D := classes27
 
 #print axioms join_match
 #print axioms offer_match
+#print axioms place_offer
+#print axioms place_ring
+#print axioms place_root
 #print axioms hG
 #print axioms layout2752
 end
