@@ -4351,6 +4351,7 @@ globs = [
   "Uniform2752QuietSlotSum",
   "Uniform2752QuietSlots",
   "Uniform2752QuietStart",
+  "Uniform2752QuietStep",
   "Uniform2752QuietSumCnt",
   "Uniform2752QuietTotal",
   "Uniform2752QuietTotalBound",
