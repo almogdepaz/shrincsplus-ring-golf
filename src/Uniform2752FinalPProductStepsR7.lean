@@ -432,8 +432,8 @@ theorem grouped_sectors_le_scaledCst {k : Fin 3} (hk : k.val = 0 ∨ k.val = 1)
                   raw_foldl_val_gen (1 + 0) raw10 (chordList (1 + 0) (st.h - 0)) (mixList 1)
                     da.2 cv hrw_den (hchord_den _ _) (hmix_den 1)]
                 dsimp only [raw10]
-                simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil,
-                  Nat.add_zero, Nat.sub_zero]
+                rw [List.map_cons, List.map_cons, List.map_nil, List.sum_cons, List.sum_cons, List.sum_nil]
+                simp only [Nat.add_zero, Nat.sub_zero]
                 have hd10 : ¬ dropCond 1 0 := hdrop
                 dsimp only [aff10, cFree, cOlder, cmVal]
                 rw [if_neg hd10, if_neg hd10, hnf_sub]
