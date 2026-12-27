@@ -55,9 +55,12 @@ The CI hygiene job checks the module list first. Run
 If the same names appear out of order or with duplicates, the check reports the
 first differing line in `lakefile.toml`. Compare with `python3 tools/build.py --lake-globs`.
 
-To run the same Python regression tests as the CI hygiene job, use
-`python3 -B -m unittest discover -s tools -v` from the repository root. These tests
-use the standard library and do not require Lean or regenerated tables.
+Run `python3 -B -m tools.run_tests` from the repository root to match CI.
+It runs the Python regression tests in two processes on one runner, keeping each
+discovered module together. Modules may finish in either order; use separate
+temporary directories for test outputs. For lower peak memory or debugging,
+run the same tests serially with `python3 -B -m unittest discover -s tools -v`.
+The tests use the standard library and do not require Lean or regenerated tables.
 
 `python3 tools/check_imports.py` scans every `src/` header, including files outside the
 root closures. It recognizes the package roots in `tools/build.py` without checking installed
