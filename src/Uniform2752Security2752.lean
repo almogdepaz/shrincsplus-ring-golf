@@ -1,9 +1,10 @@
-import Uniform2752FinalPTopPoint36StoreUAC
+import Uniform2752FinalPTopPoint36StoreUAV
 import Uniform2752MaskFirstFacts
 /-!
 # The 2,752 security statement, hypotheses as in the MachineReader note
 
-`security_2752`: `actual ≤ Q · 2^-127` from `witnessed_point2752_36cStoreUAC` with A = ∅,
+`security_2752`: `actual ≤ Q · 2^-127` from `witnessed_point2752_36cStoreUAV` (StoreUAC with
+`CellDataV`: rootCost against the checked page V, no Model) with A = ∅,
 keys and fail of MachineReader §2 (`avgKeys nu (original D)`, `productFail (L2752 D) (W2752 …)`),
 the law from the per-row facts (`law_of_facts`), n and gap zero (§5.3), a = 20000, dd = 1150,
 c = 7046.28/10^6 (§6). Its hypotheses are exactly the named list of the note:
@@ -13,9 +14,12 @@ c = 7046.28/10^6 (§6). Its hypotheses are exactly the named list of the note:
 * **signer visit, verifier traces, honest completeness, §§1, 3–5** — the reader's
   `coin v adv amount`, `cmp : Comparison …` (§4.2, at n = 0 and gap = 0), `top` in the form
   `actual ≤ β · E amount` ((6) of §5.3), and `low`, `hi` (§1);
-* **the three receipts, §6** — `D` (Columns §§2–3 cell data at every cell; it carries the 33
-  physical `rootCost` comparisons), `hM1 : M₁ ≤ 10375`, `hH1 : H₁ ≤ 713.58`; and the column sums
+* **the three receipts, §6** — `D` (Columns §§2–3 cell data at every cell, as `CellDataV`; it
+  carries the 33 `rootCostV` comparisons against the checked pages), `hM1 : M₁ ≤ 10375`, `hH1 : H₁ ≤ 713.58`; and the column sums
   of `D` (`colMean`, `colFee`, `colDiag`, Columns §4), which are readouts of `D`.
+
+Instantiate at `Dm := D⁺` (MachineReader correction): layout, original, first passes, law and
+keys are all taken at the same `Dm`.
 
 Classifier soundness is presupposed by the intended `Ut Us Ub Uo` and facts (not a Lean
 hypothesis); see `Uniform2752FinalPTops2752`.
@@ -41,7 +45,7 @@ open Final2754P.Interval
 open Draw2754P.FundedOffPoint
 
 namespace Columns
-variable (D : ∀ k i, (k,i) ∉ (∅ : Set (Fin 3 × Fin 28)) → Reentry.CellDataC k i)
+variable (D : ∀ k i, (k,i) ∉ (∅ : Set (Fin 3 × Fin 28)) → Reentry.CellDataV k i)
 
 /-- The ordinary mean column `C m` of Columns (1). -/
 def meanCol : Reentry.Rates := fun k i => Load.unitCap k * (D k i (Set.notMem_empty _)).meanRoot
@@ -52,13 +56,13 @@ theorem tableCost_add (r s : Reentry.Rates) :
     Reentry.tableCost (fun k i => r k i + s k i) = Reentry.tableCost r + Reentry.tableCost s := by
   simp only [Reentry.tableCost, mul_add, Finset.sum_add_distrib]
 
-theorem qMean_eq : Uniform2754.ChainDetailed.qMeanSC ∅ D = fun k i => repairRate k i + meanCol D k i := by
+theorem qMean_eq : Uniform2754.ChainDetailed.qMeanSV ∅ D = fun k i => repairRate k i + meanCol D k i := by
   funext k i
-  simp only [Uniform2754.ChainDetailed.qMeanSC, meanCol, Set.mem_empty_iff_false, dif_neg not_false]
+  simp only [Uniform2754.ChainDetailed.qMeanSV, meanCol, Set.mem_empty_iff_false, dif_neg not_false]
 
-theorem qFee_eq : Uniform2754.ChainDetailed.qFeeSC ∅ D = fun k i => repairRate k i + feeCol D k i := by
+theorem qFee_eq : Uniform2754.ChainDetailed.qFeeSV ∅ D = fun k i => repairRate k i + feeCol D k i := by
   funext k i
-  simp only [Uniform2754.ChainDetailed.qFeeSC, feeCol, Set.mem_empty_iff_false, dif_neg not_false]
+  simp only [Uniform2754.ChainDetailed.qFeeSV, feeCol, Set.mem_empty_iff_false, dif_neg not_false]
 end Columns
 
 variable {Dm : Finset ShrincsGolf.Query}
@@ -80,14 +84,14 @@ theorem security_2752
     (fb : ∀ ρ sk b x, _root_.Uniform2752.Reuse.Mask.UpperFacts (Ub ρ sk) b x 1)
     (fo : ∀ ρ sk p x, _root_.Uniform2752.Reuse.Mask.OwnerFacts (Uo ρ sk) p x)
     -- receipts (§6): cell data, M₁, H₁ and the column sums of the cell data
-    (D : ∀ k i, (k,i) ∉ (∅ : Set (Fin 3 × Fin 28)) → Reentry.CellDataC k i)
+    (D : ∀ k i, (k,i) ∉ (∅ : Set (Fin 3 × Fin 28)) → Reentry.CellDataV k i)
     (hM1 : 10^6 * (5713/4002 : ℚ) * Reentry.tableCost repairRate ≤ 10375)
     (hH1 : 10^6 * largeBill coreHeavy ≤ 71358/100)
     (colMean : Draw2754P.ratio point2752 * Reentry.tableCost (Columns.meanCol D) ≤ 29625/10^6)
     (colFee : Draw2754P.ratio point2752 * Reentry.tableCost (Columns.feeCol D) +
       (30980811/151000000000000 : ℚ) ≤ 9625/10^6)
     (colDiag : Draw2754P.ratio point2752 *
-      Reentry.tableCost (Uniform2754.ChainDetailed.quoteDiagSC ∅ D) ≤ 704628/10^8)
+      Reentry.tableCost (Uniform2754.ChainDetailed.quoteDiagSV ∅ D) ≤ 704628/10^8)
     -- the reader (§§1, 3–5): signer visit, verifier traces, honest completeness
     (low : 3 ≤ Q) (hi : Q-2 ≤ 2^127)
     (cmp : Comparison point2752
@@ -102,7 +106,7 @@ theorem security_2752
     unfold Draw2754P.ratio; rw [point2752_K]; norm_num
   have hrep : Draw2754P.ratio point2752 * Reentry.tableCost repairRate ≤ 10375/10^6 := by
     rw [hr2]; linarith
-  refine witnessed_point2752_36cStoreUAC _ _ coin v adv (fun _ _ => 0) Q amount (fun _ => 0) actual
+  refine witnessed_point2752_36cStoreUAV _ _ coin v adv (fun _ _ => 0) Q amount (fun _ => 0) actual
     ∅ D (a := 20000) (dd := 1150) (by norm_num) le_rfl ?hm ?hr ?hh (704628/10^8) colDiag
     (by norm_num) low cmp hi
     (_root_.Uniform2752.Reuse.Mask.law_of_facts Ut Us Ub Uo ft fs fb fo)
