@@ -1,6 +1,6 @@
 import HT3LaunchVisits2752
 import LowerLeafBridge
-import SignOwnerOfferClose
+import SignOwnerPairVisit
 
 /-! A loaded signer bound with the HT3 prefix, lower leaf calls,
 offer counts, first tips and ring charged from the image proofs. -/
@@ -54,10 +54,30 @@ theorem Searches.runs {seek : Layer → Nat}
   obtain ⟨I,search⟩ := r req data
   exact ⟨Attached.Route.LowerCall.Loaded l h s,I,Attached.Route.LowerCall.leaves h l req.base,search⟩
 
+/-- Choose which measured owner prefix supplies the continuation.
+Both endpoints retain the full callback allowance. -/
+inductive OwnerCut where
+  | first
+  | pair
+
+def OwnerCut.fits (cut : OwnerCut) (p : Place) (j limit : Nat) : Prop :=
+  match cut with
+  | .first => j + menuPrice p ≤ limit
+  | .pair => j + OwnerLoop.seekPrice p + 99 ≤ limit
+
+def OwnerCut.finish (cut : OwnerCut) (q : Hash) (z tree old s : MachineState) (mark : Mark)
+    (p : Place) (n b : Nat) (st : St) (a : BitVec 256) (post : MachineState → Prop)
+    (limit : Nat) : Prop :=
+  match cut with
+  | .first => OwnerLoop.Funded q z tree old s mark p n b st a post limit
+  | .pair => OwnerLoop.PairFinish q z tree old s mark p n b st a post limit
+
+variable {cut : OwnerCut}
+
 /-- Only selected visits have a search allowance. A lower selection
 pays the ring on reaching it, then the owner works on actual residual
 credit with its 722,181 offers. -/
-def SearchTasks (z : MachineState) (q : Hash) (mark : Mark)
+def SearchTasks (cut : OwnerCut) (z : MachineState) (q : Hash) (mark : Mark)
     (model : PaidLoop St (BitVec 256)) :=
   ∀ n b st old, Live z q mark (inv z q mark) (n+1) (b+1) st old →
     let i := 2^25 - (n+1)
@@ -71,19 +91,23 @@ def SearchTasks (z : MachineState) (q : Hash) (mark : Mark)
         (∀ t j, j ≤ lowerPrice seek → Path q s t j →
           (∀ l, Retry z q mark (memory z mark) n b st p l t → post t) ∧
           (∀ d, AttachedEntry z q old d n b a p → Ring region old d p n b t →
-            j + menuPrice p ≤ limit)) ∧
-        OwnerLoop.Funded q z tree old s mark p n b st a post limit
+            cut.fits p j limit)) ∧
+        cut.finish q z tree old s mark p n b st a post limit
 
-theorem SearchTasks.duties (work : SearchTasks entry h mark model) :
-    OwnerLoop.Duties entry h mark model := by
-  intro n b st old live i a limit post p selected
-  obtain ⟨seek,price,r⟩ := work n b st old live p selected
-  refine ⟨lowerWork seek,by rw [lower_total]; exact price,?_⟩
-  intro s tree pay data
-  obtain ⟨runs,exits,funded⟩ := r s tree pay data
-  refine ⟨runs.runs,?_,funded⟩
-  rw [lower_total]
-  exact exits
+theorem SearchTasks.remaining (work : SearchTasks cut entry h mark model) :
+    Remaining entry h mark model := by
+  cases cut
+  case' first => apply OwnerLoop.remaining
+  case' pair => apply OwnerLoop.remaining_of_pair
+  all_goals
+    intro n b st old live i a limit post p selected
+    obtain ⟨seek,price,r⟩ := work n b st old live p selected
+    refine ⟨lowerWork seek,by rw [lower_total]; exact price,?_⟩
+    intro s tree pay data
+    obtain ⟨runs,exits,finish⟩ := r s tree pay data
+    refine ⟨runs.runs,?_,finish⟩
+    rw [lower_total]
+    exact exits
 
 /-- The remaining HT3 path starts with the first record already saved,
 link 0x1010 and frame 256 current. The extra setup block is the seed. -/
@@ -99,17 +123,17 @@ theorem cost_from_seek {Out : Type} {T : Tariff}
                 u blocks)
     (fits : 380725 + blocks ≤ T.setup)
     (work : let z := initialState images2752 .sign (sk,m)
-            SearchTasks z h mark (bridge2 T mark visit m z (SaltWire.hide z h))) :
+            SearchTasks cut z h mark (bridge2 T mark visit m z (SaltWire.hide z h))) :
     let z := initialState images2752 .sign (sk,m)
     (evalWithAnswerFn h (images2752.run .sign (sk,m))).compressions ≤
       PaidSign.count z h (2^25) 26 (bridge2 T mark visit m z (SaltWire.hide z h)) := by
   apply cost (blocks:=380724 + blocks) sk m h fee _ (by omega)
-    (paid (input := (sk,m)) (OwnerLoop.remaining work.duties))
+    (paid (input := (sk,m)) work.remaining)
   intro z u call
   exact HT3.Launch.tree_retained call (rest u)
 
 #print axioms lower_total
 #print axioms Searches.runs
-#print axioms SearchTasks.duties
+#print axioms SearchTasks.remaining
 #print axioms cost_from_seek
 end Alias29.U2752.Signer.Scan.VisitData

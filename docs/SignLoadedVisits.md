@@ -38,11 +38,20 @@ the three searches. The admission HASH adds one further block.
 The unit skip fee, allowance for setup and path from the first HT3
 parent to a correct tree return are still required. `SearchTasks`
 requires lower searches, agreement on reachable retries and enough
-credit on paths that actually reach the ring. The ordinary rows and
-first owner menu consume credit from those paths. At that point
-the owner loop has 722,181 offer slots. Its funded plan still has to
-supply the inter-offer search, agreement on owner retries and the
-continuation on a selected opening.
+credit on paths that actually reach the ring. The caller chooses where the continuation begins.
+
+| Owner cut | Height 4 | Height 5 | Height 6 |
+| --- | ---: | ---: | ---: |
+| First cold menu | 780,192 | 794,023 | 807,342 |
+| Next seek after the first pair | 780,242 | 794,073 | 807,392 |
+
+Both allowances include the ordinary ring rows. The second option
+includes two cold menus and at most one parent HASH. Its continuation
+gets the actual prefix cost, which can be below 99 blocks after the
+ring, and the state reached on the matching or nonmatching branch.
+Both cuts preserve all 722,181 offer slots. The funded plan still
+has to supply the search between offers, agreement on owner retries
+and continuation on a selected opening.
 
 The theorem compares block counts pointwise. It gives neither an
 unconditional total for signing nor a cycle or average bound.
