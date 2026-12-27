@@ -58,6 +58,21 @@ class ScheduleTest(unittest.TestCase):
                 self.table.write_text(contents)
                 self.assert_rejected('columns', '--missing', 'zero')
 
+    def test_malformed_csv_cannot_shift_or_hide_measurements(self):
+        for header, row in [('module,wall_s,cpu_s,peak_mib', 'Root,1,234,2,29000'),
+                            ('module,wall_s,cpu_s,peak_mib', 'Root,1,2,"3'),
+                            ('module,wall_s,cpu_s,peak_mib,source', 'Root,1,2,3')]:
+            with self.subTest(row=row):
+                self.table.write_text(f'{header}\n{row}\n')
+                self.assert_rejected('CSV')
+
+    def test_declared_extra_columns_and_quoted_commas(self):
+        self.table.write_text('# timings\nmodule,wall_s,cpu_s,peak_mib,source,extra\n'
+                              'Root,1234,2,29000,"host, one",\n')
+        report = json.loads(subprocess.check_output([*self.cmd, 'Root']))
+        self.assertEqual(report['rows_by_source'], {'host, one': 1})
+        self.assertFalse(report['fits_memory'])
+
     def test_missing_module_name(self):
         for row in ('1,2,3,  ', '1,2,3'):
             with self.subTest(row=row):

@@ -107,15 +107,23 @@ def nonnegative(value):
 
 def read_table(path):
     with open(path, newline='', encoding='utf-8') as f:
-        reader = csv.DictReader(line for line in f if not line.startswith('#'))
-        fields = reader.fieldnames or []
-        need = {'module', 'wall_s', 'cpu_s', 'peak_mib'}
-        if not need <= set(fields): sys.exit(f'{path}: needs columns {sorted(need)}')
-        if any(fields.count(key) > 1 for key in need | {'source'}):
-            sys.exit(f'{path}: duplicate timing columns')
-        rows = list(reader)
+        reader = csv.DictReader((line for line in f if not line.startswith('#')), strict=True)
+        try:
+            fields = reader.fieldnames or []
+            need = {'module', 'wall_s', 'cpu_s', 'peak_mib'}
+            if not need <= set(fields): sys.exit(f'{path}: needs columns {sorted(need)}')
+            if any(fields.count(key) > 1 for key in need | {'source'}):
+                sys.exit(f'{path}: duplicate timing columns')
+            rows = list(reader)
+        except csv.Error as exc:
+            sys.exit(f'{path}: invalid CSV: {exc}')
     out = {}
-    for r in rows:
+    for record, r in enumerate(rows, start=2):
+        # DictReader stores surplus fields under None and pads short records with None.
+        if None in r:
+            sys.exit(f'{path}: CSV record {record}: extra fields after {len(fields)} columns')
+        for key, value in r.items():
+            if value is None: sys.exit(f'{path}: CSV record {record}: missing field for {key}')
         m = (r['module'] or '').strip()
         if not m: sys.exit(f'{path}: missing module name')
         if m in out: sys.exit(f'{path}: duplicate row for {m}')
