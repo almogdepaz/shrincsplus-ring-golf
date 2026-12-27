@@ -18813,6 +18813,8 @@ globs = [
   "VerifierLayerReply",
   "VerifierLayerRows",
   "VerifierLayerWire",
+  "VerifierLoadedGuard2752",
+  "VerifierLoadedWords",
   "VerifierOrder2752",
   "VerifierOrderDraw",
   "VerifierOrderPair",
