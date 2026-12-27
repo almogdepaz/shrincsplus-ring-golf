@@ -4931,6 +4931,7 @@ globs = [
   "Uniform2752MaskLayout",
   "Uniform2752MaskRows",
   "Uniform2752MaskScan",
+  "Uniform2752MaskUpperWitness",
   "Uniform2752MixedHorizon",
   "Uniform2752MomentOffset",
   "Uniform2752MomentOffsetAdd",

@@ -27,7 +27,8 @@ predicates, proves §3's `keep` and §5's assembly, and leaves §4 open as named
 NAMED INPUTS:
 * `Layout`: the blocks and the disjointness (`apart` in a row; owner blocks outside every upper
   `F`). This is the header and packet-field argument of §3.
-* `Witness`: the zero-witness predicates of §2 (genuine sign executions; the physical bit).
+* `Witness`: the zero-witness predicates (UpperLaw §4.1's W* on the upper rows, built in
+  `Uniform2752MaskUpperWitness`; the owner's physical bit).
 * `Bounds`: one `Local` per row, sk, address and old table: §4's FreshRetry row, the new `fail`
   field B → short ∨ stops, and `pr short ≤ loss ℓ`. The note leaves all three open.
 -/
@@ -113,8 +114,13 @@ structure Layout (D : Finset Query) where
   up_leaf_suffix : ∀ p s j, suffix.block s j ∈ leaf.F p
   up_leaf : ∀ p b j, branch.block b j ∈ leaf.F p
 
-/-- NAMED INPUT. §2's zero witnesses: for an upper row, "a successful sign on this table has a
-completed zero at the call"; for the leaf, the physical bit sₚ = 0. -/
+/-- NAMED INPUT. The zero witnesses, any predicates. The intended ones are UpperLaw §4.1's W*
+(`Uniform2752MaskUpperWitness.wstar`): for top, suffix and branch, "the tree is enabled and some
+completed zero of that tree in a successful sign has the same endpoint data e and the entire block
+J(i) equal to the current block" (a fixed range of zeros; constant on F(i), eq. (3), so the
+existential in `field` collapses to it); for an owner, "the isolated zero-base routine at tₚ on the
+normalized block has no finite first exit with return one" (the physical bit, nontermination
+included). -/
 structure Witness (D : Finset Query) where
   top : Fin 412 → (D → Ans) → Prop
   suffix : Tail → (D → Ans) → Prop
