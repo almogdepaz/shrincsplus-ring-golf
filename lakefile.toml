@@ -4894,6 +4894,7 @@ globs = [
   "Uniform2752PairedLowCost",
   "Uniform2752PairedLowEntries",
   "Uniform2752PairedLowFree",
+  "Uniform2752PhysicalFour",
   "Uniform2752PlanGroups",
   "Uniform2752PlanPaths",
   "Uniform2752PriceTables",
