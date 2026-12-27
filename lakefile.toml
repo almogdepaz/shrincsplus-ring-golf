@@ -3083,6 +3083,7 @@ globs = [
   "SignOwnerFunded",
   "SignOwnerHead",
   "SignOwnerInnerRows",
+  "SignOwnerLastVisit",
   "SignOwnerMenuStorage",
   "SignOwnerNeighbors",
   "SignOwnerNextSeek",

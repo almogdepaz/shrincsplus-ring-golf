@@ -43,3 +43,16 @@ below the packet, between the packet and frame heap, and beyond the
 active allocation. If the allocation ends by 0xff6000, `Last.frame`
 preserves the whole visit projection, including both bitmaps, all count
 tables, the saved path, retry words, decoded fields and the high payload.
+
+## Joining the pending visit
+
+`SignOwnerLastVisit` combines the final child and root scan with the
+pending visit. `Transfer.of_last` proves the allocation bound used by
+the memory frame from the child layout and available record space.
+`VisitData.OwnerLoop.last_visit` carries the same visit context and
+hash function through the internal insertions and all remaining offers.
+The allowance is the output capacity plus the incoming offer count.
+The existing `End` condition records either the actual retry continuation
+or an accepted pair with the callback answer and child references.
+The caller still supplies the live visit, the link for its height and
+the final child's input state.
