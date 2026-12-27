@@ -18,25 +18,29 @@ variable {z : Counts} {n i j : Nat}
 open Keygen.RootPackets (Pair Nodes)
 open TopHash
 
-theorem reply (code : Matched.Blocks im b) (pc : s.pc = loc b 240) (pair : PairReady s)
-    (v : AtTwo s ra z n) (a : BitVec 256) :
+theorem reply_table {i m : Nat} (code : Matched.Blocks im b) (pc : s.pc = loc b 240) (pair : PairReady s)
+    (h : Matched.Table s i m) (bound : i ≤ 7183) (a : BitVec 256) :
     ∃ t k, Steps im (writeHash (pairState s (loc b 206)) a) k (k+18) t ∧
-      k ≤ 50318 ∧ Matched.Inserted b s t a z.k 524288 := by
+      k ≤ 50318 ∧ Matched.Inserted b s t a i m := by
   have here : s.pc = loc b 206 + 136 := by rw [pc,loc,loc,BitVec.add_assoc]; rfl
-  have h := (table v).1
   obtain ⟨parse,atStore,parsed⟩ := pair.reply code.hash here a
   obtain ⟨space,pos,md⟩ := h.space.move parsed.toFrame
   have stores := space.steps code.hash atStore
   let r := stored (pairResult s (loc b 206) a) (loc b 206)
-  have f : Matched.Fresh s r a z.k 524288 :=
+  have f : Matched.Fresh s r a i m :=
     Matched.fresh h ⟨_,parsed,pos,parsed.entry space h.fit (md.trans h.modEq) _⟩
   have scan : r.pc = loc b 283 := by
     change loc b 206 + 308 = _
     rw [loc,loc,BitVec.add_assoc]; rfl
   obtain ⟨u,k,twins,le,done⟩ := f.layout.run code.twins scan
-  have := z.left
   exact ⟨u,29+k,((parse.trans stores).trans twins).of_eq rfl
     (by omega),by omega,Matched.insert h f done⟩
+
+theorem reply (code : Matched.Blocks im b) (pc : s.pc = loc b 240) (pair : PairReady s)
+    (v : AtTwo s ra z n) (a : BitVec 256) :
+    ∃ t k, Steps im (writeHash (pairState s (loc b 206)) a) k (k+18) t ∧
+      k ≤ 50318 ∧ Matched.Inserted b s t a z.k 524288 :=
+  reply_table code pc pair (table v).1 z.left a
 
 def budget (r : Nat) := 113175002102 + 26 + 2147530*r
 
@@ -88,18 +92,18 @@ theorem finish (code : Matched.Blocks im b) (ret : TopCall.Code im b)
   exact ⟨tree,sim.conseq (last_limit z v.size) (fun _ _ _ p _ =>
     ⟨p.pc,p.status,p.nodes,p.blocks.trans (Nat.le_add_right 7183 _),p.calls,p.price⟩)⟩
 
-theorem request (code : Matched.Blocks im b) (pc : s.pc = loc b 240)
-    (v : AtTwo s ra z n) (pair : PairReady s) (room : z.k < 7183) (limit : Nat)
-    (next : ∀ (a : BitVec 256) t, Matched.Inserted b s t a z.k 524288 →
-      Run im t ra limit (7183+(7183-(z.k+1)))) :
-    Run im s ra (14+(50318+limit)) (7183+(7183-z.k)) := by
+theorem request_table {i m : Nat} (code : Matched.Blocks im b) (pc : s.pc = loc b 240)
+    (h : Matched.Table s i m) (pair : PairReady s) (bound : i ≤ 7183) (limit cap : Nat)
+    (next : ∀ (a : BitVec 256) t, Matched.Inserted b s t a i m →
+      Run im t ra limit cap) :
+    Run im s ra (14+(50318+limit)) (1+cap) := by
   have here : s.pc = loc b 206 + 136 := by rw [pc,loc,loc,BitVec.add_assoc]; rfl
   have call := pair.call code.hash here
-  let post := fun t x (c : ExecCost) => ∃ k d, Ended ra (7183+(7183-(z.k+1))) t x d ∧
+  let post := fun t x (c : ExecCost) => ∃ k d, Ended ra cap t x d ∧
     c = (ExecCost.mk k (k+18) 0 0).add d
   have rest (a : BitVec 256) : ∃ tree : OracleComp HashSpec (Option Pair),
       SimRun im (writeHash (pairState s (loc b 206)) a) tree (50318+limit) post := by
-    obtain ⟨t,k,st,le,ins⟩ := reply code pc pair v a
+    obtain ⟨t,k,st,le,ins⟩ := reply_table code pc pair h bound a
     obtain ⟨tree,sim⟩ := next a t ins
     refine ⟨tree,(SimRun.steps_then st sim).conseq (Nat.add_le_add_right le _) ?_⟩
     rintro _ _ _ ⟨d,p,_,rfl⟩ _
@@ -113,6 +117,15 @@ theorem request (code : Matched.Blocks im b) (pc : s.pc = loc b 240)
   have := p.calls
   have := p.price
   refine ⟨p.pc,p.status,p.nodes,?_,?_,?_⟩ <;> simp only [ExecCost.add] <;> omega
+
+theorem request (code : Matched.Blocks im b) (pc : s.pc = loc b 240)
+    (v : AtTwo s ra z n) (pair : PairReady s) (room : z.k < 7183) (limit : Nat)
+    (next : ∀ (a : BitVec 256) t, Matched.Inserted b s t a z.k 524288 →
+      Run im t ra limit (7183+(7183-(z.k+1)))) :
+    Run im s ra (14+(50318+limit)) (7183+(7183-z.k)) := by
+  have eq : 7183+(7183-z.k) = 1 + (7183+(7183-(z.k+1))) := by omega
+  rw [eq]
+  exact request_table code pc (table v).1 pair z.left limit _ next
 
 theorem loop (code : Matched.Blocks im b) (ret : TopCall.Code im b)
     (pc : s.pc = loc b 141) (v : AtTwo s ra z n) (a : Ready s) (fuel : Nat)
@@ -139,6 +152,8 @@ theorem loop (code : Matched.Blocks im b) (ret : TopCall.Code im b)
     obtain ⟨next,live,data,mark⟩ := inserted two ready room out
     exact ih _ pos next live data (by unfold rank; change 2984-step q + (7183-(z.k+1)) ≤ _; omega)
 
+#print axioms reply_table
+#print axioms request_table
 #print axioms reply
 #print axioms finish
 #print axioms request
