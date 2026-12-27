@@ -34,12 +34,30 @@ structure InsertKeep (s u : MachineState) : Prop where
   mem : ∀ q : Word, 0x80000 ≤ q.toNat → q.toNat < 0xb2010 →
     q ≠ addr 513 → q ≠ addr 256 → q ≠ addr 256 + 24 → u.getMem q = s.getMem q
 
+/-- The live cursor after the first successful return is needed
+when an ancestor asks for another result. The low half of the
+STEP/CUR doubleword survives the write to its high half. -/
+structure SavedDraw (u : MachineState) : Prop where
+  step : word u (addr 256) 24 = 1
+  cursor : word u (addr 256) 28 = 0x4bbb70
+  right : word u (addr 513) 0 = 0x4bbcb8
+
+theorem SavedDraw.move (d : SavedDraw u)
+    (keep : ∀ q ∈ [addr 256+24,addr 513], v.getMem q = u.getMem q) : SavedDraw v := by
+  refine ⟨?_,?_,?_⟩
+  · change (extractWord32 (v.getMem (addr 256+24)) 0).zeroExtend 64 = _
+    rw [keep _ (by decide)]; exact d.step
+  · change (extractWord32 (v.getMem (addr 256+24)) 1).zeroExtend 64 = _
+    rw [keep _ (by decide)]; exact d.cursor
+  · rw [← first_eq,first,keep _ (by decide)]; exact d.right
+
 private structure BeforeInsert (s t : MachineState) : Prop where
   stack : t.getReg .x2 = s.getReg .x2
   tree : t.getMem 0x2008 = s.getMem 0x2008
   regs : ∀ r ∈ FirstEntry.persistent, t.getReg r = s.getReg r
   mem : ∀ q : Word, 0x80000 ≤ q.toNat → q.toNat < 0xb2010 →
     q ≠ addr 513 → q ≠ addr 256 + 24 → t.getMem q = s.getMem q
+  step : word t (addr 256) 24 = 1
 
 private theorem BeforeInsert.pair (a : BeforeInsert s t) : PairKept s t := by
   refine ⟨a.regs,fun q lo hi => a.mem q (by omega) (by omega) ?_ ?_⟩ <;>
@@ -105,7 +123,7 @@ private theorem draw_frame (r : Loaded m h seed ra sp s) :
   rw [sib,first_eq,word,back _ (by decide) (by decide) (by decide)] at cursor
   rw [st] at step side
   refine ⟨v,_,LeafAll.join path (LeafAll.steps (run.trans next)),by omega,dest,
-    ⟨frame.trans parent,?_,draw.trans node,other.trans sib,step,side,cursor,?_,?_,?_,?_,?_⟩,?_,?_,?_,?_⟩
+    ⟨frame.trans parent,?_,draw.trans node,other.trans sib,step,side,cursor,?_,?_,?_,?_,?_⟩,?_,?_,?_,?_,?_⟩
   · exact (kept.regs _ (by decide)).trans ((out.regs _ (by decide)).trans mode)
   · rw [← first_eq,first,same,old,e.keep _ (by decide) (by decide)]
     have q := tip.start
@@ -131,12 +149,15 @@ private theorem draw_frame (r : Loaded m h seed ra sp s) :
         ((entry.kept _ (by decide)).trans ((parsed.regs _ (by decide)).trans (tip.kept.regs _ (by decide)))))
   · intro p lo hi right _
     exact (same p).trans (back p right (by omega) (.inl (by omega)))
+  · rw [word,same,back _ (by decide) (by decide) (by decide)]
+    exact par.step
 
 /-- The pair run has a fixed length. Keep all words except its cursor
 write through the first successful comparison. -/
 private theorem pair_frame (d : RightDraw s v) (pc : v.pc = loc (seek m) 24)
     (start : word s (addr 512) 0 = 0x4bbb50) (prior : BeforeInsert s v) :
-    ∃ w, Steps m.image v 19 19 w ∧ FirstPair m s w ∧ BeforeInsert s w := by
+    ∃ w, Steps m.image v 19 19 w ∧ FirstPair m s w ∧ BeforeInsert s w ∧
+      word w (addr 513) 0 = 0x4bbcb8 := by
   have c : CodeAt m.image (seek m) TopSeek.code := by
     cases m with
     | keygen => exact TopSeek.keygen
@@ -169,14 +190,20 @@ private theorem pair_frame (d : RightDraw s v) (pc : v.pc = loc (seek m) 24)
   obtain ⟨w,test,dest,write,left,right⟩ := found c here
     (by rw [frame]; unfold Span; decide) (n := 0) (fun i hi => by omega) more same
   rw [side,r.side,d.side,p,draw,pos] at left right
-  refine ⟨w,(row.trans read).trans test,⟨dest,write.frame.trans frame,?_,left,right,?_,?_⟩,?_,?_,?_,?_⟩
+  have saved := write.stored
+  rw [stateAddr,frame,p] at saved
+  have step : word w (addr 256) 24 = 1 := by
+    change (extractWord32 (w.getMem (addr 256+24)) 0).zeroExtend 64 = _
+    rw [saved,(WordMem.extractWord32_replaceWord32_other _ _).2,MachineState.getMem,keep.mem,r.mem]
+    exact prior.step
+  have cur : word w (addr 256) 28 = 0x4bbb70 := by
+    change (extractWord32 (w.getMem (addr 256+24)) 1).zeroExtend 64 = _
+    rw [saved,(WordMem.extractWord32_replaceWord32_same _ _).2]; rfl
+  refine ⟨w,(row.trans read).trans test,⟨dest,write.frame.trans frame,?_,left,right,?_,?_⟩,
+    ⟨?_,?_,?_,?_,?_⟩,?_⟩
   · exact (write.regs _ (by decide)).trans ((keep.regs _ (by decide)).trans
       ((r.regs _ (by decide)).trans d.mode))
-  · have saved := write.stored
-    rw [stateAddr,frame,p] at saved
-    change (extractWord32 (w.getMem (addr 256 + 24)) 1).zeroExtend 64 = 0x4bbb70
-    rw [saved,(WordMem.extractWord32_replaceWord32_same _ _).2]
-    rfl
+  · exact cur
   · intro q hq
     rw [write.keep q (by rw [stateAddr,frame]; rintro rfl; exact absurd hq (by decide)),
       MachineState.getMem,keep.mem,r.mem]
@@ -193,6 +220,9 @@ private theorem pair_frame (d : RightDraw s v) (pc : v.pc = loc (seek m) 24)
   · intro q lo hi right ne
     rw [write.keep q (by rw [stateAddr,frame]; exact ne),MachineState.getMem,keep.mem,r.mem]
     exact prior.mem q lo hi right ne
+  · exact step
+  · rw [word,write.keep _ (by rw [stateAddr,frame]; decide),MachineState.getMem,keep.mem,r.mem]
+    exact d.start
 
 private theorem installed (r : Loaded m h seed ra sp s) :
     word s (addr 256) 0 = 0x48f450 ∧ word s (addr 256) 20 = addr 128 := by
@@ -212,9 +242,9 @@ private theorem installed (r : Loaded m h seed ra sp s) :
     (rd 20 (by decide) (by decide)).trans (congrArg (BitVec.zeroExtend 64) data.parent)⟩
 
 private theorem after_insert (r : Loaded m h seed ra sp s) (pair : FirstPair m s t)
-    (prior : BeforeInsert s t) (table : Matched.Table t 0 1)
+    (prior : BeforeInsert s t) (draw : SavedDraw t) (table : Matched.Table t 0 1)
     (out : Matched.Inserted (LeafAll.caller m) t u (parentAnswer h t) 0 1) :
-    InsertFrame s u ∧ InsertKeep s u := by
+    InsertFrame s u ∧ InsertKeep s u ∧ SavedDraw u := by
   obtain ⟨initial,parent⟩ := installed r
   have start : TopHash.start t = 0x48f450 := by
     rw [TopHash.start,pair.frame,prior.mem _ (by decide) (by decide) (by decide) (by decide)]
@@ -242,7 +272,7 @@ private theorem after_insert (r : Loaded m h seed ra sp s) (pair : FirstPair m s
   have keep (p : Word) (lo : 0x94000 ≤ p.toNat) (hi : p.toNat < 0x96080)
       (ne : p ≠ addr 256) (cur : p ≠ addr 256 + 24) : u.getMem p = s.getMem p :=
     all.mem p (by omega) (by omega) (by rintro rfl; exact absurd hi (by decide)) ne cur
-  refine ⟨⟨frame,(out.regs _ (by decide)).trans pair.mode,?_,?_,keep,?_⟩,all⟩
+  refine ⟨⟨frame,(out.regs _ (by decide)).trans pair.mode,?_,?_,keep,?_⟩,all,draw.move ?_⟩
   · rw [field,frame,word,keep _ (by decide) (by decide) (by decide) (by decide)]
     exact parent
   · have st := out.startEq.trans start
@@ -252,23 +282,33 @@ private theorem after_insert (r : Loaded m h seed ra sp s) (pair : FirstPair m s
     refine Eq.trans ?_ (prior.regs reg hr)
     simp only [FirstEntry.persistent,List.mem_cons,List.not_mem_nil,or_false] at hr
     rcases hr with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> exact out.regs _ (by decide)
+  · intro p hp
+    simp only [List.mem_cons,List.not_mem_nil,or_false] at hp
+    rcases hp with rfl|rfl <;> exact safe _ (by decide) (by decide) (.inr (by decide))
 
 /-- Carry the larger memory interval through the right tip and
 its first successful pair insertion. -/
-theorem Loaded.first_insert_keep (r : Loaded m h seed ra sp s) :
+theorem Loaded.first_insert_saved (r : Loaded m h seed ra sp s) :
     ∃ u k, Runs m h s u (148+k) (442+k) 2 ∧ k ≤ 22 ∧
-      FirstInsertion m h s u ∧ InsertFrame s u ∧ InsertKeep s u := by
+      FirstInsertion m h s u ∧ InsertFrame s u ∧ InsertKeep s u ∧ SavedDraw u := by
   obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,parent⟩ := r.trace
   obtain ⟨v,i,path,hi,pc,d,a⟩ := draw_frame r
-  obtain ⟨t,steps,pair,b⟩ := pair_frame d pc parent.start a
+  obtain ⟨t,steps,pair,b,right⟩ := pair_frame d pc parent.start a
   have front : Runs m h s t (105+i) (252+i) 1 :=
     LeafAll.price_eq (LeafAll.join path (LeafAll.steps steps)) (by omega) (by omega) rfl
   obtain ⟨ports,space,room⟩ := pair.ready r b.pair
   obtain ⟨u,j,tail,hj,here,inserted⟩ := pair.insert ports space h
   refine ⟨u,i+j,LeafAll.price_eq (LeafAll.join front tail) (by omega) (by omega) rfl,
-    by omega,⟨here,⟨t,i,j,front,hi,pair,tail,hj,inserted⟩,?_⟩,after_insert r pair b space inserted⟩
+    by omega,⟨here,⟨t,i,j,front,hi,pair,tail,hj,inserted⟩,?_⟩,
+    after_insert r pair b ⟨b.step,pair.cursor,right⟩ space inserted⟩
   intro q bank
   exact (pair.marks inserted room q bank).trans (pair.keep q (le_trans (by decide) bank.1))
+
+theorem Loaded.first_insert_keep (r : Loaded m h seed ra sp s) :
+    ∃ u k, Runs m h s u (148+k) (442+k) 2 ∧ k ≤ 22 ∧
+      FirstInsertion m h s u ∧ InsertFrame s u ∧ InsertKeep s u := by
+  obtain ⟨u,k,path,hk,i,f,b,_⟩ := r.first_insert_saved
+  exact ⟨u,k,path,hk,i,f,b⟩
 
 /-- Recover the frame for the same witness as the first insertion.
 The costs include the right tip and the first matched pair. -/
@@ -278,6 +318,8 @@ theorem Loaded.first_insert_frame (r : Loaded m h seed ra sp s) :
   obtain ⟨u,k,path,hk,r,f,_⟩ := r.first_insert_keep
   exact ⟨u,k,path,hk,r,f⟩
 
+#print axioms SavedDraw.move
+#print axioms Loaded.first_insert_saved
 #print axioms Loaded.first_insert_keep
 #print axioms Loaded.first_insert_frame
 end Alias29.U2752.HT3.Launch
