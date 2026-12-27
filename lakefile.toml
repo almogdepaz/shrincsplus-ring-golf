@@ -4889,6 +4889,7 @@ globs = [
   "Uniform2752MachineTransferGame",
   "Uniform2752MarksCovers",
   "Uniform2752MaskAverage",
+  "Uniform2752MaskLayout",
   "Uniform2752MaskRows",
   "Uniform2752MaskScan",
   "Uniform2752MixedHorizon",
