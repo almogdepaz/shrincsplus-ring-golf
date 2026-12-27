@@ -3218,6 +3218,7 @@ globs = [
   "SignRouteTipFirst",
   "SignRouteTipReduce",
   "SignRouteTipSaved",
+  "SignRouteTipSibling",
   "SignRouteTipSlot",
   "SignRouteTree",
   "SignRouteWaiting",
