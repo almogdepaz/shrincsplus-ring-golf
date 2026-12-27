@@ -238,13 +238,30 @@ private theorem below_heap (port : TopCall.Ports b s t) (e : First p t v) {a : B
     ((out.mem q (by omega)).trans ((e.heap.outside q (.inl lo)).trans (port.frame q ?_ ?_)))
   all_goals rintro rfl; exact absurd hq (by decide)
 
-theorem exact_run_ranges (c : TopCall.Code im b) (pc : s.pc = b + 0x10)
+private theorem tree_index (port : TopCall.Ports b s t) (e : First p t v) {a : BitVec 256}
+    (h : TopHash.Saved v u a 0 0 1) : u.getMem 0x2008 = s.getMem 0xb2008 ∧
+      u.getMem 0xb2008 = s.getMem 0xb2008 := by
+  obtain ⟨w, out, slot, entry⟩ := h
+  have dst : TopHash.slot w = 0x4bbb50 :=
+    slot.trans ((fields e).2.2.trans (by decide +kernel))
+  constructor
+  · exact (entry.mem _ (.inl (by rw [dst]; decide))).trans
+      (out.tree.trans ((e.heap.outside _ (.inl (by decide))).trans port.packet))
+  · exact (entry.mem _ (.inl (by rw [dst]; decide))).trans
+      ((out.mem _ (.inr (by decide))).trans ((e.heap.outside _ (.inr (by decide))).trans
+        (port.frame _ (by decide) (by decide))))
+
+/-- The packet keeps the tree word that setup read from the caller's
+saved index. This location lies between the two preserved ranges. -/
+theorem exact_run_index (c : TopCall.Code im b) (pc : s.pc = b + 0x10)
     (tip : CodeAt im p TopHash.code)
     (init : ∀ {t : MachineState}, t.pc = b + 0x34 →
       ∃ v k z, Steps im t k z v ∧ k ≤ z ∧ z ≤ 61078 ∧ First p t v) :
     ∃ i j, i ≤ 61149 ∧ j ≤ 61296 ∧
       SimRun im s (hQuery (TopHash.packet (words s))) i
-        (fun u a cost => (u.pc = p+308 ∧ Stored s u a ∧ AboveRecord s u ∧ BelowHeap s u) ∧ cost = ⟨i,j,1,1⟩) := by
+        (fun u a cost => (u.pc = p+308 ∧ Stored s u a ∧ AboveRecord s u ∧ BelowHeap s u ∧
+          u.getMem 0x2008 = s.getMem 0xb2008 ∧ u.getMem 0xb2008 = s.getMem 0xb2008) ∧
+          cost = ⟨i,j,1,1⟩) := by
   obtain ⟨t, setup, port⟩ := c.ports pc
   obtain ⟨v, k, z, run, kz, bound, e⟩ := init port.pc
   obtain ⟨space, md, nonce, _⟩ := data e
@@ -254,7 +271,19 @@ theorem exact_run_ranges (c : TopCall.Code im b) (pc : s.pc = b + 0x10)
     (SimRun.steps_then (setup.trans run) h).conseq le_rfl ?_⟩
   rintro u a cost ⟨_, ⟨here, saved, rfl⟩, _, rfl⟩ _
   exact ⟨⟨here,stored port e saved,above_record port e saved,
-    below_heap port e saved⟩,rfl⟩
+    below_heap port e saved,tree_index port e saved⟩,rfl⟩
+
+theorem exact_run_ranges (c : TopCall.Code im b) (pc : s.pc = b + 0x10)
+    (tip : CodeAt im p TopHash.code)
+    (init : ∀ {t : MachineState}, t.pc = b + 0x34 →
+      ∃ v k z, Steps im t k z v ∧ k ≤ z ∧ z ≤ 61078 ∧ First p t v) :
+    ∃ i j, i ≤ 61149 ∧ j ≤ 61296 ∧
+      SimRun im s (hQuery (TopHash.packet (words s))) i
+        (fun u a cost => (u.pc = p+308 ∧ Stored s u a ∧ AboveRecord s u ∧ BelowHeap s u) ∧ cost = ⟨i,j,1,1⟩) := by
+  obtain ⟨i,j,hi,hj,r⟩ := exact_run_index c pc tip init
+  refine ⟨i,j,hi,hj,r.conseq le_rfl ?_⟩
+  rintro u a cost ⟨⟨here,saved,above,below,_⟩,eq⟩ _
+  exact ⟨⟨here,saved,above,below⟩,eq⟩
 
 theorem exact_run_frame (c : TopCall.Code im b) (pc : s.pc = b + 0x10)
     (tip : CodeAt im p TopHash.code)
@@ -300,6 +329,7 @@ theorem signer (pc : s.pc = 0x5818) :
       (result 0x5c74 s) :=
   run TopCall.signer pc TopHash.signer Frames.signer_firstTip
 
+#print axioms exact_run_index
 #print axioms keygen
 #print axioms signer
 
