@@ -3476,6 +3476,7 @@ globs = [
   "SignStoreVisit",
   "SignTailNonce",
   "SignTailSlots",
+  "SignTopDigest",
   "SignTopReadback",
   "SignTopTokens",
   "SignTreeLink2752",
