@@ -44,7 +44,9 @@ theorem ready_state (hs : Inv o base p st n x s) :
   all_goals rw [ready_mem hs]
   exacts [hs.tree, hs.pad4, hs.pad5, hs.pad6, hs.pad7]
 
-theorem prepare (hc : CodeAt im base code) (hs : Inv o base p st (n+1) x s)
+namespace Inline
+
+theorem prepare (hc : CodeAt im base (code.take 39)) (hs : Inv o base p st (n+1) x s)
     (bound : st + (n+1) < 128) :
     Steps im s 6 6 (ready s base) ∧ fetch im (ready s base) = some (.base .ECALL) ∧
     hashArgumentsValid (ready s base) = true ∧ hashInput (ready s base) = p.query st x := by
@@ -90,7 +92,7 @@ private theorem written (hs : Stable o p st n s) (a : BitVec 256) :
   all_goals rw [keep _ (by decide)]
   exacts [hs.tree, hs.pad4, hs.pad5, hs.pad6, hs.pad7]
 
-theorem reduce (hc : CodeAt im base code) (pc : s.pc = base + 92#64)
+theorem reduce (hc : CodeAt im base (code.take 39)) (pc : s.pc = base + 92#64)
     (hs : Stable o p st (n+1) s) (hn : n+1 < 128) (a : BitVec 256) :
     ∃ t, Steps im (writeHash s a) 12 15 t ∧ Inv o base p (st+1) n (advance a) t := by
   let u := writeHash s a
@@ -135,6 +137,19 @@ theorem reduce (hc : CodeAt im base code) (pc : s.pc = base + 92#64)
   · change rv64_remu (u.getMem (u.getReg .x12 + 16#64)) (u.getReg .x29) >>> (7 : Nat) = _
     rw [radix, answer.2.2]
     exact (limbs a).2.2.symm
+
+end Inline
+
+theorem prepare (hc : CodeAt im base code) (hs : Inv o base p st (n+1) x s)
+    (bound : st + (n+1) < 128) :
+    Steps im s 6 6 (ready s base) ∧ fetch im (ready s base) = some (.base .ECALL) ∧
+    hashArgumentsValid (ready s base) = true ∧ hashInput (ready s base) = p.query st x :=
+  Inline.prepare (Inline.core hc) hs bound
+
+theorem reduce (hc : CodeAt im base code) (pc : s.pc = base + 92#64)
+    (hs : Stable o p st (n+1) s) (hn : n+1 < 128) (a : BitVec 256) :
+    ∃ t, Steps im (writeHash s a) 12 15 t ∧ Inv o base p (st+1) n (advance a) t :=
+  Inline.reduce (Inline.core hc) pc hs hn a
 
 #print axioms ready_mem
 #print axioms ready_state
