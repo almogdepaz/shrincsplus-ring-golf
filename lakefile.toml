@@ -5300,6 +5300,7 @@ globs = [
   "Uniform2752WalkGuardFoldDom",
   "Uniform2752WalkGuardHSum",
   "Uniform2752WalkGuardHTerm",
+  "Uniform2752WalkGuardInputLow",
   "Uniform2752WalkGuardInputSum",
   "Uniform2752WalkGuardInputTerm",
   "Uniform2752WalkGuardMass",
