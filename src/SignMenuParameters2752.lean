@@ -197,16 +197,19 @@ private theorem follow {q : Hash} {blocks n c : Nat}
 
 attribute [local irreducible] RingRows.price
 
-theorem to_seek_installed (q : Hash) (a : Parameters s) (pc : s.pc = 0x69cc)
+/-- Include the count tables and saved heap in the frame across the
+ring copy, the menu clear and owner tree initialization. -/
+theorem to_seek_storage (q : Hash) (a : Parameters s) (pc : s.pc = 0x69cc)
     (base : s.getReg .x2 = 0x18d0) {height : Height} (ht : s.getMem 4376 = height.value) :
     ∃ t, RingRows.Run q s t (RingRows.price height.value.toNat 44) ∧
-      Owner.Installed height t ∧ AtSeek height s t := by
+      Owner.Installed height t ∧ AtSeek height s t ∧
+      (∀ x, RingRows.Storage x → t.getMem x = s.getMem x) := by
   have lo : 4 ≤ height.value.toNat := by cases height <;> decide
   have hi : height.value.toNat ≤ 6 := by cases height <;> decide
   have pos : 0 < height.count := by cases height <;> decide
   have lim : height.count ≤ 64 := by cases height <;> decide
-  obtain ⟨u,r,d,fields,records⟩ :=
-    RingRows.to_menu_frame q pc base (congrArg BitVec.toNat ht) lo hi a.caps
+  obtain ⟨u,r,d,fields,records,storage⟩ :=
+    RingRows.to_menu_storage q pc base (congrArg BitVec.toNat ht) lo hi a.caps
   have count : (u.getReg .x26).toNat = height.count := by rw [d.owners]; cases height <;> rfl
   obtain ⟨v,e,p,b,m,f⟩ := Owner.clear d.pc pos lim count
   have atHeight : v.getMem 4376 = height.value :=
@@ -226,7 +229,7 @@ theorem to_seek_installed (q : Hash) (a : Parameters s) (pc : s.pc = 0x69cc)
       t.getMem x = s.getMem x := by
     refine (low _ (by omega) ?_).trans (fields x lx ux)
     rintro rfl; exact absurd ux (by decide)
-  refine ⟨t,follow r (e.trans w),inst,c,k,link,?_,?_,?_,retry,?_,?_,unchanged,?_⟩
+  refine ⟨t,follow r (e.trans w),inst,⟨c,k,link,?_,?_,?_,retry,?_,?_,unchanged,?_⟩,?_⟩
   · exact position.trans ((m _ (by unfold Owner.OutsideMenu; decide)).trans
       (fields _ (by decide) (by decide)))
   · exact a.keep (.of_retry retry) (unchanged _ (by decide) (by decide))
@@ -244,6 +247,20 @@ theorem to_seek_installed (q : Hash) (a : Parameters s) (pc : s.pc = 0x69cc)
     intro he
     rw [he,show (0x18f8 : Word).toNat = 0x18f8 from rfl] at bound
     omega
+  · intro x hx
+    refine (g x ?_ ?_).trans ((m x ?_).trans (storage _ hx))
+    · rintro rfl; exact absurd hx (by unfold RingRows.Storage; decide)
+    · refine ⟨?_,?_,?_⟩
+      · rintro rfl; exact absurd hx (by unfold RingRows.Storage; decide)
+      all_goals unfold RingRows.Storage at hx; omega
+    · unfold Owner.OutsideMenu; unfold RingRows.Storage at hx; omega
+
+theorem to_seek_installed (q : Hash) (a : Parameters s) (pc : s.pc = 0x69cc)
+    (base : s.getReg .x2 = 0x18d0) {height : Height} (ht : s.getMem 4376 = height.value) :
+    ∃ t, RingRows.Run q s t (RingRows.price height.value.toNat 44) ∧
+      Owner.Installed height t ∧ AtSeek height s t := by
+  obtain ⟨t,run,inst,atSeek,_⟩ := to_seek_storage q a pc base ht
+  exact ⟨t,run,inst,atSeek⟩
 
 theorem to_seek (q : Hash) (a : Parameters s) (pc : s.pc = 0x69cc)
     (base : s.getReg .x2 = 0x18d0) {height : Height} (ht : s.getMem 4376 = height.value) :
@@ -263,6 +280,7 @@ theorem seek_piece (q : Hash) (a : Parameters s) (pc : s.pc = 0x69cc)
 #print axioms Clear.other
 #print axioms Clear.price
 #print axioms AtSeek.menu_digit
+#print axioms to_seek_storage
 #print axioms to_seek
 #print axioms seek_piece
 end Stores.Menu
