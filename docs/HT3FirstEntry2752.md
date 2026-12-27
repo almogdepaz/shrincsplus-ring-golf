@@ -19,8 +19,9 @@ Frame 256 supplies the parent modulus 1.
 
 The run uses at most 61,149 instructions, 61,296 cycles and exactly
 one one-block query. For any reply, `Stored` reads back the 120 low bits
-and base-131 digit as the entry value, a zero label and a clear twin
-flag. Both the new record and the twin cursor point to `0x4bbb50`.
+and base-131 digit as the entry value, a zero nonce, a zero label and
+a clear twin flag. Both the new record and the twin cursor point to
+`0x4bbb50`. The tip store writes the nonce to the low half at offset 16.
 The stack register and saved return link survive. Establishing the
 contents of the input triple still requires the preceding leaf run.
 
@@ -41,5 +42,7 @@ extra work after insertion takes at most 29 ordinary cycles. From the
 original leaf return the limits are 61,178 instructions and 61,325
 cycles, with the same one query. The `Parent` postcondition preserves
 all memory from the twin entry except for END's word at 512 and the
-STEP/CUR word at 256. This is the first return to a parent. Costs of
-the remaining visits still need to be established.
+STEP/CUR word at 256. `Snapshot.last` and `Parent.last` track the
+address of the last installed frame, `0x9edc0` (frame 823), in x28 at
+insertion and after the empty scans. This is the first return to a
+parent. Costs of the remaining visits still need to be established.

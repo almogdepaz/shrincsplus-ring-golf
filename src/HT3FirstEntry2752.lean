@@ -109,6 +109,7 @@ private theorem request (port : TopCall.Ports b s t) (e : First p t v) :
 structure Snapshot (u : MachineState) : Prop where
   control : u.getReg .x3 = 0xb2000
   root : u.getReg .x6 = 0x92040
+  last : u.getReg .x28 = addr 823
   ports : TopHash.Ports u
   init : ∃ s v, Frames.Heap 823 s v ∧
     ∀ p : Word, 0x92040 ≤ p.toNat → p.toNat < 0x9ee00 → u.getMem p = v.getMem p
@@ -120,6 +121,7 @@ structure Stored (s u : MachineState) (a : BitVec 256) : Prop where
   cursor : u.getReg .x16 = 0x4bbb50
   value : (u.getMem 0x4bbb50).toNat + 2^64 * (u.getMem 0x4bbb58).toNat =
     a.toNat % 2^120 + (a.extractLsb' 128 64).toNat % 131 * 2^120
+  nonce : extractWord32 (u.getMem 0x4bbb60) 0 = 0
   label : (extractWord32 (u.getMem 0x4bbb68) 0).toNat = 0
   twin : extractWord32 (u.getMem 0x4bbb68) 1 = 0
   stack : u.getReg .x2 = s.getReg .x2
@@ -145,9 +147,10 @@ private theorem stored (port : TopCall.Ports b s t) (e : First p t v) {a : BitVe
     exact (TopSeek.word_eq_getWord32 (p := addr 512) (by decide) v 0).trans
       ((congrArg (BitVec.zeroExtend 64) zero.start).trans pos)
   have val := entry.value
+  have nonce := entry.left
   have lab := entry.label
   have twin := entry.twin
-  rw [dst] at val lab twin
+  rw [dst] at val nonce lab twin
   rw [Nat.mod_one] at lab
   have preserve (p : Word) (lo : 0x92040 ≤ p.toNat) (hi : p.toNat < 0x9ee00) :
       u.getMem p = v.getMem p :=
@@ -169,10 +172,11 @@ private theorem stored (port : TopCall.Ports b s t) (e : First p t v) {a : BitVe
   have snapshot : Snapshot u :=
     ⟨(retained _ (by decide)).trans ((e.kept _ (by decide)).trans port.control),
      (retained _ (by decide)).trans e.start,
+     (entry.kept _ (by decide)).trans ((out.regs _ (by decide)).trans e.last),
      ⟨(retained _ (by decide)).trans input.mode, (retained _ (by decide)).trans input.src,
       (retained _ (by decide)).trans input.bytes, (retained _ (by decide)).trans input.dst,
       (retained _ (by decide)).trans input.radix⟩, t,v,e.heap,preserve⟩
-  refine ⟨entry.out.trans dst, entry.scan.trans start, val, lab, twin, ?_, ?_, ?_, ?_, ?_,
+  refine ⟨entry.out.trans dst, entry.scan.trans start, val, nonce, lab, twin, ?_, ?_, ?_, ?_, ?_,
     ?_, ?_, ?_, ?_, ?_, snapshot⟩
   · exact (entry.kept _ (by decide)).trans ((out.regs _ (by decide)).trans
       ((e.kept _ (by decide)).trans (port.regs _ (by decide))))

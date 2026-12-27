@@ -35,6 +35,7 @@ private structure Draw (u v : MachineState) : Prop where
   side : v.getReg .x14 = 0
   flag : v.getReg .x26 = 0
   stack : v.getReg .x2 = u.getReg .x2
+  last : v.getReg .x28 = addr 823
   start : word v (addr 512) 0 = 0x4bbb50
   finish : (extractWord32 (v.getMem (addr 512)) 1).toNat = 0x4bbb70
   sibling : word v (addr 513) 0 = 0x4bbcb8
@@ -76,10 +77,11 @@ private theorem reload (ins : CodeAt im p TopTwins.code) (seekCode : CodeAt im b
   rw [sib, first_eq, other] at cursor
   rw [st] at step side'
   refine ⟨v,_,run.trans next,by omega,dest,frame.trans parent,?_,left.trans tp,right.trans sib,
-    cursor,step,side',?_,?_,?_,?_,?_,fun q ne => (same q).trans (keep q ne),?_⟩
+    cursor,step,side',?_,?_,?_,?_,?_,?_,fun q ne => (same q).trans (keep q ne),?_⟩
   · exact (kept.regs _ (by decide)).trans ((out.regs _ (by decide)).trans h.mode)
   · exact (kept.regs _ (by decide)).trans (flag.trans (no.1.trans h.flag))
   · exact (kept.regs _ (by decide)).trans (out.regs _ (by decide))
+  · exact (kept.regs _ (by decide)).trans ((out.regs _ (by decide)).trans h.snapshot.last)
   · rw [← first_eq, first, same, old]
     exact h.start
   · rw [same]; exact fin
@@ -96,6 +98,7 @@ structure Parent (u w : MachineState) : Prop where
   mode : w.getReg .x7 = 0
   flag : w.getReg .x26 = 0
   stack : w.getReg .x2 = u.getReg .x2
+  last : w.getReg .x28 = addr 823
   start : word w (addr 512) 0 = 0x4bbb50
   finish : (extractWord32 (w.getMem (addr 512)) 1).toNat = 0x4bbb70
   step : word w (addr 256) 24 = 1
@@ -130,7 +133,7 @@ private theorem empty (c : CodeAt im b code) (pc : v.pc = loc b 24) (d : Draw u 
     rfl
   have state := store.stored
   rw [stateAddr, frame, incWord, count] at state
-  refine ⟨_, (row.trans call).trans skip, dest, store.frame.trans frame, ?_, ?_, ?_, ?_,
+  refine ⟨_, (row.trans call).trans skip, dest, store.frame.trans frame, ?_, ?_, ?_, ?_, ?_,
     ?_, ?_, ?_, fun q a e => (mem q e).trans (d.mem q a),?_⟩
   · exact (store.regs _ (by decide)).trans ((keep.regs _ (by decide)).trans
       ((r.regs _ (by decide)).trans d.mode))
@@ -138,6 +141,8 @@ private theorem empty (c : CodeAt im b code) (pc : v.pc = loc b 24) (d : Draw u 
       ((r.regs _ (by decide)).trans d.flag))
   · exact (store.regs _ (by decide)).trans ((keep.regs _ (by decide)).trans
       ((r.regs _ (by decide)).trans d.stack))
+  · exact (store.regs _ (by decide)).trans ((keep.regs _ (by decide)).trans
+      ((r.regs _ (by decide)).trans d.last))
   · rw [word,mem _ (by decide)]; exact d.start
   · rw [mem _ (by decide)]; exact d.finish
   · change (extractWord32 (w.getMem (addr 256 + 24)) 0).zeroExtend 64 = 1
