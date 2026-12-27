@@ -176,4 +176,4 @@ jobs:
           if [ -n "$EXTERNAL" ]; then
             lake build $EXTERNAL
           fi
-          lake env python3 tools/build.py $TARGETS
+          lake env python3 tools/build.py --timings $TARGETS

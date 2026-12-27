@@ -18,6 +18,7 @@ class ParallelBuildTest(unittest.TestCase):
         self.src = self.root / "src"
         self.src.mkdir()
         self.cache = self.root / ".build"
+        self.summary = self.root / "summary.md"
         (self.root / "tools").mkdir()
         shutil.copyfile(Path(__file__).with_name("build.py"), self.root / "tools/build.py")
         for name in ("A", "B", "C"):
@@ -51,8 +52,48 @@ if "broken" in src.read_text():
     def build(self, *args):
         return subprocess.run(
             [sys.executable, "-B", "tools/build.py", "Root", *args], cwd=self.root,
-            env={**os.environ, "PATH": str(self.root), "LEAN_PATH": ""},
+            env={**os.environ, "PATH": str(self.root), "LEAN_PATH": "",
+                 "GITHUB_STEP_SUMMARY": str(self.summary)},
             text=True, capture_output=True, timeout=20)
+
+    def test_timings_cover_only_this_build(self):
+        self.summary.write_text("Earlier step output\n")
+        for name in ("D", "E"):
+            (self.src / f"{name}.lean").touch()
+        result = self.build("--timings", "D", "E")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = self.summary.read_text()
+        self.assertTrue(report.startswith("Earlier step output\n"))
+        self.assertIn("6 compiled, 0 cache hits", report)
+        self.assertRegex(report, r"wall time: \d+\.\d\d s")
+        if sys.platform == "linux":
+            self.assertRegex(report, r"peak child RSS: [1-9]\d* KiB")
+        rows = [json.loads(line) for line in (self.cache / "runs.jsonl").read_text().splitlines()]
+        ranked = sorted(rows, key=lambda row: (-row["seconds"], row["module"]))
+        self.assertEqual([line.strip() for line in report.splitlines() if line.startswith("    ")],
+                         [f"{row['seconds']:.2f} s  {row['module']}" for row in ranked[:5]])
+
+        self.summary.unlink()
+        result = self.build("--parallel", "--timings")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("0 compiled, 4 cache hits", result.stdout)
+        self.assertNotIn("Slowest", self.summary.read_text())
+        self.summary.unlink()
+        (self.src / "B.lean").write_text("changed")
+        result = self.build("--parallel", "--timings")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("2 compiled, 2 cache hits", self.summary.read_text())
+
+    def test_timings_require_a_successful_build(self):
+        result = self.build("--timings", "--plan")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--timings cannot be combined", result.stderr)
+        self.assertFalse(self.summary.exists())
+        (self.src / "C.lean").write_text("broken")
+        result = self.build("--timings")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("broken input", result.stderr)
+        self.assertFalse(self.summary.exists())
 
     def test_parallel_is_not_a_report_mode(self):
         for flag in ("--plan", "--check-imports", "--external-targets", "--source-size",
@@ -67,6 +108,7 @@ if "broken" in src.read_text():
         (self.root / "overlap").touch()
         result = self.build("--parallel")
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(self.summary.exists())
         log = self.cache / "runs.jsonl"
         modules = [json.loads(line)["module"] for line in log.read_text().splitlines()]
         self.assertCountEqual(modules, ["A", "B", "C", "Root"])
