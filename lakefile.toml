@@ -4533,6 +4533,8 @@ globs = [
   "Uniform2752VisitFromJudge",
   "Uniform2752Wide",
   "Uniform2752WindowBudget",
+  "Uniform2752WitnessMass",
+  "Uniform2752WitnessSlots",
   "Uniform2753Bridge",
   "Uniform2753Budget",
   "Uniform2753CarrierBridge",
