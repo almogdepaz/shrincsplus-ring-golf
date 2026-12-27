@@ -19,12 +19,30 @@ set_option exponentiation.threshold 25000
 variable {s t u y : MachineState} {input : ShrincsGolf.Input size .verify}
   {a : Accepted} {m r : Nat} {k : Fin 4} {sig : Wire.Sig2752 k}
 
+/-- The executable and wire proofs use the same product at every prefix. -/
+theorem stride_eq (i : Nat) : FixedLoop.stride i = FixedWire.stride i := rfl
+
+theorem dividend_eq (b : Bytes 2752) (i : Nat) :
+    FixedLoop.dividend b i = FixedWire.dividend b i := by
+  rw [FixedLoop.dividend, stride_eq, FixedWire.dividend]
+
+theorem outputs (d : FixedLoop.Done s t input m) : FixedWire.Outputs t input.2.2 := by
+  intro i
+  unfold FixedWire.value
+  rw [← stride_eq]
+  exact d.records i
+
+/-- Recognize a failed wire parse using the loop's actual last dividend. -/
+theorem invalid (k : Fin 4) (b : Bytes 2752) :
+    Wire.unpack k b = none ↔ FixedWire.pathProduct k ≤ FixedLoop.dividend b 143 := by
+  rw [dividend_eq, FixedWire.invalid]
+
 /-- Construct the path loop entry directly at the fixed loop exit. -/
 theorem ready (e : RingDigits.AtUnpack u s a) (d : FixedLoop.Done s t input m) :
     PathLoop.Entry t (Descriptors.profileIndex a) input.2.2 m ∧
       FixedWire.Outputs t input.2.2 := by
   obtain ⟨pc,tables,buf,active,ptr,stored⟩ := d.path e
-  exact ⟨⟨pc,ptr,stored,tables,buf,active⟩,d.records⟩
+  exact ⟨⟨pc,ptr,stored,tables,buf,active⟩,outputs d⟩
 
 structure Records (s : MachineState) {k : Fin 4} (w : Wire.Sig2752 k) : Prop where
   fixed : FixedWire.Fields s w
@@ -171,6 +189,10 @@ theorem rejected (kg sg : Image) (input : ShrincsGolf.Input size .verify) (h : H
     rfl
   · exact ⟨219,by decide,Locate.rejected kg sg input h g⟩
 
+#print axioms stride_eq
+#print axioms dividend_eq
+#print axioms outputs
+#print axioms invalid
 #print axioms ready
 #print axioms records
 #print axioms path_price

@@ -12,6 +12,17 @@ arbitrary. The theorems are in `Alias29.U2752.Verifier.Unpack`.
 | Ring entry | 6496 | 61,021 | 96,016 | 1 |
 | Residual rejection | 6492 | 61,024 | 96,019 | 1 |
 
+## Joining the two loops
+
+`stride_eq` and `dividend_eq` identify the products and dividends of
+`FixedLoop` and `FixedWire` for every prefix length. `outputs` turns
+the machine records into the wire records slot by slot. `invalid`
+expresses parse failure using the machine dividend after field 143.
+
+`ready` converts `FixedLoop.Done.path` and the prior `RingDigits.AtUnpack`
+witness into `PathLoop.Entry` and `FixedWire.Outputs` at the same PC.
+Both execution paths use that entry.
+
 ## Limits and readback
 
 `ready` uses the [fixed loop](VerifierFixed2752.md) to establish all
