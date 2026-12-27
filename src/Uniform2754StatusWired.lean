@@ -205,6 +205,35 @@ theorem wired_ok (c : Common images2752.sizes) (ss : Place → Spec images2752.s
 
 #print axioms wired_ok
 
+/-! ## The oracle is the note's Hₑ -/
+
+/-- Filling a superset `V` of the variable set `AM` changes nothing if the filler agrees with
+the exterior on `V \ AM`. -/
+theorem rebase_super (ext val : Hash) (AM V : Query → Prop) (hsub : ∀ q, AM q → V q)
+    (hval : ∀ q, V q → ¬ AM q → val q = ext q) : rebase ext V val = rebase ext AM val := by
+  funext q
+  unfold rebase
+  by_cases ha : AM q
+  · rw [if_pos (hsub q ha), if_pos ha]
+  · by_cases hv : V q
+    · rw [if_pos hv, if_neg ha, hval q hv ha]
+    · rw [if_neg hv, if_neg ha]
+
+/-- §5.2: with the actual seed and message requests `AM k ⊆ SeedOrMsg` and `val` equal to the
+exterior on the other `SeedOrMsg` queries, the oracle of `valid_wired` is
+Hₑ(U,r,Y) = overlay (exterior with AM filled by `val`) U. -/
+theorem oracle_He {K : Type} (ext : K → Hash) (val : K → FibTab → Starts → DigTab → Hash)
+    (AM : K → Query → Prop) (hsub : ∀ k q, AM k q → SeedOrMsg q)
+    (hval : ∀ k i r H q, SeedOrMsg q → ¬ AM k q → val k i r H q = ext k q)
+    (k : K) (i : FibTab) (r : Starts) (H : DigTab) (U : Table) :
+    oracleAt (baseAt ext (fun _ => SeedOrMsg) val) k i r H U =
+      overlay (rebase (ext k) (AM k) (val k i r H)) U := by
+  unfold oracleAt baseAt
+  rw [rebase_super (ext k) (val k i r H) (AM k) SeedOrMsg (hsub k) (hval k i r H)]
+
+#print axioms rebase_super
+#print axioms oracle_He
+
 end StatusClasses
 end Services
 end Joint
