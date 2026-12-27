@@ -3728,6 +3728,7 @@ globs = [
   "Uniform2752ChargedNode",
   "Uniform2752ChildOffsets",
   "Uniform2752Clash",
+  "Uniform2752ComparisonBills",
   "Uniform2752CompressionBudgets",
   "Uniform2752CoverCovers",
   "Uniform2752CoverOtherLow",
