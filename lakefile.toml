@@ -4899,6 +4899,7 @@ globs = [
   "Uniform2752LocalFourCost",
   "Uniform2752LocalFourFee",
   "Uniform2752LocalFourLaw",
+  "Uniform2752LocalFourReprice",
   "Uniform2752LocalFourRow",
   "Uniform2752Loop",
   "Uniform2752Loop2752",
