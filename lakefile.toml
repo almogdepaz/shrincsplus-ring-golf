@@ -4929,6 +4929,7 @@ globs = [
   "Uniform2752QuietCell10_16Bank",
   "Uniform2752QuietCell7_16Bank",
   "Uniform2752QuietCell8_16Bank",
+  "Uniform2752QuietCell9_32Bank",
   "Uniform2752QuietCellBank",
   "Uniform2752QuietChoice",
   "Uniform2752QuietCnt3",
