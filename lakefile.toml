@@ -4417,6 +4417,7 @@ globs = [
   "Uniform2752QuietPairSum",
   "Uniform2752QuietParent",
   "Uniform2752QuietPinCap",
+  "Uniform2752QuietPush",
   "Uniform2752QuietReplace",
   "Uniform2752QuietRowBounds",
   "Uniform2752QuietSeg",
