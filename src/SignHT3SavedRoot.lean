@@ -15,6 +15,7 @@ open Alias29.Contest Alias29.SignRetry OracleComp
 open Uniform2752 Uniform2752.GiveUp
 open Uniform2752.Digest (Place)
 open Alias29.U2752.Top (Top2752)
+open Alias29.U2752.Retained (Kept)
 set_option autoImplicit false
 set_option maxRecDepth 9000
 set_option maxHeartbeats 1000000
@@ -50,6 +51,35 @@ theorem Roots.accepted (roots : Roots (Alias29.U2752.HT3.Root.chosen s i j) c)
 /-- From the root scan through the first admitted opening. In particular
 the source validity, startup tokens and copied heap all follow from the
 representation before the signer returns from the root routine. -/
+theorem Roots.from_root_kept {input : ShrincsGolf.Input images2752.sizes .sign}
+    (roots : Roots (Alias29.U2752.HT3.Root.chosen s i j) (S.chosen t.out))
+    (ready : Alias29.U2752.HT3.Root.Ready s 0x5808 0x1010 m n)
+    (first : TopCombine.First (TopBatch.prepared s) m n i j)
+    (space : Workspace (initialState images2752 .sign input) s)
+    (limit : r < 2^25)
+    (skip : ∀ l, l < r → Digest.select (TopTokens.mark (S.pair t.out)) []
+      (h (SaltWire.index (initialState images2752 .sign input) h l)) = none)
+    (hit : Digest.select (TopTokens.mark (S.pair t.out)) []
+      (h (SaltWire.index (initialState images2752 .sign input) h r)) = some p) :
+    let z := initialState images2752 .sign input
+    ∃ tree v k c, Accepted s tree 0x1010 m n i j ∧ Roots tree (S.chosen t.out) ∧
+      Admitted z tree v S t h (2^25 - (r+1)) 25 [] p ∧ Kept s v ∧
+      k ≤ successCost n i j + 61341 + 249*(r+1) ∧ c ≤ successCost n i j + 61713 + 378*(r+1) ∧
+      ∀ fuel, evalWithAnswerFn h (Riscv.execute image (fuel + k) s) =
+        (evalWithAnswerFn h (Riscv.execute image fuel v)).charge c (r+2) := by
+  have safe : Readable s i j := roots.selected.valid
+  obtain ⟨tree, run, out⟩ := accept TopBatch.signer_batch TopCall.signer ready first (aligned safe)
+  have next := Entry.selected (t := tree) out.pc (by rw [out.flag]; decide)
+  have d := out.chosen safe space
+  have data := roots.accepted out
+  have root : Kept s tree := Kept.of_frame fun x _ => by
+    rw [MachineState.getMem, out.mem]; rfl
+  obtain ⟨v, k, c, done, kept, hk, hc, exec⟩ := data.first_kept d.state d.frame limit skip hit
+  exact ⟨tree, v, k+(successCost n i j+1), successCost n i j+1+c,
+    out, data, done, root.trans kept, by omega, by omega, fun fuel => by
+      rw [← Nat.add_assoc, (run.trans next).execute, evalWithAnswerFn_map, exec, charge_charge,
+        Nat.zero_add]⟩
+
 theorem Roots.from_root {input : ShrincsGolf.Input images2752.sizes .sign}
     (roots : Roots (Alias29.U2752.HT3.Root.chosen s i j) (S.chosen t.out))
     (ready : Alias29.U2752.HT3.Root.Ready s 0x5808 0x1010 m n)
@@ -66,17 +96,11 @@ theorem Roots.from_root {input : ShrincsGolf.Input images2752.sizes .sign}
       k ≤ successCost n i j + 61341 + 249*(r+1) ∧ c ≤ successCost n i j + 61713 + 378*(r+1) ∧
       ∀ fuel, evalWithAnswerFn h (Riscv.execute image (fuel + k) s) =
         (evalWithAnswerFn h (Riscv.execute image fuel v)).charge c (r+2) := by
-  have safe : Readable s i j := roots.selected.valid
-  obtain ⟨tree, run, out⟩ := accept TopBatch.signer_batch TopCall.signer ready first (aligned safe)
-  have next := Entry.selected (t := tree) out.pc (by rw [out.flag]; decide)
-  have d := out.chosen safe space
-  have data := roots.accepted out
-  obtain ⟨v, k, c, done, hk, hc, exec⟩ := data.first d.state d.frame limit skip hit
-  exact ⟨tree, v, k+(successCost n i j+1), successCost n i j+1+c,
-    out, data, done, by omega, by omega, fun fuel => by
-      rw [← Nat.add_assoc, (run.trans next).execute, evalWithAnswerFn_map, exec, charge_charge,
-        Nat.zero_add]⟩
+  obtain ⟨tree, v, k, c, out, data, done, _, hk, hc, run⟩ :=
+    roots.from_root_kept ready first space limit skip hit
+  exact ⟨tree, v, k, c, out, data, done, hk, hc, run⟩
 
+#print axioms Roots.from_root_kept
 #print axioms Roots.accepted
 #print axioms Roots.from_root
 end Alias29.U2752.Signer.Scan.HT3.Opening

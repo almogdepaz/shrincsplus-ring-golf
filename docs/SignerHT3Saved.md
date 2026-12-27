@@ -57,3 +57,29 @@ a live scan with the cache projection and an arbitrary history.
 Constructing the input trees, finding an admissible digest, the HT2
 search and preservation across a failed paid visit are separate
 obligations.
+
+## Retained marks through the first opening
+
+[Roots.from_root_kept](../src/SignHT3SavedRoot.lean) additionally
+proves `Retained.Kept` from the root scan to PC `0x4d18` with the
+same inputs and costs. All 389,340 low pairs and corresponding
+32-bit high words agree. The copy, token split, table setup and
+paid path preserve both banks by their memory frames. On each
+skipped salt, `watched` tracks the banks alongside the saved
+projection. Every bank address lies outside the digest writes.
+`Roots.start_kept`, `Roots.admitted_kept` and `Roots.first_kept`
+provide the corresponding intermediate results. The original
+`Cache` and scan interfaces remain available.
+
+[Admitted.row](../src/SignHT3Keep.lean) identifies x11 and the
+word at `0x1100` with the selected `open3` index. Given a
+[retained range](LeafRetained.md) up to the root scan,
+`Admitted.marks` extends the execution witnesses through HT2 entry
+for all 945 steps on that row. This includes the initial and
+endpoint stores for each of the 22 chains.
+
+The earlier tree traversal must still supply the range at root
+entry. For the later [reveal](../src/LeafRetainedReveal.lean),
+`Admitted.for_reveal` requires the row word and just the 22
+eventually selected records to survive from HT2 entry to the
+reveal call. It makes no assumption about the digits at HT2 entry.

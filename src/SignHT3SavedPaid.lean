@@ -13,6 +13,7 @@ open Alias29.Contest Alias29.SignRetry OracleComp
 open Uniform2752 Uniform2752.GiveUp
 open Uniform2752.Digest (Place)
 open Alias29.U2752.Top (Top2752)
+open Alias29.U2752.Retained (Kept)
 set_option autoImplicit false
 set_option maxRecDepth 9000
 set_option maxHeartbeats 1000000
@@ -69,6 +70,31 @@ theorem Roots.paid (roots : Roots tree (S.chosen t.out))
   · exact (at2.out.keep x prior).trans (hit.keep x prior)
   · exact (output_keep at2.out x saved).trans (attached_keep hit x saved)
 
+/-- Both the admitted digest's reply and the decoder's field stores
+are below the retained split-bank records. -/
+theorem attached_kept (hit : AttachedEntry entry h s u n k a p) : Kept s u := by
+  apply Kept.of_frame
+  intro x hx
+  have lo := hx.1
+  refine (hit.memory x ⟨?_,?_⟩).trans ((reply_frame s a).mem x ⟨?_, ?_, .inr (by omega)⟩)
+  · unfold Alias29.Images.Fields.Outside; omega
+  · simp only [List.mem_cons, List.not_mem_nil, or_false]
+    rintro (rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl) <;> exact absurd lo (by decide)
+  all_goals rintro rfl; exact absurd lo (by decide)
+
+theorem output_kept (out : Output r u v) : Kept u v := by
+  apply Kept.of_frame
+  intro x hx
+  have lo := hx.1
+  refine out.frame x ⟨.inr (by omega), ?_⟩
+  simp only [List.mem_cons, List.not_mem_nil, or_false]
+  rintro (rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl) <;> exact absurd lo (by decide)
+
+theorem Paid.kept (paid : Paid entry tree s v S t h n k a p) : Kept s v := by
+  obtain ⟨u, o, hit, at2, _⟩ := paid
+  exact (attached_kept hit).trans (output_kept at2.out)
+
+#print axioms Paid.kept
 #print axioms attached_keep
 #print axioms output_keep
 #print axioms Roots.paid
