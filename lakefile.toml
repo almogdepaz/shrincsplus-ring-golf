@@ -2125,6 +2125,7 @@ globs = [
   "HT3GrandchildTransfer2752",
   "HT3Launch2752",
   "HT3LaunchBound2752",
+  "HT3LaunchBranchFields2752",
   "HT3LaunchCompare2752",
   "HT3LaunchParentFields2752",
   "HT3LaunchPartner2752",
