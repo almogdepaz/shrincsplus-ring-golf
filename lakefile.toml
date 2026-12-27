@@ -4910,6 +4910,7 @@ globs = [
   "Uniform2752LocalFourLedger",
   "Uniform2752LocalFourMenus",
   "Uniform2752LocalFourMono",
+  "Uniform2752LocalFourPlaced",
   "Uniform2752LocalFourReprice",
   "Uniform2752LocalFourRow",
   "Uniform2752LocalFourSecond",
