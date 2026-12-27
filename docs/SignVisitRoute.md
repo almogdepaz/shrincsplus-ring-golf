@@ -1,0 +1,29 @@
+# Reached visits and residual compression budgets
+
+[SignVisitPath](../src/SignVisitPath.lean) extracts a prefix from a
+fixed-hash segment. `Path.execute` gives its interpreter equality for
+every subsequent fuel value. A HASH step consumes the block count of
+the query at that step. A closed segment has no continuation, and a
+weakened bound leaves the path and its actual charge unchanged.
+
+[SignVisitRoute](../src/SignVisitRoute.lean) specializes the three
+lower tree requests to the data established by
+[signer startup](SignVisitData.md). Each request carries its own count
+tables, high payload and the saved records and labels from the same
+chosen tree. From a selected paying PC, `VisitData.to_ring` reaches the
+ring after the three successful calls, a retry for a specific failed
+layer, or a closed path. The tree computations are supplied by
+`Bodies`. The postcondition on a continuing path includes the actual
+prefix and its charge.
+
+[SignVisitCharge](../src/SignVisitCharge.lean) proves `charge` for a
+continuation whose price depends on the number of blocks already used.
+`VisitData.paid` applies it to the scan. The salt query uses one block.
+If the lower trees together used j blocks on this run, the ring and
+owner work can use the visit charge minus 1 minus j, even when the
+lower tree bound exceeds j.
+
+`Remaining` specifies the local hypotheses. The fee must cover the
+three tree allowances and the salt query. The runs of the tree bodies,
+agreement with the loop decision on reached retries, and the remaining
+ring and owner run on reached successes are still required.
