@@ -4594,6 +4594,7 @@ globs = [
   "Uniform2752GiveUpJointAvg",
   "Uniform2752GiveUpJointLive",
   "Uniform2752GiveUpJointScan",
+  "Uniform2752GiveUpMarks",
   "Uniform2752GiveUpOff",
   "Uniform2752GiveUpRates",
   "Uniform2752GiveUpReady",
