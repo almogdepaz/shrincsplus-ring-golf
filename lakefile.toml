@@ -19004,6 +19004,8 @@ globs = [
   "VerifierTopSteps",
   "VerifierTopWords",
   "VerifierTraversal",
+  "VerifierTreeHead2752",
+  "VerifierTreeHeadPacket",
   "VerifierUnaryLoop",
   "VerifierUnaryPacket",
   "VerifierUnaryReply",

@@ -70,7 +70,7 @@ structure AtReader (s v : MachineState) (sig : Wire.Sig2752 k) (l : Fin 4) : Pro
   control : v.getReg .x4 = Order.row l.val
   mem : ∀ w : Word, w.toNat < 4096 ∨ 4192 ≤ w.toNat → v.getMem w = s.getMem w
 
-private theorem reader_state (tree : Tree s sig l) (p : Prepared s t k l)
+theorem reader_state (tree : Tree s sig l) (p : Prepared s t k l)
     {a : BitVec 256} (f : First t v a) : AtReader s v sig l := by
   have mem (w : Word) (hw : w.toNat < 4096 ∨ 4192 ≤ w.toNat) :
       v.getMem w = s.getMem w := (f.mem w hw).trans (p.mem w)

@@ -34,6 +34,8 @@ structure First (s v : MachineState) (a : BitVec 256) : Prop where
   bound : v.getReg .x25 = s.getReg .x25
   control : v.getReg .x4 = s.getReg .x4
   layer : v.getReg .x23 = s.getReg .x23
+  kind : v.getReg .x26 = s.getReg .x26
+  position : v.getReg .x27 = s.getReg .x27
   mem : ∀ w : Word, w.toNat < 4096 ∨ 4192 ≤ w.toNat → v.getMem w = s.getMem w
 
 variable {s t : MachineState}
@@ -95,7 +97,7 @@ theorem first_steps (pc : s.pc = 11064) :
     exact ⟨_, out, rfl, rfl, congrArg (· + 1) (o.regs .x28 (by decide)),
       congrArg (fun x : Word => x >>> (1 : ℕ)) (o.regs .x22 (by decide)),
       o.regs .x24 (by decide), o.regs .x25 (by decide), o.regs .x4 (by decide),
-      o.regs .x23 (by decide), frame o a⟩
+      o.regs .x23 (by decide), o.regs .x26 (by decide), o.regs .x27 (by decide), frame o a⟩
 
 theorem first (pc : s.pc = 11064) : Segment image (fun v => ∃ a, First s v a) s 1 48 := by
   obtain ⟨u, steps, op, mode, valid, _, eq, next⟩ := first_steps pc

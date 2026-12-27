@@ -69,3 +69,34 @@ These sums cover five disjoint segments. They exclude work before PC
 7464 and the intervening [draw, check, chains and leaf](../src/VerifierImageChains.lean)
 code, including the separately proved two-instruction save. Connecting
 those intervals into one verifier run remains open.
+
+## Exact first parent
+
+[`TreeHead.run`](../src/VerifierTreeHead2752.lean) takes the same
+`Tree` at PC 11008 together with
+[`TreeHead.Inputs`](../src/VerifierTreeHeadPacket.lean). The latter
+identifies the leaf position below 4096 in x26, tree in x27, leaf
+node in x20 and x21 and sibling at 4416 and 4424, low limb first.
+These are 128-bit children supplied by the preceding layer checks.
+
+On the deep route the order index is the original leaf position.
+On the short route the code subtracts half the row cutoff and starts
+one level higher. `index_eq` and `index_parity` relate both routes to
+[`LeafAnswer.index`](../src/HypertreeLeafAnswer.lean). The low bit
+orders the children. [`Order.circuit_words`](../src/VerifierOrder2752.lean)
+identifies the one-block request as a kind-2 parent with the current
+layer, tree, halved order index, starting height and zero step.
+
+| Route | Leaf parity | Instructions | Ordinary cycles | Total cycles |
+|---|---|---:|---:|---:|
+| Deep | Even | 56 | 58 | 188 |
+| Deep | Odd | 57 | 59 | 189 |
+| Short | Even | 59 | 61 | 191 |
+| Short | Odd | 60 | 62 | 192 |
+
+For any fixed HASH function, `Unary.Run.execute` gives the exact
+charge for every remaining fuel value. At PC 11264, `Done` includes
+`AtReader`, the reduced parent, the halved index in x22 and incremented
+height in x28. The kind and layer are packed in x26, x27 still holds
+the tree and x24 points to the first repeating record. Memory outside
+`[4096,4192)` is unchanged.
