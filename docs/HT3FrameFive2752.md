@@ -64,5 +64,7 @@ handler. This bound counts the suffix only.
 `installed_bound` runs the post-leaf setup and recovers the layout
 from the installed heap. The intervening traversal still needs to
 reach frame 5, preserve the listed fields, establish the live inputs
-and justify the closure tests on frames 4 and 3. The structural
-step bound does not establish the contest cycle limit.
+and justify the closure tests on frames 4 and 3 for this price.
+[Pending draws on frames 4 and 3](HT3Resume2752.md) allow either
+frame to resume with a live cursor or a fresh draw for an additional
+allowance. The structural step bounds leave the contest cycle limit open.

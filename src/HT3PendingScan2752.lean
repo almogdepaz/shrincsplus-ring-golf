@@ -210,7 +210,7 @@ theorem table (v : AtTwo s ra z n) :
 
 variable {m : Nat} {a : BitVec 256}
 
-private theorem dword (h : Matched.Table s n m) (out : Matched.Inserted b s t a n m)
+theorem insertion_keeps (h : Matched.Table s n m) (out : Matched.Inserted b s t a n m)
     (q : Word) (pkt : q.toNat < 0x2000 ∨ 0x2060 ≤ q.toNat) (row : q ≠ s.getReg .x4)
     (away : q.toNat < (start s).toNat ∨ (slot s).toNat+32 ≤ q.toNat) :
     t.getMem q = s.getMem q := by
@@ -247,7 +247,7 @@ theorem preservation (v : AtTwo s ra z n) (out : Matched.Inserted b s t a z.k 52
     exact x
   have hi : (slot s).toNat = 0xc0000+32*z.k := by rw [pos,small (by omega)]
   have lo : (start s).toNat = 0xc0000 := by rw [first]; rfl
-  refine ⟨?_,?_,dword h out _ (by decide) (by rw [v.frame]; decide)
+  refine ⟨?_,?_,insertion_keeps h out _ (by decide) (by rw [v.frame]; decide)
     (.inl (by rw [lo]; decide)),?_,?_⟩
   · intro q p al top diff _ _ region
     by_cases eq : q = 0x92080
@@ -266,7 +266,7 @@ theorem preservation (v : AtTwo s ra z n) (out : Matched.Inserted b s t a z.k 52
       change 0x92080 = _ at addr
       omega
     rw [TopBatch.read,TopBatch.read,WordMem.getWord32_eq,WordMem.getWord32_eq,
-      dword h out _ (by omega) away (by omega)]
+      insertion_keeps h out _ (by omega) away (by omega)]
   · have h1 := out.endEq
     rw [hi,slot,frame,BitVec.zeroExtend,BitVec.toNat_setWidth_of_le (by decide)] at h1
     change read t 0x92084 = _ at h1
@@ -287,6 +287,7 @@ theorem inserted (v : AtTwo s ra z n) (d : Ready s) (room : z.k < 7183)
     ⟨mem.arrays d.toArrays,eq.symm ▸ d.smallStep,by rw [eq,ptr]; exact d.cursor⟩,eq⟩
 
 #print axioms table
+#print axioms insertion_keeps
 #print axioms preservation
 #print axioms inserted
 end Alias29.U2752.HT3.PendingRead
