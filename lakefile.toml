@@ -4326,6 +4326,7 @@ globs = [
   "Uniform2752FinalPProductEBank15",
   "Uniform2752FinalPProductEBank16",
   "Uniform2752FinalPProductEBankDefs",
+  "Uniform2752FinalPProductEventsV2",
   "Uniform2752FinalPProductGBankQ10A",
   "Uniform2752FinalPProductGBankQ10B",
   "Uniform2752FinalPProductGBankQ10Defs",
