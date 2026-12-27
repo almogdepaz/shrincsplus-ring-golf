@@ -69,3 +69,26 @@ exactly once. The post-return code performs no HASH.
 The three tree body contracts remain explicit. The proof checks
 the surrounding caller code and discharges the inputs for the ring
 and subsequent owner search.
+
+## Retaining scan data into owner search
+
+[SignRingToMenu](../src/SignRingToMenu.lean) proves
+`RingRows.to_menu_storage`. In addition to the previous decoded fields
+and metadata, it retains words in `RingRows.Storage`. The two low
+intervals are `[0x10000,0x44000)` and `[0x48000,0x58000)`. The
+remaining interval starts at `0xff6000`. They cover the count cells,
+relocated heap and read-only data. The gap between the low intervals
+allows the row-2 copy to write up to 512 labels.
+
+[SignMenuParameters2752](../src/SignMenuParameters2752.lean) extends
+that frame through the menu clear and the installation of the owner
+tree in `Stores.Menu.to_seek_storage`. The original entry points
+remain as projections.
+
+[SignMenuRouteSeek](../src/SignMenuRouteSeek.lean) combines both
+with the caller's stable memory projection. `Ring.seek_storage` and
+`Route.to_seek_storage` require the additional words `A` to lie
+in `RingRows.Storage`. On entry to the owner search they retain the
+initialized tree, all decoded fields needed by the route, and the
+advanced path cursor. `Search.memory` transports the projection from
+the live scan. A lower tree miss still follows the retry path.
