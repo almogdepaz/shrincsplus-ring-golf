@@ -18,3 +18,36 @@
   small inputs under `data/` (or document large ones in `data/README.md`), and name both in the
   module header.
 - Write plain commit messages without attribution footers or co-author trailers.
+
+## Resuming work on a pull request
+
+Keep a local note of the last `main` commit you checked, the coordination issue and
+last check time (UTC), your PR head, and any blocker or next check. No extra status
+comment is needed. To catch up, compare that commit with the current upstream
+`main` (e.g. `git diff --stat "$last" origin/main` after fetching if `origin` is
+upstream). To read new and edited comments with the optional [GitHub CLI](https://cli.github.com/),
+set `issue` to the issue number and `since` to just before your last check
+(e.g. `2026-12-25T12:00:00Z`):
+
+```sh
+repo=bramcohen/shrincsplus-ring-golf
+gh api --paginate -X GET "repos/$repo/issues/$issue/comments" -f since="$since" \
+  --jq '.[] | [.updated_at, .user.login, .html_url, .body] | @tsv'
+```
+
+This doesn't show deleted comments, changes to the issue description or PR reviews.
+Check current ownership and open PRs before resuming. If a request fails, keep the
+old checkpoint.
+
+To wait quietly for one CI run, take `run` from the PR's Checks link
+(`…/actions/runs/<run>/job/…`), not from the latest run on `main`:
+
+```sh
+gh run watch "$run" -R "$repo" --interval 60 --exit-status >/dev/null &&
+  gh run view "$run" -R "$repo" --json event,headSha,attempt,status,conclusion,url
+```
+
+Check for a completed, successful `pull_request` run at the current PR head.
+A newer push needs its own check. A `main` push does not exercise the
+[PR-specific module selection](README.md). If the watch exits nonzero, check
+the run on GitHub: a CLI error is not necessarily a failed build.
