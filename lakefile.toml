@@ -5305,6 +5305,7 @@ globs = [
   "Uniform2752WalkGuardMass",
   "Uniform2752WalkGuardOutSum",
   "Uniform2752WalkGuardReindex",
+  "Uniform2752WalkGuardRemBound",
   "Uniform2752WalkGuardRoot",
   "Uniform2752WalkGuardRowCard",
   "Uniform2752WalkGuardRowEnough",
