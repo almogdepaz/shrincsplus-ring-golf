@@ -30,19 +30,23 @@ structure ThirdSeek (m : Mode) (h : Hash) (s v : MachineState) : Prop
   keep : ∀ q, thirdSafe q → v.getMem q = s.getMem q
   regs : ∀ r ∈ FirstEntry.persistent, v.getReg r = s.getReg r
 
-theorem Loaded.third_seek_saved (r : Loaded m h seed ra sp s) :
-    ∃ v k, Runs m h s v (205+k) (499+k) 2 ∧ k ≤ 22 ∧ SavedDraw v ∧ ThirdSeek m h s v := by
-  obtain ⟨t,k,path,hk,insert,frame,before,saved⟩ := r.first_insert_saved
+theorem Loaded.third_seek_label (r : Loaded m h seed ra sp s) :
+    ∃ v k, Runs m h s v (205+k) (499+k) 2 ∧ k ≤ 22 ∧ SavedDraw v ∧
+      label v 0x4bbcb8 = 0 ∧ ThirdSeek m h s v := by
+  obtain ⟨t,k,path,hk,insert,frame,before,saved,zero⟩ := r.first_insert_label
   obtain ⟨u,up,asc,after⟩ := insert.up_frame frame r.parent_fields
   obtain ⟨v,down,tip,kept⟩ := asc.next_tip_frame r.branch_fields
   refine ⟨v,k,LeafAll.price_eq (LeafAll.join path (LeafAll.steps (up.trans down)))
-    (by omega) (by omega) rfl,hk,saved.move ?_,tip,
+    (by omega) (by omega) rfl,hk,saved.move ?_,?_,tip,
     (kept.regs _ (by decide)).trans ((after.regs _ (by decide)).trans before.stack),
     (congrFun kept.mem _).trans ((after.keep _ (by decide)).trans before.tree),?_,?_⟩
   · intro p hp
     refine (congrFun kept.mem p).trans (after.keep p ?_)
     rintro rfl
     exact absurd hp (by decide)
+  · rw [label,word,MachineState.getMem,kept.mem]
+    change (extractWord32 (u.getMem 0x4bbcd0) 0).zeroExtend 64 = _
+    rw [after.keep _ (by decide)]; exact zero
   · rintro p ⟨lo,hi,a,b,c,d⟩
     exact (congrFun kept.mem p).trans ((after.keep p d).trans (before.mem p lo hi a b c))
   · intro reg hr
@@ -50,6 +54,11 @@ theorem Loaded.third_seek_saved (r : Loaded m h seed ra sp s) :
     simp only [FirstEntry.persistent,List.mem_cons,List.not_mem_nil,or_false] at hr
     rcases hr with rfl|rfl|rfl|rfl|rfl|rfl|rfl <;>
       exact (kept.regs _ (by decide)).trans (after.regs _ (by decide))
+
+theorem Loaded.third_seek_saved (r : Loaded m h seed ra sp s) :
+    ∃ v k, Runs m h s v (205+k) (499+k) 2 ∧ k ≤ 22 ∧ SavedDraw v ∧ ThirdSeek m h s v := by
+  obtain ⟨v,k,path,hk,d,_,tip⟩ := r.third_seek_label
+  exact ⟨v,k,path,hk,d,tip⟩
 
 theorem Loaded.third_seek (r : Loaded m h seed ra sp s) :
     ∃ v k, Runs m h s v (205+k) (499+k) 2 ∧ k ≤ 22 ∧ ThirdSeek m h s v := by
@@ -158,6 +167,7 @@ theorem ThirdSeek.tip (a : ThirdSeek m h s v) (r : Loaded m h seed ra sp s) :
   · rw [ptr,slot]; decide
   · rw [parent,slot]; decide
 
+#print axioms Loaded.third_seek_label
 #print axioms Loaded.third_seek_saved
 #print axioms Loaded.third_seek
 #print axioms ThirdSeek.installed
