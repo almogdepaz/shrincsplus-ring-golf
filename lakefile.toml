@@ -4555,6 +4555,7 @@ globs = [
   "Uniform2752JudgeAllOffer",
   "Uniform2752JudgeAnswer",
   "Uniform2752JudgeAnswer23",
+  "Uniform2752KeptSignalEvents",
   "Uniform2752KeyFailure",
   "Uniform2752LargeCut",
   "Uniform2752LargeSweep",
