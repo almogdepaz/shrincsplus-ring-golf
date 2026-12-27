@@ -51,6 +51,35 @@ theorem Roots.accepted (roots : Roots (Alias29.U2752.HT3.Root.chosen s i j) c)
 /-- From the root scan through the first admitted opening. In particular
 the source validity, startup tokens and copied heap all follow from the
 representation before the signer returns from the root routine. -/
+theorem Roots.from_root_preserved {input : ShrincsGolf.Input images2752.sizes .sign}
+    (roots : Roots (Alias29.U2752.HT3.Root.chosen s i j) (S.chosen t.out))
+    (ready : Alias29.U2752.HT3.Root.Ready s 0x5808 0x1010 m n)
+    (first : TopCombine.First (TopBatch.prepared s) m n i j)
+    (space : Workspace (initialState images2752 .sign input) s)
+    (limit : r < 2^25)
+    (skip : ∀ l, l < r → Digest.select (TopTokens.mark (S.pair t.out)) []
+      (h (SaltWire.index (initialState images2752 .sign input) h l)) = none)
+    (hit : Digest.select (TopTokens.mark (S.pair t.out)) []
+      (h (SaltWire.index (initialState images2752 .sign input) h r)) = some p) :
+    let z := initialState images2752 .sign input
+    ∃ tree v k c, Accepted s tree 0x1010 m n i j ∧ Roots tree (S.chosen t.out) ∧
+      Preserved s z tree v S t h (2^25 - (r+1)) 25 [] p ∧
+      k ≤ successCost n i j + 61341 + 249*(r+1) ∧ c ≤ successCost n i j + 61713 + 378*(r+1) ∧
+      ∀ fuel, evalWithAnswerFn h (Riscv.execute image (fuel + k) s) =
+        (evalWithAnswerFn h (Riscv.execute image fuel v)).charge c (r+2) := by
+  have safe : Readable s i j := roots.selected.valid
+  obtain ⟨tree, run, out⟩ := accept TopBatch.signer_batch TopCall.signer ready first (aligned safe)
+  have next := Entry.selected (t := tree) out.pc (by rw [out.flag]; decide)
+  have d := out.chosen safe space
+  have data := roots.accepted out
+  have root : High s tree := fun x _ => by
+    rw [MachineState.getMem, out.mem]; rfl
+  obtain ⟨v, k, c, done, hk, hc, exec⟩ := data.first_preserved d.state d.frame limit skip hit
+  exact ⟨tree, v, k+(successCost n i j+1), successCost n i j+1+c,
+    out, data, done.prepend root, by omega, by omega, fun fuel => by
+      rw [← Nat.add_assoc, (run.trans next).execute, evalWithAnswerFn_map, exec, charge_charge,
+        Nat.zero_add]⟩
+
 theorem Roots.from_root_kept {input : ShrincsGolf.Input images2752.sizes .sign}
     (roots : Roots (Alias29.U2752.HT3.Root.chosen s i j) (S.chosen t.out))
     (ready : Alias29.U2752.HT3.Root.Ready s 0x5808 0x1010 m n)
@@ -67,18 +96,9 @@ theorem Roots.from_root_kept {input : ShrincsGolf.Input images2752.sizes .sign}
       k ≤ successCost n i j + 61341 + 249*(r+1) ∧ c ≤ successCost n i j + 61713 + 378*(r+1) ∧
       ∀ fuel, evalWithAnswerFn h (Riscv.execute image (fuel + k) s) =
         (evalWithAnswerFn h (Riscv.execute image fuel v)).charge c (r+2) := by
-  have safe : Readable s i j := roots.selected.valid
-  obtain ⟨tree, run, out⟩ := accept TopBatch.signer_batch TopCall.signer ready first (aligned safe)
-  have next := Entry.selected (t := tree) out.pc (by rw [out.flag]; decide)
-  have d := out.chosen safe space
-  have data := roots.accepted out
-  have root : Kept s tree := Kept.of_frame fun x _ => by
-    rw [MachineState.getMem, out.mem]; rfl
-  obtain ⟨v, k, c, done, kept, hk, hc, exec⟩ := data.first_kept d.state d.frame limit skip hit
-  exact ⟨tree, v, k+(successCost n i j+1), successCost n i j+1+c,
-    out, data, done, root.trans kept, by omega, by omega, fun fuel => by
-      rw [← Nat.add_assoc, (run.trans next).execute, evalWithAnswerFn_map, exec, charge_charge,
-        Nat.zero_add]⟩
+  obtain ⟨tree, v, k, c, out, data, done, hk, hc, run⟩ :=
+    roots.from_root_preserved ready first space limit skip hit
+  exact ⟨tree, v, k, c, out, data, done.admitted, done.kept, hk, hc, run⟩
 
 theorem Roots.from_root {input : ShrincsGolf.Input images2752.sizes .sign}
     (roots : Roots (Alias29.U2752.HT3.Root.chosen s i j) (S.chosen t.out))
@@ -100,6 +120,7 @@ theorem Roots.from_root {input : ShrincsGolf.Input images2752.sizes .sign}
     roots.from_root_kept ready first space limit skip hit
   exact ⟨tree, v, k, c, out, data, done, hk, hc, run⟩
 
+#print axioms Roots.from_root_preserved
 #print axioms Roots.from_root_kept
 #print axioms Roots.accepted
 #print axioms Roots.from_root
