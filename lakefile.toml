@@ -5315,6 +5315,7 @@ globs = [
   "Uniform2752WalkGuardSeedK",
   "Uniform2752WalkGuardSeedStep",
   "Uniform2752WalkGuardShare",
+  "Uniform2752WalkGuardSlots",
   "Uniform2752WalkGuardSteps",
   "Uniform2752WalkGuardSums",
   "Uniform2752WalkGuardWsumTotal",
