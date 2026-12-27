@@ -4956,6 +4956,7 @@ globs = [
   "Uniform2752SignerTree",
   "Uniform2752SingleLeaf",
   "Uniform2752Source",
+  "Uniform2752SpillTail",
   "Uniform2752StartCounts",
   "Uniform2752StartupInputs",
   "Uniform2752Tab1",
