@@ -4565,6 +4565,7 @@ globs = [
   "Uniform2752FinalPTopPoint36StoreUA",
   "Uniform2752FinalPTopPoint36StoreUAC",
   "Uniform2752FinalPTopsFixed",
+  "Uniform2752FinalPTopsFixedUA",
   "Uniform2752FinalPTrialFunded",
   "Uniform2752FinalPUsable",
   "Uniform2752FinalPWeak",
