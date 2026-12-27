@@ -4930,6 +4930,7 @@ globs = [
   "Uniform2752MaskAverage",
   "Uniform2752MaskClasses",
   "Uniform2752MaskLayout",
+  "Uniform2752MaskOwnerWitness",
   "Uniform2752MaskRows",
   "Uniform2752MaskScan",
   "Uniform2752MaskUpperWitness",
