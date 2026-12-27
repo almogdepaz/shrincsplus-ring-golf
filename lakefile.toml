@@ -3088,6 +3088,7 @@ globs = [
   "SignInitialScratch",
   "SignInitialValid",
   "SignInitialZero",
+  "SignLoadSites2752",
   "SignLoadedInsert",
   "SignLoadedTip",
   "SignLoadedVisits",
