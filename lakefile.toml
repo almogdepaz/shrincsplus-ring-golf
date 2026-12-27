@@ -4992,6 +4992,7 @@ globs = [
   "Uniform2752LocalFourFee",
   "Uniform2752LocalFourHM1",
   "Uniform2752LocalFourHM1Caps",
+  "Uniform2752LocalFourHM1Joint",
   "Uniform2752LocalFourInvoice",
   "Uniform2752LocalFourJoint",
   "Uniform2752LocalFourLaw",
