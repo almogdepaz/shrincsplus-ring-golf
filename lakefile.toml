@@ -18909,6 +18909,8 @@ globs = [
   "VerifierPathDivideWire",
   "VerifierPathFirst",
   "VerifierPathGroups",
+  "VerifierPathHandoff",
+  "VerifierPathLast2752",
   "VerifierPathLink",
   "VerifierPathLoop2752",
   "VerifierPathLoopDigits",
