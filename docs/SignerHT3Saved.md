@@ -83,3 +83,38 @@ entry. For the later [reveal](../src/LeafRetainedReveal.lean),
 `Admitted.for_reveal` requires the row word and just the 22
 eventually selected records to survive from HT2 entry to the
 reveal call. It makes no assumption about the digits at HT2 entry.
+
+## Packing fields through the first admission
+
+[Roots.from_root_preserved](../src/SignHT3SavedRoot.lean) gives the
+same bounds and witnesses as `Roots.from_root_kept` and relates the
+incoming state `s` to the live scan `old` that issued the admitted
+digest. `Preserved.admitted` and `Preserved.kept` recover the earlier
+conclusions. Startup and each skipped salt preserve every memory
+word at or above `0x58000`. This includes the entire packing region
+`[0x70000, 0x710e0)` up to that scan.
+
+[Preserved.details](../src/SignHT3Blanks.lean) takes
+`PathWire.ZeroPads s` and returns that same scan, the decoder's
+`AttachedEntry` state `u`, the opening at HT2 entry `v` and their
+`Packing` record. The 36 path padding words remain zero in all
+three states. The record also gives these memory equalities.
+
+| Projection | Memory compared with root entry |
+|---|---|
+| `before.fields` | All addresses from `0x70000` onward in `old` |
+| `decoded` | All addresses from `0x70010` onward in `u` |
+| `opened` | Addresses from `0x70010` onward satisfying [Protected](../src/SignHT3Path.lean) in `v` |
+
+The decoder installs the selected `Loop.nonce` at `0x70000` and
+`0x70008`. `Packing.salt` gives both words at HT2 entry. The word
+at `0x70010` retains its incoming value. In `[0x70c90, 0x70d80)`
+only the HT3 leaf nonce at `0x70cd8`, the two opposite quotient words
+at `0x70d08` and `0x70d10`, and the two field 143 words at `0x70d68`
+and `0x70d70` fall outside the frame at HT2 entry. `AtHT2` supplies
+their values.
+
+`Workspace` covers the startup words and count workspace. An earlier
+execution prefix must supply the initial blanks at root entry, for
+example by preserving the [loader's zero padding](../src/SignPathTriples.lean).
+The memory equalities themselves hold for arbitrary initial contents.

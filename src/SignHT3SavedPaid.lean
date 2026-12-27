@@ -70,17 +70,18 @@ theorem Roots.paid (roots : Roots tree (S.chosen t.out))
   · exact (at2.out.keep x prior).trans (hit.keep x prior)
   · exact (output_keep at2.out x saved).trans (attached_keep hit x saved)
 
-/-- Both the admitted digest's reply and the decoder's field stores
-are below the retained split-bank records. -/
-theorem attached_kept (hit : AttachedEntry entry h s u n k a p) : Kept s u := by
-  apply Kept.of_frame
-  intro x hx
-  have lo := hx.1
+/-- The attached decoder stores the two salt words at the start of
+the packing region. Every subsequent word still has its scan value. -/
+theorem attached_fields (hit : AttachedEntry entry h s u n k a p)
+    (x : Word) (lo : 0x70010 ≤ x.toNat) : u.getMem x = s.getMem x := by
   refine (hit.memory x ⟨?_,?_⟩).trans ((reply_frame s a).mem x ⟨?_, ?_, .inr (by omega)⟩)
   · unfold Alias29.Images.Fields.Outside; omega
   · simp only [List.mem_cons, List.not_mem_nil, or_false]
     rintro (rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl) <;> exact absurd lo (by decide)
   all_goals rintro rfl; exact absurd lo (by decide)
+
+theorem attached_kept (hit : AttachedEntry entry h s u n k a p) : Kept s u :=
+  Kept.of_frame fun x hx => attached_fields hit x ((by decide : 0x70010 ≤ 0x830000).trans hx.1)
 
 theorem output_kept (out : Output r u v) : Kept u v := by
   apply Kept.of_frame
@@ -94,6 +95,7 @@ theorem Paid.kept (paid : Paid entry tree s v S t h n k a p) : Kept s v := by
   obtain ⟨u, o, hit, at2, _⟩ := paid
   exact (attached_kept hit).trans (output_kept at2.out)
 
+#print axioms attached_fields
 #print axioms Paid.kept
 #print axioms attached_keep
 #print axioms output_keep

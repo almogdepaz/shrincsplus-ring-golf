@@ -3082,6 +3082,7 @@ globs = [
   "SignHT0Rows",
   "SignHT0Screen",
   "SignHT0Screened",
+  "SignHT3Blanks",
   "SignHT3Carry",
   "SignHT3Divide",
   "SignHT3HeapRoute",
