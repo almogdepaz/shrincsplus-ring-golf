@@ -4507,6 +4507,7 @@ globs = [
   "Uniform2752JudgeAnswer",
   "Uniform2752JudgeAnswer23",
   "Uniform2752LargeCut",
+  "Uniform2752LargeSweep",
   "Uniform2752Layout",
   "Uniform2752Leaf221Glue",
   "Uniform2752LedgerCore",
