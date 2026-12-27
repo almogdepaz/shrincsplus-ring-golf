@@ -18153,6 +18153,7 @@ globs = [
   "Uniform2754StatusAmount",
   "Uniform2754StatusClasses",
   "Uniform2754StatusComparison",
+  "Uniform2754StatusFloor",
   "Uniform2754StatusHeaders",
   "Uniform2754StatusKey",
   "Uniform2754StatusKeyed",
