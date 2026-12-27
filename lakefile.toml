@@ -18214,6 +18214,7 @@ globs = [
   "Uniform2754StatusCleanFold",
   "Uniform2754StatusCleanMark",
   "Uniform2754StatusCleanTree",
+  "Uniform2754StatusCloser",
   "Uniform2754StatusComparison",
   "Uniform2754StatusExterior",
   "Uniform2754StatusFloor",
