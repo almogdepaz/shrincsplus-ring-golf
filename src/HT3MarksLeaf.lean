@@ -19,7 +19,7 @@ open Alias29.U2752.Top (Leaf endpoints)
 variable {s t u v : MachineState} {f d n X count : Nat} {es : List Node}
   {h : Hash} {x : Node}
 
-theorem Ends.extend (ends : Ends s d es) (q : LeafAll.Chain .sign h s u f n d t)
+theorem Ends.extend_mode {m : Mode} (ends : Ends s d es) (q : LeafAll.Chain m h s u f n d t)
     (hd : d < 22) (last : End u d x) : Ends u (d+1) (es ++ [x]) := by
   have prior : Ends u d es := by
     apply ends.keep hd.le
@@ -37,6 +37,10 @@ theorem Ends.extend (ends : Ends s d es) (q : LeafAll.Chain .sign h s u f n d t)
     subst j
     rw [List.getElem?_append_right (by rw [prior.length]), prior.length, Nat.sub_self]
     exact last
+
+theorem Ends.extend (ends : Ends s d es) (q : LeafAll.Chain .sign h s u f n d t)
+    (hd : d < 22) (last : End u d x) : Ends u (d+1) (es ++ [x]) :=
+  Ends.extend_mode ends q hd last
 
 /-- All the marks for the remaining chains, starting at chain d. -/
 def Slice (t : MachineState) (f d count : Nat) (ys : Leaf) :=
@@ -86,6 +90,7 @@ theorem leaf (path : LeafAll.Via .sign h f n 0 s t) (a : Inputs s f n X) :
   unfold Top.leafMarks
   exact full _ (chains (count := 22) (es := []) path rfl a ⟨rfl,by simp⟩)
 
+#print axioms Ends.extend_mode
 #print axioms Ends.extend
 #print axioms chains
 #print axioms leaf
