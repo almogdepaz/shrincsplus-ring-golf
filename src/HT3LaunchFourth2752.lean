@@ -107,9 +107,9 @@ structure FourthSeek (m : Mode) (h : Hash) (s y : MachineState) (k : Nat) : Prop
     Steps m.image u (j+21) (j+21) w ∧ ThirdReturn m u w j ∧
     Steps m.image w 18 18 y ∧ Kept w y
 
-theorem Loaded.fourth_seek (r : Loaded m h seed ra sp s) :
-    ∃ y k, Runs m h s y (312+k) (753+k) 3 ∧ k ≤ 30 ∧ FourthSeek m h s y k := by
-  obtain ⟨v,i,front,hi,a⟩ := r.third_seek
+theorem Loaded.fourth_seek_saved (r : Loaded m h seed ra sp s) :
+    ∃ y k, Runs m h s y (312+k) (753+k) 3 ∧ k ≤ 30 ∧ SavedDraw y ∧ FourthSeek m h s y k := by
+  obtain ⟨v,i,front,hi,saved,a⟩ := r.third_seek_saved
   obtain ⟨u,run,e⟩ := a.entry r
   obtain ⟨w,j,up,hj,b⟩ := e.up a r
   have code : CodeAt m.image (seek m) TopSeek.code := by
@@ -140,12 +140,17 @@ theorem Loaded.fourth_seek (r : Loaded m h seed ra sp s) :
   have read (p : Word) (left : p ≠ addr 514) (cur : p ≠ addr 257 + 24) :
       y.getMem p = u.getMem p := (move _).trans (b.keep p left cur)
   have cost := LeafAll.join (LeafAll.join front run) (LeafAll.steps (up.trans down))
-  refine ⟨y,i+j,LeafAll.price_eq cost (by omega) (by omega) rfl,by omega,
+  refine ⟨y,i+j,LeafAll.price_eq cost (by omega) (by omega) rfl,by omega,saved.move ?_,
     pc,ptr,(kept.regs _ (by decide)).trans b.mode,?_,?_,?_,?_,?_,
     (kept.regs _ (by decide)).trans ((reg _ (by decide)).trans a.stack),
     (read _ (by decide) (by decide)).trans (e.tree.trans a.tree),?_,
     fun p safe tip cur => (move p).trans (same p safe tip cur),?_,
     v,u,w,i,j,hi,hj,rfl,front,a,run,e,up,b,down,kept⟩
+  · intro p hp
+    refine (read p ?_ ?_).trans (e.keep p (.inr ?_) (.inl ?_))
+    all_goals
+      simp only [List.mem_cons,List.not_mem_nil,or_false] at hp
+      rcases hp with rfl|rfl <;> decide
   · rw [word,move]; exact b.step
   · rw [word,move]; exact b.cursor
   · rw [word,move]; exact b.start
@@ -163,6 +168,11 @@ theorem Loaded.fourth_seek (r : Loaded m h seed ra sp s) :
     rw [read p (by rintro rfl; exact absurd lo (by decide))
       (by rintro rfl; exact absurd lo (by decide)),
       e.keep p (.inr (by omega)) (.inr (by omega)),a.marks p bank]
+
+theorem Loaded.fourth_seek (r : Loaded m h seed ra sp s) :
+    ∃ y k, Runs m h s y (312+k) (753+k) 3 ∧ k ≤ 30 ∧ FourthSeek m h s y k := by
+  obtain ⟨y,k,path,hk,_,tip⟩ := r.fourth_seek_saved
+  exact ⟨y,k,path,hk,tip⟩
 
 /-- Recover the one-block segment beginning at the seek on frame 514
 with both pieces of the trace sharing the same intermediate state. -/
@@ -212,6 +222,7 @@ theorem signer_fourth_seek (sk : SecretKey) (msg : Message) (h : Hash) :
     marks.trans (Retained.skip ⟨_,3,path⟩ marks.bound out.marks)⟩
 
 #print axioms ThirdEntry.up
+#print axioms Loaded.fourth_seek_saved
 #print axioms Loaded.fourth_seek
 #print axioms FourthSeek.suffix
 #print axioms FourthSeek.installed
