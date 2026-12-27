@@ -18186,6 +18186,7 @@ globs = [
   "Uniform2754StatusQueries",
   "Uniform2754StatusRoot",
   "Uniform2754StatusSeen",
+  "Uniform2754StatusWired",
   "Uniform2754Suffix",
   "Uniform2754T2Sources",
   "Uniform2754Tail",
