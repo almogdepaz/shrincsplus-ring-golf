@@ -19171,6 +19171,7 @@ globs = [
   "VerifierLeafMask",
   "VerifierLeafPacket",
   "VerifierLeafReduce",
+  "VerifierLimits2752",
   "VerifierLoadedDraw",
   "VerifierLoadedFuel",
   "VerifierLoadedGuard2752",
