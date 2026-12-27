@@ -47,15 +47,17 @@ private theorem store_frame {j : Nat} (w : Written s t j) (hj : j < 389340)
   exact w.frame _ (ne_of_apply_ne BitVec.toNat (by omega))
     (ne_of_apply_ne BitVec.toNat (by omega)) (ne_of_apply_ne BitVec.toNat (by omega))
 
-private theorem route (pc : s.pc = Mode.sign.test + 4) (hd : d < 22)
+/-- Both images reach the same header packet, with or without the
+pair selected from earlier endpoints. -/
+theorem route_packet {m : Mode} (pc : s.pc = m.test + 4) (hd : d < 22)
     (hk : k < LeafMark.last d) (digit : s.getReg .x9 = BitVec.ofNat 64 d)
     (st : s.getReg .x29 = BitVec.ofNat 64 k) (dst : s.getReg .x10 = 0x2000)
     (buf : s.getReg .x28 = 0x6000) (ctx : Context s f d es)
-    (node : NodeRegs s .x13 .x14 .x15 x) (h : Hash) :
-    ∃ u, Retained.Trace h s u (2 + Retained.extra d k) ∧ u.pc = Mode.sign.header ∧
+    (node : NodeRegs s .x13 .x14 .x15 x) :
+    ∃ u c, Steps m.image s (2 + Retained.extra d k) c u ∧ u.pc = m.header ∧
       RegsPreserved Fold.changed s u ∧ Context u f d es ∧ Packet u x (pair d k es) ∧
       ∀ a, Retained.Bank a → u.getMem a = s.getMem a := by
-  obtain ⟨t,run,atT,regs,mem⟩ := select_run (m := .sign) pc digit hd
+  obtain ⟨t,run,atT,regs,mem⟩ := select_run (m := m) pc digit hd
   have next := ctx.keep (t := t) hd (regs _ (by decide)) (fun p _ => mem p)
   have value : NodeRegs t .x13 .x14 .x15 x :=
     ⟨(regs _ (by decide)).trans node.1, (regs _ (by decide)).trans node.2.1,
@@ -63,7 +65,7 @@ private theorem route (pc : s.pc = Mode.sign.test + 4) (hd : d < 22)
   by_cases small : d < 13
   · rw [if_pos small] at atT
     rw [Retained.extra, dif_neg (by omega)]
-    exact ⟨t,Retained.ordinary run,atT,regs.mono (by decide),next,
+    exact ⟨t,_,run,atT,regs.mono (by decide),next,
       Packet.plain small value (next.pad small),fun p _ => mem p⟩
   · rw [if_neg small] at atT
     let i : Fin 9 := ⟨d-13,by omega⟩
@@ -73,7 +75,7 @@ private theorem route (pc : s.pc = Mode.sign.test + 4) (hd : d < 22)
       (by rw [ix,regs _ (by decide),digit]) ((regs _ (by decide)).trans st)
       ((regs _ (by decide)).trans dst) ((regs _ (by decide)).trans buf)
     rw [Retained.extra,dif_pos (show 13 ≤ d ∧ d < 22 by omega)]
-    refine ⟨u,Retained.ordinary (run.trans tu),atU,regs.trans load.regs (by decide) (by decide),
+    refine ⟨u,_,run.trans tu,atU,regs.trans load.regs (by decide) (by decide),
       next.keep hd (load.regs _ (by decide)) ?_,?_,?_⟩
     · intro p hp
       exact load.frame _ (by unfold Protected at hp; omega)
@@ -98,20 +100,21 @@ theorem prepare (a : AtMark s f d k es x) (hf : f < 412) (hd : d < 22)
   obtain ⟨t,run,pc,_,regs,w⟩ := mark r.pc hf hd hk.le r.step r.stop r.ptr
   rw [if_neg hk.ne] at pc
   have ctx := a.ctx.keep hd (regs _ (by decide)) (store_frame w (index_lt hf hd hk.le))
-  obtain ⟨u,path,atU,ru,cu,packet,mem⟩ := route pc hd hk
+  obtain ⟨u,_,path,atU,ru,cu,packet,mem⟩ := route_packet pc hd hk
     ((regs _ (by decide)).trans r.digit) ((regs _ (by decide)).trans r.step)
     ((regs _ (by decide)).trans r.ports.input) ((regs _ (by decide)).trans r.ends) ctx
     ⟨(regs _ (by decide)).trans a.node.1,(regs _ (by decide)).trans a.node.2.1,
-      (regs _ (by decide)).trans a.node.2.2⟩ h
+      (regs _ (by decide)).trans a.node.2.2⟩
   have pre : RegsPreserved [.x6,.x15,.x20,.x21,.x22,.x24] s u :=
     regs.trans ru (by decide) (by decide)
   have ports : Ports u := ⟨(pre _ (by decide)).trans r.ports.mode,
     (pre _ (by decide)).trans r.ports.input,(pre _ (by decide)).trans r.ports.len,
     (pre _ (by decide)).trans r.ports.output,(pre _ (by decide)).trans r.ports.radix⟩
-  refine ⟨u,(Retained.ordinary run).trans path,atU,ports,(pre _ (by decide)).trans r.step,
+  refine ⟨u,(Retained.ordinary run).trans (Retained.ordinary path),atU,ports,(pre _ (by decide)).trans r.step,
     cu,packet,HT3Disclose.stored_iff.mpr ?_⟩
   exact (Retained.same mem (index_lt hf hd hk.le)).trans
     ((Retained.changed w).trans (HT3Disclose.live_eq a.node))
 
+#print axioms route_packet
 #print axioms prepare
 end Alias29.U2752.Signer.HT3Marks

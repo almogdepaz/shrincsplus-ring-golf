@@ -32,14 +32,18 @@ private theorem point (a : Inputs s f n X) (digit : s.getReg .x9 = BitVec.ofNat 
   rw [LeafPoly.evalPoint,a.offset,digit,BitVec.ofNat_add,BitVec.ofNat_add,BitVec.ofNat_mul]
   rfl
 
-theorem Inputs.initial (a : Inputs s f n X) (q : LeafAll.Chain .sign h s u f n d t)
+theorem Inputs.initial_mode {m : Mode} (a : Inputs s f n X) (q : LeafAll.Chain m h s u f n d t)
     (hd : d < 22) : NodeRegs t .x13 .x14 .x15 (startOf (coefsOf n X) f d) := by
   have hx : L_MAX * (f % 12) + d + 1 < 2^32 := by unfold L_MAX; omega
   have eq := (q.setup.values a.small a.table q.pre.ports.radix hx (point a q.pre.digit)).2
   simp only [LeafPoly.acc,LeafPoly.encode,Prod.mk.injEq] at eq
   exact nodeRegs_nat (polyAt_lt _ _) eq
 
-theorem Inputs.context (a : Inputs s f n X) (q : LeafAll.Chain .sign h s u f n d t)
+theorem Inputs.initial (a : Inputs s f n X) (q : LeafAll.Chain .sign h s u f n d t)
+    (hd : d < 22) : NodeRegs t .x13 .x14 .x15 (startOf (coefsOf n X) f d) :=
+  Inputs.initial_mode a q hd
+
+theorem Inputs.context_mode {m : Mode} (a : Inputs s f n X) (q : LeafAll.Chain m h s u f n d t)
     (hd : d < 22) (ends : Ends s d es) : Context t f d es := by
   refine ⟨q.setup.hdr.trans (header_eq a.bound hd a.leaf q.pre.digit),
     (q.setup.frame _ (by unfold LeafPoly.OutsidePacket; decide)).trans a.tree,
@@ -47,11 +51,15 @@ theorem Inputs.context (a : Inputs s f n X) (q : LeafAll.Chain .sign h s u f n d
   intro p lo _
   exact q.setup.frame _ (.inr (by omega))
 
-theorem Inputs.next (a : Inputs s f n X) (q : LeafAll.Chain .sign h s u f n d t)
+theorem Inputs.context (a : Inputs s f n X) (q : LeafAll.Chain .sign h s u f n d t)
+    (hd : d < 22) (ends : Ends s d es) : Context t f d es :=
+  Inputs.context_mode a q hd ends
+
+theorem Inputs.next_mode {m : Mode} (a : Inputs s f n X) (q : LeafAll.Chain m h s u f n d t)
     (hd : d < 22) : Inputs u f n X := by
   refine ⟨a.bound,a.small,(q.regs _ (by decide)).trans a.leaf,
     (q.regs _ (by decide)).trans a.offset,
-    (q.keep hd 0x2008 (by unfold Outside; decide)
+    (q.keep hd 0x2008 (by cases m <;> unfold Outside <;> decide)
       (.inl (by change 0x2008 < 0x6000+24*d; omega))).trans a.tree,?_⟩
   have keep (p : Word) (lo : 0x5000 ≤ p.toNat) (hi : p.toNat < 0x6000) :
       u.getMem p = s.getMem p := by
@@ -63,6 +71,10 @@ theorem Inputs.next (a : Inputs s f n X) (q : LeafAll.Chain .sign h s u f n d t)
   obtain ⟨c0,c1,c2⟩ := LeafPoly.coeff_offsets (i := i) (by omega)
   rw [← a.table i hi,LeafPoly.words,LeafPoly.words,keep,keep,keep] <;> omega
 
+theorem Inputs.next (a : Inputs s f n X) (q : LeafAll.Chain .sign h s u f n d t)
+    (hd : d < 22) : Inputs u f n X :=
+  Inputs.next_mode a q hd
+
 /-- The selected coefficient list drives the same ideal chain used by
 Top.leafMarks, including the final step. -/
 theorem from_table (q : LeafAll.Chain .sign h s u f n d t)
@@ -71,6 +83,9 @@ theorem from_table (q : LeafAll.Chain .sign h s u f n d t)
       (evalWithAnswerFn h (Top.chain f d es 0 (Top.width d - 1) (startOf (coefsOf n X) f d))) :=
   on_chain q a.bound hd (a.context q hd ends) (a.initial q hd)
 
+#print axioms Inputs.initial_mode
+#print axioms Inputs.context_mode
+#print axioms Inputs.next_mode
 #print axioms Inputs.initial
 #print axioms Inputs.next
 #print axioms from_table
