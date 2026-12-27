@@ -72,3 +72,21 @@ The theorems construct a lockstep oracle computation for this segment.
 Deriving the input layout from the outer traversal, continuing after
 the exit, and identifying the computation with a separate high-level
 tree specification remain outside these results.
+
+## Execution under a fixed HASH
+
+[Loop.full_fixed](../src/HT3LoopFixed2752.lean) takes the same input
+conditions and any deterministic HASH function. Its specializations
+`keygen_fixed` and `signer_fixed` return a state, pre-filter list and
+exact charge satisfying both `Batch` and
+[LeafMark.Runs](../src/LeafMarkPlain.lean). The resulting execution
+equality holds for every amount of remaining interpreter fuel,
+including zero.
+
+Each fresh pair executes the 13 preparation instructions and HASH
+as an [exact prefix](../src/TreeLeafFixed2752.lean) of 14 steps,
+143 cycles and one block. The reply path adds 18 cycles beyond its
+instruction count, yielding the same 147 extra cycles per fresh pair
+as above. The proof uses the selected answer when updating the table
+and flags before the next comparison. It stops at the same root
+combine or seek boundary as the lockstep simulation.
