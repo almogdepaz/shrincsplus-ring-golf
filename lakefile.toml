@@ -4395,6 +4395,7 @@ globs = [
   "Uniform2752QuietInduct",
   "Uniform2752QuietInject",
   "Uniform2752QuietIterate",
+  "Uniform2752QuietLift",
   "Uniform2752QuietLinear",
   "Uniform2752QuietLoop",
   "Uniform2752QuietLoopList",
