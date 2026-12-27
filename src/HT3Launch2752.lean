@@ -163,6 +163,18 @@ theorem signer {sk : SecretKey} (pc : s.pc = 0x5808) (zero : s.getReg .x11 = 0)
   · change 4 + 88986548 + j ≤ 89047877
     omega
 
+/-- The seek loop still has the address of the last installed frame. -/
+theorem Loaded.last (r : Loaded m h seed ra sp t) : t.getReg .x28 = Frames.addr 823 := by
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,parent⟩ := r.trace
+  exact parent.last
+
+/-- The first tip's nonce occupies the low half at offset 16 of its record. -/
+theorem Loaded.nonce (r : Loaded m h seed ra sp t) :
+    extractWord32 (t.getMem 0x4bbb60) 0 = 0 := by
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,stored,parent⟩ := r.trace
+  rw [parent.keep 0x4bbb60 (by decide) (by decide)]
+  exact stored.nonce
+
 theorem Loaded.readback (r : Loaded m h seed ra sp t) :
     ∃ v x y z, Source m h v 0 x ∧ Source m h v 1 y ∧ Source m h v 2 z ∧
       let a := h (TopHash.packet (payload x y z))
@@ -179,6 +191,8 @@ theorem Loaded.readback (r : Loaded m h seed ra sp t) :
 
 #print axioms follow
 #print axioms payload_eq
+#print axioms Loaded.last
+#print axioms Loaded.nonce
 #print axioms Loaded.readback
 #print axioms keygen
 #print axioms signer
