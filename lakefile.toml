@@ -4958,6 +4958,7 @@ globs = [
   "Uniform2752Source",
   "Uniform2752SpillRows",
   "Uniform2752SpillTail",
+  "Uniform2752SpillWire",
   "Uniform2752StartCounts",
   "Uniform2752StartupInputs",
   "Uniform2752Tab1",
