@@ -20,6 +20,10 @@ REMAINING NAMED INPUTS (beyond each top's own hypotheses, unchanged):
   routine (`exitOne`, carry `t`, normalized block `nb`) with `t_hi`, `nb_F`.
 * `fp : ∀ ρ ∈ support nu, FirstPasses (L2752 D) (W2752 … ρ)`: per row, sk, address and old table
   a `FirstPass` (`sp`, `short`, `pairs`, `carry`, `first`, `loss`): LocalRows §§4–5.
+* Classifier soundness (a machine lemma, not a Layout field; used by the intended `Ut`, `Us`, `Ub`,
+  `Uo` and `fp`): the signer's actual chain, HT3 and coefficient packets classify as the kinds
+  of G (`.prf`, `.wotsChain`, layer-3 HT kinds, `.pkMerge`, `.pkRepeat0/1`), and its tips, joins,
+  judge draws and owner packets as the block kinds of `classes2752`.
 -/
 namespace Uniform2752.Reuse.Mask
 open Alias29.Shortage Alias29.Shortage.Keys

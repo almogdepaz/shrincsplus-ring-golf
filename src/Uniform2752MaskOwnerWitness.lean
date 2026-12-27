@@ -23,6 +23,12 @@ import Uniform2752MaskClasses
   is `clear ∧ W`, the existential collapsed.
 * `wfull`, `law_wfull`: the Witness with W* on all four rows, and `law_rows` at it.
 
+Cells in neither G nor any block range freely: they are in no `F` (upper or owner) except that
+the deep ring rows (low byte 231, rows 2–45) are now in the owner's F(p) via `deepAt`. The rest are
+framed queries, queries classified `.other` (other than deep rows), and queries of a block kind
+whose decoder returns none (`treeAddr`, `posAddr` or the place reading out of range). These are
+intended extension data: independent, unused non-draw entries in every test.
+
 Not claimed: the physical routine itself (`exitOne`, `t`, `nb` are abstract here), that it
 satisfies `t_hi` and `nb_F`, or that `deepAt` is all of DeepRead's Dₚ (operands included).
 -/
@@ -68,6 +74,9 @@ def layoutWith (D : Finset Query) (X : P → Set Query) (hX : ∀ p q, q ∈ X p
   owner_top p j t := C.not_mem_F_lower (by simp [Addr.rank]) _ j.2
   owner_suffix p j s := C.not_mem_F_lower (by simp [Addr.rank]) _ j.2
   owner_branch p j b := C.not_mem_F_lower (by simp [Addr.rank]) _ j.2
+  low_top_suffix s j t := C.not_mem_F_lower (by simp [Addr.rank]) _ j.2
+  low_top_branch b j t := C.not_mem_F_lower (by simp [Addr.rank]) _ j.2
+  low_suffix_branch b j s := C.not_mem_F_lower (by simp [Addr.rank]) _ j.2
   fixed := {q | q.1 ∈ C.G}
   fixed_top _ _ h := Or.inl h
   fixed_suffix _ _ h := Or.inl h
@@ -79,6 +88,10 @@ def layoutWith (D : Finset Query) (X : P → Set Query) (hX : ∀ p q, q ∈ X p
   up_leaf_top p t j := Or.inl (C.mem_F_of_higher (by simp [Addr.rank]) _ j.2)
   up_leaf_suffix p s j := Or.inl (C.mem_F_of_higher (by simp [Addr.rank]) _ j.2)
   up_leaf p b j := Or.inl (C.mem_F_of_higher (by simp [Addr.rank]) _ j.2)
+
+theorem layoutWith_fixed_G (D : Finset Query) (X : P → Set Query)
+    (hX : ∀ p q, q ∈ X p → C.row q = none) : ∀ q : D, q.1 ∈ C.G → q ∈ (C.layoutWith D X hX).fixed :=
+  fun _ h => h
 
 end Classes
 

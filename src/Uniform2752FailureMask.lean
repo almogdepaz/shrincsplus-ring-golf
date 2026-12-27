@@ -26,7 +26,7 @@ predicates, proves §3's `keep` and §5's assembly, and leaves §4 open as named
 
 NAMED INPUTS:
 * `Layout`: the blocks and the disjointness (`apart` in a row; owner blocks outside every upper
-  `F`). This is the header and packet-field argument of §3.
+  `F`; each lower block outside every higher `F`, `low_*`). This is the header and packet-field argument of §3.
 * `Witness`: the zero-witness predicates (UpperLaw §4.1's W* on the upper rows, built in
   `Uniform2752MaskUpperWitness`; the owner's physical bit).
 * `Bounds`: one `Local` per row, sk, address and old table: §4's FreshRetry row, the new `fail`
@@ -100,6 +100,10 @@ structure Layout (D : Finset Query) where
   owner_top : ∀ p j t, leaf.block p j ∉ top.F t
   owner_suffix : ∀ p j s, leaf.block p j ∉ suffix.F s
   owner_branch : ∀ p j b, leaf.block p j ∉ branch.F b
+  /-- Lower blocks lie outside every higher fixed set. -/
+  low_top_suffix : ∀ s j t, suffix.block s j ∉ top.F t
+  low_top_branch : ∀ b j t, branch.block b j ∉ top.F t
+  low_suffix_branch : ∀ b j s, branch.block b j ∉ suffix.F s
   /-- The data held fixed in every test (chain, HT3, installed coefficients). -/
   fixed : Set D
   fixed_top : ∀ t, fixed ⊆ top.F t

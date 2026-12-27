@@ -11,7 +11,8 @@ one function `row : Query → Option Addr`, so distinct blocks are disjoint by c
   of `G` lies in a block).
 * `Classes.layout`: the `Layout D` with `J(a) = {q ∈ D | row q = some a}`, inclusion as block, and
   `F(a) = G ∪ {q | row q is strictly higher} ∪ J(a)`. Every Layout field is proved: `own`,
-  `apart`, the three owner exclusions, `fixed_*` (fixed := G) and `up_*`.
+  `apart`, the three owner exclusions, the three lower-block exclusions `low_*`, `fixed_*`
+  (fixed := G, `fixed_G`) and `up_*`.
 * `htAddr`: the HT tips and joins of FailureScope §2's table, read with `classifyQuery`
   (PacketClassifier, on main): `htLeafFirst/htLeafAgain/htMerkle layer tree …` at layer 2, 1, 0
   give top `d = tree`, suffix `tree = c + 512 d`, branch `tree = b + 1024 (c + 512 d)` (`b < 992`).
@@ -91,6 +92,9 @@ def layout (D : Finset Query) : Layout D where
   owner_top p j t := C.not_mem_F_lower (by simp [Addr.rank]) _ j.2
   owner_suffix p j s := C.not_mem_F_lower (by simp [Addr.rank]) _ j.2
   owner_branch p j b := C.not_mem_F_lower (by simp [Addr.rank]) _ j.2
+  low_top_suffix s j t := C.not_mem_F_lower (by simp [Addr.rank]) _ j.2
+  low_top_branch b j t := C.not_mem_F_lower (by simp [Addr.rank]) _ j.2
+  low_suffix_branch b j s := C.not_mem_F_lower (by simp [Addr.rank]) _ j.2
   fixed := {q | q.1 ∈ C.G}
   fixed_top _ _ h := Or.inl h
   fixed_suffix _ _ h := Or.inl h
@@ -102,6 +106,10 @@ def layout (D : Finset Query) : Layout D where
   up_leaf_top p t j := C.mem_F_of_higher (by simp [Addr.rank]) _ j.2
   up_leaf_suffix p s j := C.mem_F_of_higher (by simp [Addr.rank]) _ j.2
   up_leaf p b j := C.mem_F_of_higher (by simp [Addr.rank]) _ j.2
+
+/-- Every cell of G is held fixed (G is `Classes` data, not a field of the abstract Layout). -/
+theorem fixed_G (D : Finset Query) : ∀ q : D, q.1 ∈ C.G → q ∈ (C.layout D).fixed :=
+  fun _ h => h
 
 end Classes
 
