@@ -45,3 +45,29 @@ also agrees with the state immediately after that leaf’s dispatch.
 `LowerCall.Loaded.read` permits later reads whenever `Available` holds
 between the leaf return and the read state. Subsequent search steps
 are outside this proof.
+
+## Reading the endpoints at the first tip
+
+[LowerLeafTip](../src/LowerLeafTip.lean) connects the returned triples
+to the [first tip path](SignRouteTip.md). Starting with a lower tree
+request and its count table, `LowerCall.Tip.opening` runs the tree
+prologue, every leaf, initialization and the first tip path up to the
+reduced reply. It gives `Readback` for every valid leaf in that state.
+`Tip.Landed.read` also gives this result directly from the leaf,
+initialization and first tip witnesses.
+
+`Tip.Source` identifies the live endpoint state just before leaf zero
+exported its three nodes. `Source.issue` gives the ordinary steps from
+the initial search to a one-block HASH on those endpoints. Words 2,
+5 and 8 contribute to the tag, and words 0, 1, 3, 4, 6 and 7 fill
+the six data limbs. The tree index comes from x11 at the original
+request. The returned value is parsed from this answer at HT0 and
+from a second HASH at HT1 and HT2.
+
+| Layer | Steps from initial search to first HASH | Tip HASH blocks | Block bound from request through reduction |
+|---|---:|---:|---:|
+| HT0 | 180 | 1 | 570,412 |
+| HT1 | 198 | 2 | 917,685 |
+| HT2 | 180 | 2 | 570,413 |
+
+The bounds stop before inserting the first candidate into a list.
