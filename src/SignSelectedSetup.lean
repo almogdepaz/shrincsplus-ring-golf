@@ -71,12 +71,13 @@ theorem saved_preserve {src : Nat → Word} {u : MachineState} {i : Nat}
 /-- Complete path from the selected branch destination to the return
 of the second count call. Keep both tables and the zero
 padding used to narrow the row for HT3, and the relocated heap. -/
-theorem Chosen.run_counts {input : ShrincsGolf.Input images2752.sizes .sign}
+theorem Chosen.run_counts_high {input : ShrincsGolf.Input images2752.sizes .sign}
     (d : Chosen (initialState images2752 .sign input) mark s) :
     ∃ u j c, j ≤ 51860 ∧ c ≤ 51878 ∧ Steps image (s.setPC 0x1018) j c u ∧
       (∃ start, Counts.Done start u) ∧
       (∀ i, 2 ≤ i → i < 824 → SaveTop.Saved (s.setPC 0x1018) u (SaveTop.source s) i) ∧
-      Counted (initialState images2752 .sign input) mark u := by
+      Counted (initialState images2752 .sign input) mark u ∧
+      ∀ a : Word, 0x58000 ≤ a.toNat → u.getMem a = s.getMem a := by
   have tree := SaveTop.selected d.bounds
   have tree' : SaveTop.Selected (s.setPC 0x1018) (SaveTop.source s) :=
     ⟨tree.left,tree.right,tree.valid,tree.children⟩
@@ -95,8 +96,8 @@ theorem Chosen.run_counts {input : ShrincsGolf.Input images2752.sizes .sign}
     rw [splitDone.frame a (by omega),done.frame a (by omega)]
     exact (d.frame a (.inr ⟨lo,hi⟩)).trans (initial_empty input a lo hi)
   obtain ⟨u,j',c',hj',hc',build,out⟩ := Counts.run splitDone.pc empty
-  refine ⟨_,_,_,?_,?_,(copy.trans splitRun).trans build,⟨_,out⟩,?_,out.pc,
-    (out.regs _ (by decide)).trans x2,?_,?_⟩
+  refine ⟨_,_,_,?_,?_,(copy.trans splitRun).trans build,⟨_,out⟩,?_,⟨out.pc,
+    (out.regs _ (by decide)).trans x2,?_,?_⟩,?_⟩
   · omega
   · omega
   · intro i lo hi
@@ -110,6 +111,18 @@ theorem Chosen.run_counts {input : ShrincsGolf.Input images2752.sizes .sign}
   · intro x
     rw [out.frame _ (by split <;> decide), ← d.selected, ← same]
     exact splitDone.stored.tokens x
+  · intro a ha
+    exact (out.frame a (by omega)).trans
+      ((splitDone.frame a (by omega)).trans (done.frame a (by omega)))
+
+theorem Chosen.run_counts {input : ShrincsGolf.Input images2752.sizes .sign}
+    (d : Chosen (initialState images2752 .sign input) mark s) :
+    ∃ u j c, j ≤ 51860 ∧ c ≤ 51878 ∧ Steps image (s.setPC 0x1018) j c u ∧
+      (∃ start, Counts.Done start u) ∧
+      (∀ i, 2 ≤ i → i < 824 → SaveTop.Saved (s.setPC 0x1018) u (SaveTop.source s) i) ∧
+      Counted (initialState images2752 .sign input) mark u := by
+  obtain ⟨u,j,c,hj,hc,run,counts,saved,counted,_⟩ := d.run_counts_high
+  exact ⟨u,j,c,hj,hc,run,counts,saved,counted⟩
 
 /-- Complete path from the selected branch destination to the return
 of the second count call. Keep the width-54 count table as well as the scan inputs. -/
