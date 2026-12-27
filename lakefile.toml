@@ -4469,6 +4469,7 @@ globs = [
   "Uniform2752FinalPWindowBoundOffsetATrue",
   "Uniform2752FinalPWindowBoundOffsetAdd",
   "Uniform2752FinalPWindowBoundOffsetAdd3",
+  "Uniform2752FinalPWindowFunded",
   "Uniform2752FinalPWindowOffset",
   "Uniform2752FinalPWindowOffsetAdd",
   "Uniform2752FinalPWindowSched",
