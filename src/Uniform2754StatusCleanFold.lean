@@ -19,6 +19,7 @@ open ShrincsGolfCandidate.S2795.Machine.Base
 open ShrincsGolfCandidate.S2795.Wire (mkQuery mkQuery_blocks)
 open Alias29.U2752.LeafMark
 open Alias29.U2752.LeafMark.Fold (roundSteps total select_pair modified changed chainSteps)
+open Alias29.U2752.LeafMark (chainPrice)
 set_option maxRecDepth 7000
 set_option maxHeartbeats 1200000
 
@@ -114,10 +115,13 @@ structure Kept (m : Mode) (s t : MachineState) (f d : Nat) : Prop where
 /-- The clean twin of `chain_run`, for every digit. -/
 theorem clean_chain (d : Fin 22) (ready : Ready m s f d.val 0)
     (h30 : (s.getReg .x30).toNat % 4096 = 0) (hf : f < 412) (h : Hash) :
-    ∃ t n, CleanRuns m.image h Off s t n ∧ Kept m s t f d.val := by
+    ∃ t, CleanRuns m.image h Off s t (chainPrice m d).1 ∧ Kept m s t f d.val := by
   by_cases small : d.val < 13
   · obtain ⟨t, run, done⟩ := clean_plain ready h30 hf small h
-    refine ⟨t, _, run, done.pc, done.digit, done.ptr, ?_, done.lo, done.mid, done.hi⟩
+    have e : (chainPrice m d).1 = (leftCost m + 22)*last d.val + (leftCost m + 10) := by
+      unfold chainPrice; rw [dif_pos small]
+    rw [e]
+    refine ⟨t, run, done.pc, done.digit, done.ptr, ?_, done.lo, done.mid, done.hi⟩
     intro r hr
     exact done.regs r (by simp [modified] at hr; simp [dirty,hr])
   · let i : Fin 9 := ⟨d.val-13, by omega⟩
@@ -128,7 +132,16 @@ theorem clean_chain (d : Fin 22) (ready : Ready m s f d.val 0)
     rw [← lastStep] at exit
     obtain ⟨t, ut, done⟩ := terminal exit hf (by omega)
     rw [eq] at done
-    refine ⟨t, _, su.trans (CleanRuns.ordinary ut), done.pc, done.digit, done.ptr, ?_,
+    have e : (chainPrice m d).1 = total (roundSteps m i) 0 42 + (leftCost m + 10) := by
+      have c : (chainPrice m d).1 = (Fold.price i).1 + 43 * leftCost m := by
+        unfold chainPrice; rw [dif_neg small]
+      rw [c]
+      obtain ⟨a, _, b, _⟩ := Fold.exact_price i
+      cases m with
+      | keygen => unfold chainSteps at a; simp [leftCost] at a ⊢; omega
+      | sign => unfold chainSteps at b; simp [leftCost] at b ⊢; omega
+    rw [e]
+    refine ⟨t, su.trans (CleanRuns.ordinary ut), done.pc, done.digit, done.ptr, ?_,
       done.lo, done.mid, done.hi⟩
     intro r hr
     exact (done.regs _ (by simp [modified] at hr; simp [dirty,hr])).trans (ru _ hr)
