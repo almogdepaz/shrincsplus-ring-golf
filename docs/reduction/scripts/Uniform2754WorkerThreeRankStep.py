@@ -30,6 +30,38 @@ def bank():
         return E.unpack(root, "EBankDefs", "sharedRawRankGroup")
 
 
+def entries(offset, helper, target):
+    # Subtract twice the target site before testing either child.
+    used = sends = added = 0
+    for bit in (3, 2, 1, 0):
+        b, c = helper >> bit & 1, target >> bit & 1
+        child = (2 * offset + b) % 2049
+        other = (2 * offset + 1 - b) % 2049
+        added += (child < 2) - (offset == 0)
+        if offset and (child < 2 or other == 1 - c):
+            used += 1
+            if child >= 2:
+                sends += 1
+        offset = (child - c) % 2049
+    return used, sends, added
+
+
+def check_entries():
+    rows = Counter()
+    for x, b, c in product(range(2049), range(16), range(16)):
+        m, e, a = entries(x, b, c)
+        assert 0 <= e <= m <= 1 and m == e + a
+        rows[m, e, a] += 1
+    assert set(rows) == {(0, 0, 0), (1, 0, 1), (1, 1, 0)}
+    # One center and two labelled sends at time 12 on the zero route.
+    x = (2**12 + 1027) % 2049
+    assert x == 1025
+    block = [entries(0, 0, 0)] + [entries(x, 8, 0)] * 2
+    m, e, a = map(sum, zip(*block))
+    assert (m, m - min(1, e), a) == (2, 1, 0)
+    print("Physical blocks", sum(rows.values()), sorted(rows.items()))
+
+
 def check_bins():
     bins = {}
     for n in sorted({n for _, n in R.S.W.BOOKS}):
@@ -119,6 +151,47 @@ def local(run, words, top, box):
     )
 
 
+def collapse(atoms, x, mask):
+    rows = [[0] * 3 for _ in range(5)]
+    for index, occupied, slot, units, counts in atoms:
+        if not occupied & mask:
+            rows[index][slot] += units * counts[x]
+    return tuple(rows[4]), tuple(map(tuple, rows[:4]))
+
+
+def controls(atoms, top, full, intervals):
+    # Shape 4 allows every run. At the top corner every word passes.
+    # Mask 2 forbids slot 1 and distinguishes central from merely live.
+    rules = (
+        ("double send copies", 0),
+        ("omit departures", 2),
+        ("occupy entry", 2),
+        ("omit send shift", 0),
+        ("drop final entry survivor", 0),
+        ("use short radius on sends", 0),
+    )
+    for rule, mask in rules:
+        bad = []
+        for (kind, t, j), (index, bits, slot, units, counts) in zip(run_list(0), atoms):
+            if rule == "double send copies" and kind == "send":
+                units *= 2
+            if rule == "omit departures" and kind in ("initial", "joins") and j < 4:
+                bits &= ~(1 << j)
+            if rule == "occupy entry" and kind == "joins":
+                bits |= 1 << t
+            if rule == "omit send shift" and kind == "send":
+                units >>= 192
+            if rule == "drop final entry survivor" and kind == "joins" and t == 3:
+                slot = 0
+            if rule == "use short radius on sends" and kind == "send" and t == 1:
+                slot = 0
+            bad.append((index, bits, slot, units, counts))
+        expected = R.S.runs(0, full, intervals, mask)
+        assert collapse(atoms, top, mask) == expected
+        assert collapse(bad, top, mask) != expected, rule
+    print("Incorrect local rules rejected", len(rules))
+
+
 def factors(shape, bins):
     # Rebuild the inputs to the product using offers of individual words.
     # Use interval counts only to compare the resulting factors.
@@ -143,17 +216,15 @@ def factors(shape, bins):
         corners += 1
         forward, full, intervals = next(windows)
         assert forward == delta and full == tuple(a == b for a, b in zip(x, top))
+        if shape == 4 and x == top:
+            controls(atoms, top, full, intervals)
         for mask in range(0, 16, 2):
-            rows = [[0] * 3 for _ in range(5)]
-            for index, occupied, slot, units, counts in atoms:
-                if not occupied & mask:
-                    rows[index][slot] += units * counts[x]
-            key = tuple(rows[4]), tuple(map(tuple, rows[:4]))
+            key = collapse(atoms, x, mask)
             assert key == R.S.runs(start, full, intervals, mask)
             if not mask:
                 ordinary[key] += delta
             retained[key] += (-1) ** mask.bit_count() * delta
-    assert next(windows, None) is None
+    assert H[top] > 0 and next(windows, None) is None
     print("Local", shape, "runs", len(atoms), "box", len(box), "corners", corners)
     return ordinary, retained
 
@@ -246,6 +317,7 @@ def check(shape, shared, bins):
 
 
 def main():
+    check_entries()
     bins = check_bins()
     shared = bank()
     assert R.L.SHAPES == ((0, 4), (1, 3), (1, 2), (1, 1), (2, 0), (3, 0))
