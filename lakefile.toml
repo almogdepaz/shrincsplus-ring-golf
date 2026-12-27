@@ -4352,6 +4352,7 @@ globs = [
   "Uniform2752QuietFeeSum",
   "Uniform2752QuietFinal",
   "Uniform2752QuietGroup",
+  "Uniform2752QuietGroupPair",
   "Uniform2752QuietHistoryRow",
   "Uniform2752QuietHybrid",
   "Uniform2752QuietInduct",
