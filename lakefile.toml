@@ -4490,6 +4490,7 @@ globs = [
   "Uniform2752FinalPUsable",
   "Uniform2752FinalPWeak",
   "Uniform2752FinalPWindow",
+  "Uniform2752FinalPWindowAllowance",
   "Uniform2752FinalPWindowBoundOffset",
   "Uniform2752FinalPWindowBoundOffsetA",
   "Uniform2752FinalPWindowBoundOffsetATrue",
