@@ -50,9 +50,11 @@ plus changed modules with complete local imports on pull requests. A passing
 [smoke run](https://github.com/bramcohen/shrincsplus-ring-golf/actions/runs/51666306031)
 does not mean all 16 roots have been checked.
 
-The CI hygiene job checks the module list first. Run
-`python3 tools/buildable.py --check-globs` locally before the longer tests.
-If the same names appear out of order or with duplicates, the check reports the
+CI checks the module list, imports, exclusions and Lean source files before
+running the Python tests and regenerating the D1 bundle. For quick feedback
+in a clean checkout, run `python3 tools/buildable.py --check-globs` followed by
+`python3 tools/check_imports.py --check-exclusions`.
+If the same names appear out of order or with duplicates, the glob check reports the
 first differing line in `lakefile.toml`. Compare with `python3 tools/build.py --lake-globs`.
 
 Run `python3 -B -m tools.run_tests` from the repository root to match CI.
