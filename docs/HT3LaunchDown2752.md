@@ -16,6 +16,8 @@ low bit of STEP. No memory changes during either descent.
 [The installed fields](../src/HT3LaunchBranchFields2752.lean) supply
 the frame conditions in both images. The two descents add 36 cycles
 and no further HASH calls to the first ascent.
+[The keygen fuel bound](HT3LaunchDownBound2752.md) splits execution
+at the resulting seek for any initial fuel.
 
 | Theorem | Maximum instructions | Maximum cycles | HASH blocks |
 | --- | ---: | ---: | ---: |
