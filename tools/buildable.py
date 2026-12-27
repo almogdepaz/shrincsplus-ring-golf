@@ -81,8 +81,10 @@ def check_globs(mods: list[str]) -> tuple[bool, str]:
     if actual == expected:
         count = sum(1 for mod in mods if not is_vendored(mod))
         return True, f"lakefile.toml globs OK ({count} entries)"
-    exp_set = set(expected.splitlines()[1:-1])
-    act_set = set(actual.splitlines()[1:-1])
+    exp_lines = expected.split("\n")
+    act_lines = actual.split("\n")
+    exp_set = set(exp_lines[1:-1])
+    act_set = set(act_lines[1:-1])
     added = sorted(exp_set - act_set)
     removed = sorted(act_set - exp_set)
     parts = ["lakefile.toml Uniform2754 globs out of sync with src/:"]
@@ -90,6 +92,14 @@ def check_globs(mods: list[str]) -> tuple[bool, str]:
         parts.append(f"  missing in lakefile.toml ({len(added)}): {', '.join(added[:10])}")
     if removed:
         parts.append(f"  extra in lakefile.toml ({len(removed)}): {', '.join(removed[:10])}")
+    if not added and not removed:
+        # Sets hide reordering and repeats. Include the closing ] for trailing duplicates.
+        start = text.count("\n", 0, m.start()) + 1
+        for line, (want, got) in enumerate(zip(exp_lines, act_lines), start):
+            if want != got:
+                parts.append(f"  lakefile.toml:{line}: expected {want.strip().removesuffix(',')}, "
+                             f"got {got.strip().removesuffix(',')}")
+                break
     return False, "\n".join(parts)
 
 
