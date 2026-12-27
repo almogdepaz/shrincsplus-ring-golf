@@ -122,3 +122,51 @@ projection at the endpoint. The three lower tree contracts and
 their individual budgets are the same as for `to_seek_storage`.
 Lower misses use their original layer-specific retry logic. The
 remaining owner traversal starts at the resume PC.
+
+## Second owner call
+
+`Search.first_trace` retains the first descent, tip entry and menu
+result in addition to the original `First` postcondition. The latter
+is still available through `Search.first`. The extra states let
+[SignMenuRouteSecond](../src/SignMenuRouteSecond.lean) recover the
+right sibling from the installed heap and run the
+[45 instructions after resume](SignStoreOwner.md#resume-and-second-tip).
+The only modified doubleword contains the parent step and cursor.
+The saved retry state, scan projection, path cursor and cache flags
+all survive.
+
+Owner one starts clear. Its second menu costs another 49 compression
+blocks. [SignOwnerPair](../src/SignOwnerPair.lean) checks both list
+ends, both zero twin markers, the unchanged first 32-byte record
+and the updated parent state at the second resume. `Search.second`
+uses 98 blocks of allowance for the two calls. The endpoint `Second`
+includes both tip states, both menu results and the intervening
+steps. The cache slices from owner two onward and the interval
+`[0x2060,0x80000)` still agree with the initial seek memory.
+
+`Ring.second` adds the ring price. `to_second` carries the live
+projection and retains the lower-layer retry branches, with the same
+three tree contracts and support conditions as `to_first`. The next
+partner comparison and any later owner calls remain outside this segment.
+
+## First partner comparison
+
+[SignOwnerComparison](../src/SignOwnerComparison.lean) executes the
+next 25 instructions and cycles. The first 16 return to the parent,
+compute the partner range and load the second draw's label. The range
+covers just the first record. Either outcome takes nine more
+instructions and writes only the parent step and cursor doubleword.
+
+* On equal labels the code saves the end of the first list as its
+  cursor and keeps step one. Register x17 points to the first record
+  and x18 to the second. The matched handler starts at seek plus
+  360 bytes, with `TopHash.PairReady`.
+* On unequal labels the code clears the cursor, advances to step two
+  and returns to seek.
+
+[SignMenuRouteComparison](../src/SignMenuRouteComparison.lean) relates
+the labels to the low bytes of the two actual menu root replies.
+`Search.compare` and `to_comparison` carry the saved scan state through
+both outcomes with the same allowance as the two-call segment.
+They stop at the branch destination. The matched hash and the later
+seek iterations remain outside the segment.
