@@ -4913,6 +4913,7 @@ globs = [
   "Uniform2752LocalFourPlaced",
   "Uniform2752LocalFourReprice",
   "Uniform2752LocalFourRow",
+  "Uniform2752LocalFourSeats",
   "Uniform2752LocalFourSecond",
   "Uniform2752LocalFourTariffs",
   "Uniform2752Loop",
