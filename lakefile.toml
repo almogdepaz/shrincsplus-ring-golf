@@ -4899,6 +4899,7 @@ globs = [
   "Uniform2752Raw",
   "Uniform2752RawPrice",
   "Uniform2752Receipt",
+  "Uniform2752ReceiptCells",
   "Uniform2752ReceiptSum",
   "Uniform2752Reduced",
   "Uniform2752ReplayCore",
