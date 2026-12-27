@@ -73,7 +73,20 @@ theorem keep (s : MachineState) (w : Word) (hw : w.toNat < 4096 ∨ 4192 ≤ w.t
     rw [memEval, if_neg ne]
     exact ih (fun p hp => bounds p (List.mem_cons_of_mem _ hp))
 
-theorem enter (hc : CodeAt im base code) (pc : o.pc = base) (args : Args o p st n x)
+/- In the verifier the three moves fall through to endpoint storage.
+The standalone reference continues with a RET. -/
+namespace Inline
+
+structure Output (o : MachineState) (base : Word) (x : Node) (t : MachineState) : Prop
+    extends Frame o t, Value t x where
+  pc : t.pc = base + 156#64
+
+theorem core (hc : CodeAt im base code) : CodeAt im base (code.take 39) := by
+  have sub := CodeAt.sub hc 0 39 (by decide)
+  rw [Nat.mul_zero,BitVec.add_zero] at sub
+  exact sub
+
+theorem enter (hc : CodeAt im base (code.take 39)) (pc : o.pc = base) (args : Args o p st n x)
     (h : st < 128) :
     ∃ s, Steps im o 17 17 s ∧ Inv o base p st n x s := by
   have sub : CodeAt im base setup := by
@@ -90,7 +103,7 @@ theorem enter (hc : CodeAt im base code) (pc : o.pc = base) (args : Args o p st 
   · change o.getReg .x13 + (o.getReg .x15 <<< (33 : Nat)) = _
     rw [args.low, args.start, header_init p h]
 
-theorem test (hc : CodeAt im base code) (hs : Inv o base p st n x s) (hn : n < 128) :
+theorem test (hc : CodeAt im base (code.take 39)) (hs : Inv o base p st n x s) (hn : n < 128) :
     Steps im s 1 1 (s.setPC (if n = 0 then base + 144#64 else base + 72#64)) := by
   have hf : fetch im s = some (.base (.BEQ .x16 .x0 76#13)) :=
     CodeAt.fetch_at hc 17 0x04080663#32 rfl s hs.pc
@@ -110,7 +123,7 @@ theorem test (hc : CodeAt im base code) (hs : Inv o base p st n x s) (hn : n < 1
     split <;> rw [BitVec.add_assoc] <;> rfl
   exact Steps.step hf step (Steps.refl _)
 
-theorem back (hc : CodeAt im base code) (pc : s.pc = base + 140#64) :
+theorem back (hc : CodeAt im base (code.take 39)) (pc : s.pc = base + 140#64) :
     Steps im s 1 1 (s.setPC (base + 68#64)) := by
   have hf : fetch im s = some (.base (.JAL .x0 (BitVec.ofInt 21 (-72)))) :=
     CodeAt.fetch_at hc 35 0xfb9ff06f#32 rfl s pc
@@ -121,21 +134,41 @@ theorem back (hc : CodeAt im base code) (pc : s.pc = base + 140#64) :
     rfl
   exact Steps.step hf step (Steps.refl _)
 
-theorem leave (hc : CodeAt im base code) (hs : Inv o base p st 0 x s) :
-    ∃ t, Steps im s 5 5 t ∧ Output o x t := by
+theorem leave (hc : CodeAt im base (code.take 39)) (hs : Inv o base p st 0 x s) :
+    ∃ t, Steps im s 4 4 t ∧ Output o base x t := by
   have jump : Steps im s 1 1 (s.setPC (base + 144#64)) := test hc hs (by decide)
   have sub : CodeAt im (base + 144#64) finish := CodeAt.sub hc 36 3 (by decide)
   let u := s.setPC (base + 144#64)
   have run := symRun_reloc outRun rfl sub u rfl True.intro
   rw [show outRun.res.pc.eval u = 4108#64 by rfl,
     bv_reloc_off base 144#64 4108#64 156#64 (by decide)] at run
-  refine ⟨_, (jump.trans run).trans (Steps.of_ret hc 39 rfl _ rfl),
-    ⟨⟨?_, ?_⟩, ⟨hs.lo, hs.mid, hs.hi⟩, ?_⟩⟩
+  refine ⟨_, jump.trans run, ⟨⟨?_, ?_⟩, ⟨hs.lo, hs.mid, hs.hi⟩, rfl⟩⟩
   · have regs := SymState.regsPreserved (clob := clobber) (st := outRun.res.st) rfl u (base + 156#64)
     intro r hr
     exact (regs r hr).trans (hs.regs r hr)
   · exact hs.mem
-  · exact congrArg (· &&& ~~~1#64) (hs.regs .x1 (by decide))
+
+end Inline
+
+theorem enter (hc : CodeAt im base code) (pc : o.pc = base) (args : Args o p st n x)
+    (h : st < 128) :
+    ∃ s, Steps im o 17 17 s ∧ Inv o base p st n x s :=
+  Inline.enter (Inline.core hc) pc args h
+
+theorem test (hc : CodeAt im base code) (hs : Inv o base p st n x s) (hn : n < 128) :
+    Steps im s 1 1 (s.setPC (if n = 0 then base + 144#64 else base + 72#64)) :=
+  Inline.test (Inline.core hc) hs hn
+
+theorem back (hc : CodeAt im base code) (pc : s.pc = base + 140#64) :
+    Steps im s 1 1 (s.setPC (base + 68#64)) :=
+  Inline.back (Inline.core hc) pc
+
+theorem leave (hc : CodeAt im base code) (hs : Inv o base p st 0 x s) :
+    ∃ t, Steps im s 5 5 t ∧ Output o x t := by
+  obtain ⟨t, steps, out⟩ := Inline.leave (Inline.core hc) hs
+  exact ⟨_, steps.trans (Steps.of_ret hc 39 rfl t out.pc),
+    ⟨⟨out.regs,out.mem⟩,⟨out.lo,out.mid,out.hi⟩,
+      congrArg (· &&& ~~~1#64) (out.regs .x1 (by decide))⟩⟩
 
 #print axioms enter
 #print axioms test
