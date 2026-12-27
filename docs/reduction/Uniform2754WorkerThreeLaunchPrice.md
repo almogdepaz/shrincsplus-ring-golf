@@ -66,6 +66,18 @@ makes no estimate on the chance that the submitted
 **verification** place has not issued. That needs
 a different argument.
 
+### 1.1 Machine inputs to the charge
+
+The call count uses **all** the columns of the
+[signer layout](https://github.com/bramcohen/shrincsplus-ring-golf/blob/a5260b9df4abb06ec4d0acdbef39b85aed0f19d2/generators/sign_image_2752.py#L34-L39),
+21 at HT0 and HT2 and 22 at HT1. The plain column
+counts P in Upper inputs §1 omit nine columns per
+layer. The proof also imports the separation of j⋆
+from every reserved family in §2.2, including both
+seed placements and the message frames. These are
+paper inputs about the physical packets and chain
+loops. The numerical check in §6 uses their values.
+
 ## 2. A charge before the sign
 
 ### 2.1 How many actions fit
@@ -113,6 +125,25 @@ and verification reads as in Issue log (5). By
 
     A + V + 3217187 J + 380724 ≤ Q,        J ≤ 2^40.
     A + V + (B+1) J ≤ Q−380724 < q.                              (3)
+
+The sign count has its own limit. The
+[restriction](https://github.com/bramcohen/shrincsplus-ring-golf/blob/d40d4c176c5c07b2b31e26efaf61ece393c92065/src/Uniform2754TransportBottomDriverLifetime.lean#L16-L22) starts at
+`min q LIFETIME`, with [`LIFETIME = 2^40`](https://github.com/bramcohen/shrincsplus-ring-golf/blob/d40d4c176c5c07b2b31e26efaf61ece393c92065/src/ShrincsGolf/Parameters.lean#L35-L36).
+It passes the same allowance through each coin or hash request,
+spends one on each sign regardless of its reply, and at zero
+returns without issuing another sign. Equivalently
+[`safe_play`](https://github.com/bramcohen/shrincsplus-ring-golf/blob/d40d4c176c5c07b2b31e26efaf61ece393c92065/src/Uniform2754TransportBottomDriverLimitedSafe.lean#L32-L38) gives
+[`Raw.Safe`](https://github.com/bramcohen/shrincsplus-ring-golf/blob/d40d4c176c5c07b2b31e26efaf61ece393c92065/src/Uniform2754TransportBottomDriverLimitedSafe.lean#L15-L18) at this allowance.
+Induction along **any** branch of the restricted tree gives
+`J ≤ min q (2^40)`. This also supplies the limit used in (6)
+on extensions outside `All`.
+
+The [security application](https://github.com/bramcohen/shrincsplus-ring-golf/blob/d40d4c176c5c07b2b31e26efaf61ece393c92065/src/Uniform2752Leaf221Glue.lean#L47-L68) takes
+`Q−2 ≤ 2^127`, hence `Q ≤ 2^127+2`. Larger budgets are covered
+by probability at most one. Even within this numerical range,
+the call floor alone would only imply
+`J ≤ ⌊(Q−380724)/3217187⌋` on a kept win. It is the restriction
+that supplies the uniform `2^40` in (3).
 
 Here `3217187−(B+1)=102178`. In particular there
 is room even for a terminal check at the common
