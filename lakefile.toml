@@ -4751,6 +4751,7 @@ globs = [
   "Uniform2752Profile",
   "Uniform2752Profiles",
   "Uniform2752Protected",
+  "Uniform2752QuietAllParams",
   "Uniform2752QuietAllSlots",
   "Uniform2752QuietAppend",
   "Uniform2752QuietAssemble",
