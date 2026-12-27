@@ -5306,6 +5306,7 @@ globs = [
   "Uniform2752WalkGuardSeedCheck",
   "Uniform2752WalkGuardSeedK",
   "Uniform2752WalkGuardSeedStep",
+  "Uniform2752WalkGuardShare",
   "Uniform2752WalkGuardSums",
   "Uniform2752Wide",
   "Uniform2752WindowBudget",
