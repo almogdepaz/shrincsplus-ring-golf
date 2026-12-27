@@ -5182,6 +5182,7 @@ globs = [
   "Uniform2752SearchStage",
   "Uniform2752Security2752",
   "Uniform2752Security2752StoreUAC",
+  "Uniform2752SecurityImages2752",
   "Uniform2752SeedAtStart",
   "Uniform2752ShortBranch",
   "Uniform2752ShortCost",

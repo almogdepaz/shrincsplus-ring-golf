@@ -1,0 +1,110 @@
+import Uniform2752ColumnsTargets
+import Uniform2752Leaf221Glue
+import Uniform2752RunDomain
+/-!
+# `images2752.Security` from the reader, the 99 targets and the keygen call floor
+
+`Reader2752 a Q`: everything `security_2752_targets` needs from one adversary `a` and budget `Q`
+(380724 ≤ Q, Q − 2 ≤ 2^127; MachineReader §1.1), with `actual` fixed to the literal win probability
+`win a Q = Pr[won ∧ calls ≤ Q | images2752.securityExperiment a]`:
+* `Dm` (MachineReader's D⁺) with `hDm : runDomain2752 a ⊆ Dm` (D⁺ contains the run domain; the
+  `DrawSplit` fields of the facts need its blocks to carry the 2^256 draw cells);
+* the four W* rows `Ut Us Ub Uo` and the first-pass facts `ft fs fb fo` at `layoutDeep Dm`;
+* the reader: `coin v adv amount`, `cmp` (n = gap = 0) and `top` (6) at `win a Q`.
+
+`security_images2752 : images2752.Security` from
+* `R : ∀ a Q, 380724 ≤ Q → Q − 2 ≤ 2^127 → Reader2752 a Q`;
+* `hT` (the 99 `TBounds` at `tgt33`), `hM1`, `hH1`;
+* `hkg`: every keygen run makes at least 380724 = 447 + 412·923 + 1 raw hash calls (MachineReader
+  §1.1), so `win a Q = 0` for Q < 380724 (`security_below_keygen_of`, `machine_experiment`): this
+  is the floor and the leaf below 380724.
+Glue: `security_of_leaf` (link reflexive, leaf = `security_2752_targets` from 380724 on and zero below,
+floor from `hkg`); `ofReal_quot` is inside `security_of_leaf`.
+-/
+set_option autoImplicit false
+
+namespace Short2755.Primary.RootGame.Alias29.External.Strong2754P
+open Windows RateAudit Finset Counter92
+open ShrincsGolfCandidate.Bgs4.Ext2899.R97
+open OracleComp OracleSpec OracleComp.EvalDist
+open scoped ENNReal Classical
+noncomputable section
+set_option maxHeartbeats 3500000
+set_option maxRecDepth 16000
+set_option exponentiation.threshold 10000
+open Census Batch ShrincsGolfCandidate.CodeW
+open _root_.Short2755.Primary.Grid.Join.Measure
+open _root_.Alias29.U2754.Digest (Answer Ticket Place)
+open CellChoice.Build
+open KeyTail
+open Distinct Reentry Coverage Credit Shared Grid.Join.CoverageSplit Moment AllRows Gain CellChoice.Prefix
+open Final2754P.Interval
+open Draw2754P.FundedOffPoint
+
+
+/-- The literal win probability of `images2752` at budget `Q`. -/
+def win (a : ShrincsGolf.Adversary _root_.Alias29.U2752.images2752.sizes) (Q : ℕ) : ℝ≥0∞ :=
+  Pr[fun (won, calls) => won = true ∧ calls ≤ Q | _root_.Alias29.U2752.images2752.securityExperiment a]
+
+/-- What the MachineReader note supplies at one adversary and budget. -/
+structure Reader2752 (a : ShrincsGolf.Adversary _root_.Alias29.U2752.images2752.sizes) (Q : ℕ) where
+  Dm : Finset ShrincsGolf.Query
+  hDm : _root_.Uniform2752.Reuse.Mask.runDomain2752 a ⊆ Dm
+  Ut : _root_.Alias29.U2754.Images.RawTable → ShrincsGolf.SecretKey → _root_.Uniform2752.Reuse.Mask.UpperRow (_root_.Uniform2752.Reuse.Mask.layoutDeep Dm).top (_root_.Uniform2752.Reuse.Mask.upperHiTop (_root_.Uniform2752.Reuse.Mask.layoutDeep Dm))
+  Us : _root_.Alias29.U2754.Images.RawTable → ShrincsGolf.SecretKey → _root_.Uniform2752.Reuse.Mask.UpperRow (_root_.Uniform2752.Reuse.Mask.layoutDeep Dm).suffix (_root_.Uniform2752.Reuse.Mask.upperHiSuffix (_root_.Uniform2752.Reuse.Mask.layoutDeep Dm))
+  Ub : _root_.Alias29.U2754.Images.RawTable → ShrincsGolf.SecretKey → _root_.Uniform2752.Reuse.Mask.UpperRow (_root_.Uniform2752.Reuse.Mask.layoutDeep Dm).branch (_root_.Uniform2752.Reuse.Mask.upperHiBranch (_root_.Uniform2752.Reuse.Mask.layoutDeep Dm))
+  Uo : _root_.Alias29.U2754.Images.RawTable → ShrincsGolf.SecretKey → _root_.Uniform2752.Reuse.Mask.OwnerRow (_root_.Uniform2752.Reuse.Mask.layoutDeep Dm)
+  ft : ∀ ρ sk t x, _root_.Uniform2752.Reuse.Mask.UpperFacts (Ut ρ sk) t x 3
+  fs : ∀ ρ sk s x, _root_.Uniform2752.Reuse.Mask.UpperFacts (Us ρ sk) s x 2
+  fb : ∀ ρ sk b x, _root_.Uniform2752.Reuse.Mask.UpperFacts (Ub ρ sk) b x 1
+  fo : ∀ ρ sk p x, _root_.Uniform2752.Reuse.Mask.OwnerFacts (Uo ρ sk) p x
+  Msg : Type
+  C : Type
+  [fMsg : Fintype Msg]
+  [dMsg : DecidableEq Msg]
+  [fC : Fintype C]
+  coin : (_root_.Alias29.U2754.Images.RawTable × Experiment.Seed Dm) → Law C
+  v : (_root_.Alias29.U2754.Images.RawTable × Experiment.Seed Dm) → C → Wide.Scan2754P.Input point2752
+  adv : (_root_.Alias29.U2754.Images.RawTable × Experiment.Seed Dm) → C → Adv Salt Msg Answer
+  amount : (_root_.Alias29.U2754.Images.RawTable × Experiment.Seed Dm) → ℝ≥0∞
+  cmp : Comparison point2752 (_root_.Uniform2752.Reuse.Mask.productFail (_root_.Uniform2752.Reuse.Mask.L2752 Dm) (_root_.Uniform2752.Reuse.Mask.W2752 Ut Us Ub Uo))
+    coin v adv (fun _ _ => 0) Q amount (fun _ => 0)
+  top : win a Q ≤ ENNReal.ofReal (biasFactor:ℝ) *
+    expectedValue (_root_.Uniform2752.Reuse.Mask.avgKeys _root_.Uniform2752.Reuse.Mask.nu (Experiment.original Dm)) amount
+
+attribute [instance] Reader2752.fMsg Reader2752.dMsg Reader2752.fC
+
+/-- **`images2752.Security`.** -/
+theorem security_images2752
+    (R : ∀ (a : ShrincsGolf.Adversary _root_.Alias29.U2752.images2752.sizes) (Q : ℕ), 380724 ≤ Q → Q - 2 ≤ 2^127 →
+      Reader2752 a Q)
+    (hT : ∀ k i, _root_.Uniform2754.ChainDetailed.Product.Columns.chosen k i →
+      Reentry.ScalarCell.TBounds k i (Targets.tgt33 k i).1 (Targets.tgt33 k i).2.1 (Targets.tgt33 k i).2.2)
+    (hM1 : 10^6 * (5713/4002 : ℚ) * Reentry.tableCost repairRate ≤ 10375)
+    (hH1 : 10^6 * largeBill coreHeavy ≤ 71358/100)
+    (hkg : ∀ h sk, 380724 ≤ _root_.Alias29.Contest.calls h
+      (_root_.Alias29.Contest.machinePrograms _root_.Alias29.U2752.images2752 .keygen sk)) :
+    _root_.Alias29.U2752.images2752.Security := by
+  have zero : ∀ (a : ShrincsGolf.Adversary _root_.Alias29.U2752.images2752.sizes) (Q : ℕ),
+      Q < 380724 → win a Q = 0 := by
+    intro a Q hQ
+    have h0 := _root_.Alias29.Contest.security_below_keygen_of
+      (_root_.Alias29.Contest.machinePrograms _root_.Alias29.U2752.images2752) 380724 hkg a Q hQ
+    rw [_root_.Alias29.Contest.machine_experiment] at h0
+    exact h0
+  refine _root_.Uniform2752.Leaf221Glue.security_of_leaf _root_.Alias29.U2752.images2752 win
+    (fun _ _ _ => le_rfl) ?_ ?_
+  · intro a Q h3 hhi
+    by_cases hs : Q < 380724
+    · rw [zero a Q hs]; exact bot_le
+    let r := R a Q (not_lt.mp hs) hhi
+    have := security_2752_targets r.Ut r.Us r.Ub r.Uo r.coin r.v r.adv Q r.amount (win a Q)
+      r.ft r.fs r.fb r.fo hT hM1 hH1 h3 hhi r.cmp r.top
+    refine this.trans (le_of_eq ?_)
+    congr 1
+  · intro a Q _ h3
+    exact (le_of_eq (zero a Q (by omega))).trans bot_le
+
+#print axioms security_images2752
+end
+end Short2755.Primary.RootGame.Alias29.External.Strong2754P
