@@ -22,3 +22,9 @@ field at offset 20, which points to frame 128. At the return to the
 resume code, x4 names frame 256, x7 is zero, and the persistent HASH
 and control registers still match their values at the parent seek.
 The next resume instructions are outside this segment.
+
+`Loaded.first_insert_keep` also preserves x2, the word at `0x2008`,
+and the interval `[0x80000, 0xb2010)` apart from those two doublewords
+and the first doubleword in frame 513. This includes the full triple
+buffer and saved caller link. The [next tip proof](HT3LaunchFourth2752.md)
+uses this larger interval to recover frame 514 after the ascent.

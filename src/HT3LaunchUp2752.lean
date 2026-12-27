@@ -28,9 +28,9 @@ structure FirstAscent (m : Mode) (h : Hash) (s v : MachineState) : Prop where
     Steps m.image u 21 21 v ∧ AfterZero (addr 128) u v
   marks : ∀ q, Retained.Bank q → v.getMem q = s.getMem q
 
-theorem FirstInsertion.up (r : FirstInsertion m h s u) (frame : InsertFrame s u)
+theorem FirstInsertion.up_frame (r : FirstInsertion m h s u) (frame : InsertFrame s u)
     (fields : ParentFields s) :
-    ∃ v, Steps m.image u 21 21 v ∧ FirstAscent m h s v := by
+    ∃ v, Steps m.image u 21 21 v ∧ FirstAscent m h s v ∧ AfterZero (addr 128) u v := by
   have c : Shared m.image (seek m) := by
     left
     cases m with
@@ -42,11 +42,17 @@ theorem FirstInsertion.up (r : FirstInsertion m h s u) (frame : InsertFrame s u)
     (by rw [frame.frame]; unfold Span; decide) (by unfold Span; decide)
     (by rw [frame.frame]; unfold Span; decide)
     (by rw [frame.frame,frame.start]; unfold Span; decide)
-  refine ⟨v,path,pc,out.frame,out.step,out.cursor,?_,⟨u,r,frame,path,out⟩,?_⟩
+  refine ⟨v,path,⟨pc,out.frame,out.step,out.cursor,?_,⟨u,r,frame,path,out⟩,?_⟩,out⟩
   · rw [word,out.keep _ (by decide)]
     exact f.start
   · intro q bank
     exact (out.keep q (by rintro rfl; exact absurd bank.1 (by decide))).trans (r.marks q bank)
+
+theorem FirstInsertion.up (r : FirstInsertion m h s u) (frame : InsertFrame s u)
+    (fields : ParentFields s) :
+    ∃ v, Steps m.image u 21 21 v ∧ FirstAscent m h s v := by
+  obtain ⟨v,path,out,_⟩ := r.up_frame frame fields
+  exact ⟨v,path,out⟩
 
 theorem Loaded.first_ascent (r : Loaded m h seed ra sp s) :
     ∃ v k, Runs m h s v (169+k) (463+k) 2 ∧ k ≤ 22 ∧ FirstAscent m h s v := by
@@ -73,6 +79,7 @@ theorem signer_ascent (sk : SecretKey) (msg : Message) (h : Hash) :
   exact ⟨t,v,_,_,LeafAll.join front path,by omega,by omega,loaded,out,
     marks.trans (Retained.skip ⟨_,2,path⟩ marks.bound out.marks)⟩
 
+#print axioms FirstInsertion.up_frame
 #print axioms FirstInsertion.up
 #print axioms Loaded.first_ascent
 #print axioms keygen_ascent

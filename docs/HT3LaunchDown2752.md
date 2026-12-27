@@ -26,4 +26,5 @@ at the resulting seek for any initial fuel.
 
 Both runs start at the loader and end at seek, before testing frame
 514. The 389,340 signer mark witnesses still hold at this point.
-The third tip query and subsequent traversal remain open.
+The [third tip and its return](HT3LaunchFourth2752.md) continue
+through frame 257 to the seek on frame 515.
