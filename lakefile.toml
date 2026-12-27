@@ -4662,6 +4662,7 @@ globs = [
   "Uniform2752FinalPProductModelCongr",
   "Uniform2752FinalPProductPairsV2",
   "Uniform2752FinalPProductQuietPinV2",
+  "Uniform2752FinalPProductRankBridge1",
   "Uniform2752FinalPProductRankCertDefs",
   "Uniform2752FinalPProductRankCertEq",
   "Uniform2752FinalPProductRankCert_0_0",
