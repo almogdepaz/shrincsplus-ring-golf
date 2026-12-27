@@ -39,3 +39,19 @@ A cursor mismatch and packer rejection both stay within these
 bounds. The cycle result requires no typed signature or field
 bounds. The earlier owner search and nonselected callbacks are
 outside this segment.
+
+## Typed non-path fields before the offer
+
+[SignOwnerWinning](../src/SignOwnerWinning.lean) states `Winning`
+entirely in terms of the pre-offer memory, selected owner tip and
+actual answer. It reads the 21 HT0 marks from the bank at
+`0x800000`, using digits from `decoded` on that answer. Previous
+contents of the digit buffer are irrelevant.
+
+`Menu` supplements `Records` with the upper bounds on both sibling
+records and the selected quarter. As in the
+[owner generator](../generators/owner_image_2752.py), their menu
+ends before the save area. `changed` identifies every replacement
+field, and `unchanged` covers the existing 144 triples through the
+callback. Together they give `head_agrees`, the fixed-field
+hypothesis of [the path reconstruction](SignOwnerWalk.md).

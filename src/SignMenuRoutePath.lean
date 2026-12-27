@@ -56,6 +56,33 @@ private theorem attached_keep (hit : AttachedEntry entry q s u n b a p)
     · refine ⟨?_,?_,.inr (by omega)⟩ <;> rintro rfl <;> exact absurd inside (by decide)
   · exact hit.keep x (.inl (.inr high))
 
+theorem begin_requests_framed (support : ∀ x, A x → Retained x)
+    (live : Live entry q mark inv (n+1) (b+1) st s)
+    (input : ShrincsGolf.Input images2752.sizes .sign)
+    (high : Stores.Menu.High (initialState images2752 .sign input) s)
+    (select : Digest.select mark st.1 a = some p)
+    (pay : Paying s t (2^25 - (n+1)) a p)
+    (heap : HT3.Children s) :
+    ∃ u v steps cycles, Steps image t steps cycles v ∧ steps ≤ 5833 ∧ cycles ≤ 6058 ∧
+      AttachedEntry entry q s u n b a p ∧ HT3.Output p.2.2.2.val u v ∧
+      Steps image t 310 424 u ∧ PathData.Table u ∧ HT3.PathFrame u v ∧
+      Request A s u p n b .ht2 v := by
+  obtain ⟨u,r,hit,params⟩ := live.menu_parameters input high select pay
+  have table : PathData.Table u := (PathData.loaded input).transfer fun x lx _ =>
+    (hit.keep x (.inl (.inr (by omega)))).trans (high x (by omega))
+  have base := (pay.keep .x2 (by decide)).trans live.target.state
+  have loaded : Saved A s u p n b u :=
+    ⟨⟨hit.base,hit.paid,fun _ => hit.counter,hit.row,hit.pair,hit.bit,hit.keep⟩,
+      fun x hx => attached_keep hit x (support x hx),fun _ _ => rfl,hit.coords,
+      decoded_height pay base r,params,table⟩
+  obtain ⟨v,j,c,w,lim,cost,out,preserved⟩ := HT3.to_ht2_framed hit.pc hit.base p.2.2.2.isLt
+    hit.coords.row hit.coords.cursor (hit.heap heap) table.top
+  have f := Frame.top support out
+  refine ⟨u,v,_,_,r.trans w,by omega,by omega,hit,out,r,table,preserved,loaded.move f out.base,
+    out.pc,out.link,?_,out.pad,out.path⟩
+  rw [index_word f]
+  exact out.index
+
 theorem begin_requests (support : ∀ x, A x → Retained x)
     (live : Live entry q mark inv (n+1) (b+1) st s)
     (input : ShrincsGolf.Input images2752.sizes .sign)
@@ -66,21 +93,9 @@ theorem begin_requests (support : ∀ x, A x → Retained x)
     ∃ u v steps cycles, Steps image t steps cycles v ∧ steps ≤ 5833 ∧ cycles ≤ 6058 ∧
       AttachedEntry entry q s u n b a p ∧ HT3.Output p.2.2.2.val u v ∧
       Request A s u p n b .ht2 v := by
-  obtain ⟨u,r,hit,params⟩ := live.menu_parameters input high select pay
-  have table : PathData.Table u := (PathData.loaded input).transfer fun x lx _ =>
-    (hit.keep x (.inl (.inr (by omega)))).trans (high x (by omega))
-  have base := (pay.keep .x2 (by decide)).trans live.target.state
-  have loaded : Saved A s u p n b u :=
-    ⟨⟨hit.base,hit.paid,fun _ => hit.counter,hit.row,hit.pair,hit.bit,hit.keep⟩,
-      fun x hx => attached_keep hit x (support x hx),fun _ _ => rfl,hit.coords,
-      decoded_height pay base r,params,table⟩
-  obtain ⟨v,j,c,w,lim,cost,out⟩ := HT3.to_ht2 hit.pc hit.base p.2.2.2.isLt
-    hit.coords.row hit.coords.cursor (hit.heap heap) table.top
-  have f := Frame.top support out
-  refine ⟨u,v,_,_,r.trans w,by omega,by omega,hit,out,loaded.move f out.base,
-    out.pc,out.link,?_,out.pad,out.path⟩
-  rw [index_word f]
-  exact out.index
+  obtain ⟨u,v,j,c,walk,cap,cost,hit,out,_,_,_,req⟩ :=
+    begin_requests_framed support live input high select pay heap
+  exact ⟨u,v,j,c,walk,cap,cost,hit,out,req⟩
 
 structure Ring (A : Word → Prop) (old decoded : MachineState) (p : Place)
     (n b : Nat) (s : MachineState) : Prop extends Saved A old decoded p n b s where
@@ -122,6 +137,7 @@ theorem Ring.seek (ring : Ring A old decoded p n b s) (h : Hash) :
       Stores.Menu.AtSeek (height p) s t :=
   Stores.Menu.to_seek h ring.parameters ring.pc ring.base ring.height
 
+#print axioms begin_requests_framed
 #print axioms begin_requests
 #print axioms Report.path
 #print axioms Ring.seek

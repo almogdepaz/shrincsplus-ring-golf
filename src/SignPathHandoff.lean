@@ -43,7 +43,7 @@ theorem Handoff.counters (out : Handoff l r k p s t) (x : Word)
   rcases hx with rfl|rfl|rfl|rfl|rfl <;> cases l <;>
     exact ⟨⟨.inl (by decide),by decide⟩,by decide,.inl (by decide)⟩
 
-private theorem assemble {v : MachineState} (a : Inputs l r k p s)
+theorem assemble {v : MachineState} (a : Inputs l r k p s)
     (path : Lower.Output (lower l) r k p s u)
     (frame : Reveal.Frame u v (markBase l) (markBase l+24*count l)) (marks : revealed l s v)
     (jump : Next l v t) (base : t.getReg .x2 = 0x18d0)
