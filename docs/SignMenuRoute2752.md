@@ -170,3 +170,38 @@ the labels to the low bytes of the two actual menu root replies.
 both outcomes with the same allowance as the two-call segment.
 They stop at the branch destination. The matched hash and the later
 seek iterations remain outside the segment.
+
+## First parent insertion
+
+[SignOwnerInnerRows](../src/SignOwnerInnerRows.lean) reads the parent
+links and moduli from the internal rows of the setup loop, including
+the header of the last internal row.
+[SignOwnerFirstTable](../src/SignOwnerFirstTable.lean) recovers the
+empty list and proves the table precondition of the
+[matched handler](OwnerMatched2752.md) with zero older entries.
+The label for this new record uses the grandparent's modulus.
+The child labels compared in the previous step use modulus 256.
+
+| Height | First parent record | Grandparent frame | Modulus |
+| --- | --- | --- | ---: |
+| 4 | `0x2fae90` | `0x101100` | 512 |
+| 5 | `0x3a1450` | `0x101200` | 16 |
+| 6 | `0x3ced50` | `0x101400` | 16 |
+
+[SignOwnerFirstPacket](../src/SignOwnerFirstPacket.lean) identifies the
+eight words of the HASH query. The header is `0x600`, followed by
+the decoded tree position, the two root words from each menu call in
+owner order and two zero words. For equal labels, the handler charges
+one compression and at most 65 ordinary cycles. It stores the result,
+child links, reduced label and a zero twin flag, advances the list end
+by 32 bytes and resumes from the parent frame.
+
+[SignMenuRoutePair](../src/SignMenuRoutePair.lean) derives this input
+from the scan and keeps the original miss at seek with step two.
+`Search.firstPair` allows 99 blocks for the two cold calls and the
+possible pair hash. The unequal-label branch takes no further steps
+after comparison. `Ring.firstPair` adds the ring price and
+`to_first_pair` includes the lower calls and their existing retry
+branches. The route's saved words, path cursor, memory projection and
+remaining cleared slices survive either outcome. Later owner traversal
+is still required from these endpoints.
