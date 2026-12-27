@@ -23,6 +23,9 @@ from. New Lean is stated at 2,752 or takes the layout as a parameter. The table 
 ## How to work on this
 
 - Start from this document, and follow its links to the document that covers your part.
+- See the [local checks](../README.md#what-builds-now) before opening a PR. When
+  [resuming work](../CONTRIBUTING.md#resuming-work-on-a-pull-request), check for tooling and
+  issue updates and follow the CI run for your PR.
 - When you change code or a result, update the document that describes it in the same commit.
 - Contributors do not add new to-do items to this checklist. Send them to the project lead for
   triage: in public, through a coordination issue on the repository; internally, through the
