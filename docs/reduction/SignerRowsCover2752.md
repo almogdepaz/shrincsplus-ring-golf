@@ -8,7 +8,10 @@ the rows. The stage laws that price them, (e) and (f) (`StageLaws`, `PrefixFacts
 input and are not argued here. Section 6 says what the composition "frame = `Plan.frame`" still
 needs on top of this.
 
-Status: paper only. Nothing here is in Lean yet. Section 7 lists the Lean plan.
+Status: paper, revised on 28 Dec after an independent referee. The structural steps are in Lean:
+`SignRows2752`, `SignRowsRun2752`, `SignRowsStages2752` and `SignRowsReplay2752`. The image
+execution and simulation remain open. Section 7 has the details. The detailed block and row
+construction is [GiveUpReach](Uniform2754WorkerThreeGiveUpReach2752.md) §§2–5, cited as GR.
 
 ## 1. What is asked
 
@@ -35,18 +38,31 @@ its failure bound. On the redesign route that bound moved into the per-stage law
 Fix the level `(n, j, h)`, a ready tape `x`, the history `fs = hist n j h x` (only failed records,
 `|fs| = j`) and a digest `a` with `pick mark a = some p` and `¬ PhysSelect.excluded fs p`.
 
-**Regions.** Let `Q` be the finite set of oracle queries (full packets, including the callback
-channel) and `W = BitVec 256`. For stage `k` and address prefix `α`, let `Rₖ(α) ⊆ Q` be the
-queries whose header names stage `k`'s tree family and whose position field is `α`. Write
-`αₖ(p)` for `d`, `(c,d)`, `(b,c,d)`, `p` at `k = 3, 2, 1, 0`, which is `PhysSelect.addrEq`. Write
-`C ⊆ Q` for the common queries: seed, key and public build, digest tape. These are locked at every
-level.
+**Regions.** Let `Q = D` be the finite set of outside oracle queries (full physical packets) and
+`W = BitVec 256`. Write `αₖ(p)` for `d`, `(c,d)`, `(b,c,d)`, `p` at `k = 3, 2, 1, 0`, which is
+`PhysSelect.addrEq`. For stage `k` and address `α`, `Rₖ(α)` is GR §2's block `J_k(α)`, taking whole
+operand classes:
 
-**Lock rule** ([Image §5](FSOwnerImage2752.md)). The locked set at `x` is `C` together with
-`Rₖ(αₖ(q))` for every record `(q, s) ∈ fs` and every stage `k` that `q` reached, that is, `k` from
-3 down through its failure stage `s`. Unreached lower searches are not locked. `refresh n j h x
-(a, ω)` writes `ω` on the unlocked queries and keeps `x` on the locked ones. Here `Ω = Q → W`, and
-the locked coordinates of `ω` are ignored.
+* for an HT stage, its tips (single and double), second tips and joins at the tree `α`, and the
+  judge layer `k` at `α`;
+* for the owner, the quarter and half ring rows at all degrees, the owner tips and joins, and judge
+  layer 0 at `p`.
+
+*(Revised.)* The common set `C` is GR §2's `G` plus the seed: the key event and mark computation,
+fixed HT3 cells, coefficient and group calls, chain calls including secret-derived starts, and the
+deeper ring through row 2. Group and chain calls are common and are not part of a region. The search
+tips are **not** frozen with their common chain inputs. `C` is locked at every level. The **digest
+tape is not in `C`.** It is a separate tape, described next.
+
+**Tape and lock rule** ([Image §5](FSOwnerImage2752.md), GR §3). *(Revised.)* The environment is
+`x = (x₁, x₂)`, with outside answers `x₁ : D → W` and a digest tape `x₂ : Fin N → W`. The locked set
+at `x` is `C` together with `Rₖ(αₖ(q))` for every record `(q, s) ∈ fs` and every stage `k` that `q`
+reached, that is, `k` from 3 down through its failure stage `s`. Unreached lower searches are not
+locked. The refresh at fuel `n+1` installs the fresh digest δ at the current index
+`i = N − (n+1)`. It repaints the unlocked outside cells with `ω` and keeps `x₁` on the locked ones.
+The comparison oracle `prefixHash` retains the tape below `i` and hides the later indices. Here
+`Ω = D → W`, and the locked coordinates of `ω` are ignored. So δ can vary between skip and pay with
+`x` and `ω` fixed. A digest tape inside `C` would leave the refresh no δ input.
 
 **Blocks.** By (I3) below, the regions `R₃(α₃ p)`, `R₂(α₂ p)`, `R₁(α₁ p)`, `R₀(p)` are pairwise
 disjoint. Let `Rest` be the complement of their union in `Q`. Set
@@ -60,7 +76,8 @@ sets `C ⊆ Rest`, but `C` is locked, so its cells are read from `x`. It changes
 integrates out.
 
 **Stage functions.** Define `d₃ ok₃ … d₀ ok₀` by running the image's paid path from the `Paying`
-state that `live_history'` produces (pc `0x13c0`) on the tape `refresh x (a, ω)`, for any `ω` with
+state that `live_history'` produces (pc `0x13c0`) on the frame tape of `refresh x (δ, ω)` (the
+outside cells repainted, δ at `i`), for any `ω` with
 `e ω` the given blocks. `dₖ` is stage `k`'s call charge and `okₖ` says whether it reached its
 success exit. Lemma A shows these do not depend on the choice of `ω`. `back` is the retry state
 after the first failing stage (Section 6).
@@ -177,6 +194,9 @@ keeping `Visit4`:
    "unread cells remain product uniform" step of [Owner coupling §1](FSOwnerCoupling2752.md). It
    needs a per-stage bound on HASH calls, which the cycle caps give.
 
+Either repair would also need a residual product law and conditional price proofs. Neither is
+needed for this top-down launch.
+
 **Settled from the generator (28 Dec): no early lower read, so no repair is needed.** This is read
 from `generators/sign_image_2752.py`. The redesign changes caps, sites and the log, not the launch.
 
@@ -189,9 +209,11 @@ from `generators/sign_image_2752.py`. The redesign changes caps, sites and the l
   (`shared`). The offer packet is `word0 = (mem[4328+8l] << 12) | (4 + l·256)` and
   `word1 = mem[4320] >> SHIFT[l]`, so `offer(l)` is keyed by `p`, `(b,c,d)`, `(c,d)`, `d` for
   `l = 0..3`. Stage `k = l+1` therefore queries `tree(l)` packets at `αₖ(p)` and `offer(k)`
-  packets at `αₖ(p)`, and nothing else. Take `Rₖ(α)` to be exactly these two packet families: the
-  layer-`l` tree kind with tree id `α`, and the layer-`k` offer kind (`4 + k·256`) with key `α`.
-  The owner (`k = 0`) is the ring plus `offer(0)` at `p`.
+  packets at `αₖ(p)`, plus the common group and chain cells. *(Revised.)* "Two families" is not
+  literal packet accounting. The tree calls comprise single and double tips, second tips and joins.
+  The owner comprises both ring classes, the owner tips and joins, and the judge. So `Rₖ(α)` is GR
+  §2's `J_k(α)` as above, with the group and chain calls in `C`. GR §2 gives the header separation:
+  equal block coordinates force equal `k` and `αₖ`, and `G` and the seed miss the blocks.
 * *The carry.* A stage's acceptance target is read from RAM: the `path` and mark buffers that the
   stage above wrote (`reveal` copies retained marks and issues no HASH). The owner's target is the
   opposite HT0 tip. So the 26 December carry-leaf read is, in this launch, a RAM read of an
@@ -199,24 +221,32 @@ from `generators/sign_image_2752.py`. The redesign changes caps, sites and the l
 
 So header blocks `Bₖ = Rₖ(αₖ p) → W` satisfy Lemma A as stated, and neither repair above is
 needed. What remains for (I2) is a site-level check on the image (Lean): every HASH site reached in
-stage `k` builds one of these two headers from these registers. For the owner that check is the
-`ownerSites` list of [Image §5](FSOwnerImage2752.md).
+stage `k` builds a packet of `J_k(αₖ p)` or of `C` from these registers. GR §2 does the induction
+on paper (`outside_fail`). For the owner the check is the `ownerSites` list of
+[Image §5](FSOwnerImage2752.md).
 
 **Not (d)'s problem, but adjacent.** The stage laws are pointwise in `x` on `C` and in the locked
 cells of other positions (for example shared lower tree paths). The T8 audit's objection — that
 `RowsCoverOff` is false where fixed base rows already decide a failure — moves to those laws
 unchanged. Also, `redesign_tape`'s `preserves` needs the lock rule to be a stopping rule: a
-record's reached stages are decided by the values inside its reached regions and `C`. That is
-Lemma A applied to the earlier attempt.
+record's reached stages are decided by the values inside its reached regions and `C`. *(Revised.)*
+Call localization (Lemma A on the earlier attempt) gives only that the decision is a function of
+those cells. `preserves` itself is proved by a permutation at fixed history (GR §3 `Free`, and the
+list permutation of GR §5), or the tape-dependent partition must be justified separately.
 
 ## 7. The composition, and the Lean plan
 
 **Frame = `Plan.frame`.** Take `plans n j h x` with `kind = PhysSelect.kind mark fs` (proved
-equal to the image's skip decision by `kind_skip`), with `play a ω = v.attempt (e ω)` from
+equal to the image's skip decision by `kind_skip`), with `play δ ω = v.attempt (e ω)` from
 Section 2, and with `skip` the unchanged state. The frame equation
-`step n j h (refresh x (a, ω)) = plan.frame (a, ω)` then splits as follows:
+`step n j h (refresh x (δ, ω)) = plan.frame (δ, ω)`, with δ on the separate tape at `i`, then
+splits as follows:
 
-* the skip branch: `live_history'` to `0x1220`, then the restore path;
+* the skip branch. *(Revised.)* `live_history'` (`SignLogScan2752`) assumes `pick = some`, so it
+  covers only the skip after a pick that is excluded (to `0x1220`, `Advanced`). The `pick = none`
+  successor must be supplied too. A skip preserves the failed history only and advances the scan
+  (keep any other abstract state actually needed). The successor state, slot, terminal and debit
+  laws are still owed, including the six local-zero exits on callback result 4 (GR §1, item 1);
 * the attempt branch: `live_history'` to `Paying`, then Lemmas A–C;
 * `back`: the history gains `(p, s)` with `s` the first failing stage. The log keeps `LogInv` by
   `inv_branch` / `inv_owner`, and the bitmap marks keep `Bitmap.inv`.
@@ -226,9 +256,14 @@ with their exits. That is the bulk, and it is where (I2) and (I4) get checked si
 
 **Lean, in order.**
 
-1. Image-free, small: the block equivalence from a four-way partition, and Lemma B from
-   `PhysSelect.excluded` / `stratum` plus the lock rule (stated as a function of `fs`).
-2. Generic: Lemma A for an abstract oracle program whose calls are region-localized, as a
-   statement about `evalWithAnswerFn` on two tapes that agree on the listed regions. Also Lemma C
-   from address determinism.
-3. Image: (I1)–(I5) as named hypotheses on `SignerLog.image`, discharged later stage by stage.
+1. Image-free, small (done, `SignRows2752`): the block equivalence from a four-way partition, and
+   Lemma B from `PhysSelect.excluded` / `stratum` plus the lock rule (stated as a function of `fs`).
+2. Generic (done, `SignRowsRun2752`): Lemma A for an abstract oracle program whose calls are
+   region-localized, as a statement about `evalWithAnswerFn` on two tapes that agree on the listed
+   regions.
+3. Stage programs (done, `SignRowsStages2752`, `SignRowsReplay2752`): the paid path as four
+   `OracleComp` stages, `Ordered` and the `Visit4` from (I2) and (I3), and Lemma C for flags and
+   carries only on the actual frame tape. (I1)–(I4) are named hypotheses (`Local`,
+   `ReplayFacts`).
+4. Open: the image execution, meaning (I1) at machine level and (I2)/(I4) site by site, and the
+   `pick = none` successor.
