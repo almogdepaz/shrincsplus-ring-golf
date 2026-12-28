@@ -2238,6 +2238,7 @@ globs = [
   "HT3LazyComparedLink",
   "HT3LazyComparedLive",
   "HT3LazyComparedMissDown",
+  "HT3LazyComparedMissSeeking",
   "HT3LazyComparedPersistent",
   "HT3LazyComparedSeekFromLive",
   "HT3LazyComparedTree",
