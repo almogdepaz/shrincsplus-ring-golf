@@ -1,7 +1,8 @@
 # The give-up row cover restated for the 2,752 visit (T8)
 
 This note restates the one condition left under `gives_up_joint_of_image_off`: `RowsCover` /
-`RowsCoverOff` / `RowsCoverScan`, which is the `fresh_visit` field of `GiveUpJob.Reach`. The new
+`RowsCoverOff` / `RowsCoverScan`. Under `ReadyStrong` it supplies `Gate.fresh_visit`. It is **not**
+the count-only `GiveUpJob.Reach.fresh_visit` (see §6). The new
 form is meant to be true. The note then sketches why a failing place at a ready table is covered by
 one visit sample of four rows. It builds on [SignerRowsCover2752](SignerRowsCover2752.md), cited as
 RC, and on [GiveUpReach](Uniform2754WorkerThreeGiveUpReach2752.md), cited as GR. GR §§2–5 is the
@@ -17,19 +18,26 @@ table). The image facts and the rows are named inputs. There is no unconditional
 `RowsCoverOff` is asked pointwise at every strongly ready table `x`. Its rows are fixed by `x` on
 the locked set `lockedRun = base ∪ seed ∪ failed feet`, and it promises failure probability at
 most `sumShare < 1.83·10⁻⁶` over the redraw. It also has an off-base disjointness premise
-(`FreshFromQuotes2`, the `RowsCoverOff` hypotheses). Where the premise holds, a failure forced by
-frozen rows would contradict `Visit.le`, so the trouble is with supplying the premise, not with the
-conclusion. On the route as written two things work against it (CHECKLIST T8, the 25 Dec audit):
+(`FreshFromQuotes2`, the `RowsCoverOff` hypotheses). There are two separate obstacles (CHECKLIST T8,
+the 25 Dec audit):
+
+* **The premise can be false.** An overlap off the base, a selected place's foot crossing a failed
+  foot outside `base`, makes the disjointness premise fail on that table.
+* **The conclusion can be false.** If the premise holds but the locked base rows by themselves force
+  a retry for every redraw, then the conclusion fails on that table, since `Visit.le` would bound
+  the retry mass by `sumShare`.
+
+On the route as written:
 
 1. **Leaf rows in the base.** The repair in [LoopExitsNote §5](LoopExitsNote.md) freezes shared
-   leaf rows in `base`. A twin among frozen leaves need not force a completed failure by itself,
-   but it fixes a tree shortage event in `x`. Its measure (`2^-84.49`, or `2^-95.47` for the
-   shared layers) has no slot: `eK` is full and `other` takes only per-attempt events (second read
-   of §5, item 1).
+   leaf rows in `base`. A frozen twin alone need not force a retry. But it fixes a tree shortage
+   event in `x`, which is the second obstacle when it decides the stage. Its measure (`2^-84.49`,
+   or `2^-95.47` for the shared layers) has no slot: `eK` is full and `other` takes only
+   per-attempt events (second read of §5, item 1).
 2. **Bottom-up stopping with a carry-leaf read.** In the bottom-up order (owner, HT0, HT1, HT2), a
    record that fails at stage `l` has already read the carry leaf of layer `l+1`. That leaf lies in
    the tree the *next* stage searches (26 Dec finding). A later place sharing that tree then
-   crosses a failed foot outside the base, which violates `FootAvoidsFailedOff` instead.
+   crosses a failed foot outside the base, which is the first obstacle (`FootAvoidsFailedOff`).
 
 ## 2. What changes on the 2,752 visit
 
@@ -45,12 +53,15 @@ restated with `jobPhys` (§6). Three consequences follow:
   tape is **not** in the lock. The environment is `x = (x₁ : D → W, x₂ : Fin N → W)`. The frame
   installs the fresh digest δ at the current index `i = N − (n+1)`, retains the earlier indices and
   hides the later ones (`prefixHash`). It repaints the outside cells off the lock with `w`.
-* **The lock is the reached calls** (GR §3, lock E). A failed record `(q, t)` locks
+* **The lock is the reached classes** (GR §3, lock E). These are the entire operand classes of the
+  reached blocks, not literally the calls the record made. A failed record `(q, t)` locks
   `F(q,t) = G ∪ ⋃_{t ≤ k ≤ 3} J_k(q)`, where `J_k(α)` is GR §2's block at stage `k` and address
   `α`. Never unreached lower searches. Together with the seed this is `lockedRun s G footPhys fs`.
-* **What a selectable place shares** (RC Lemma B, image-free, in Lean `SignRows2752`). For `E fs δ
-  = some p` at stratum `i`, the blocks `J_k(α_k p)` with `k ≤ i` miss the lock (`tail_unlocked`).
-  Each block with `k > i` belongs to a record that *passed* stage `k` there (`upper_locked`). By
+* **What a selectable place shares** (RC Lemma B, image-free, in Lean `SignRows2752`). Write `i`
+  for the tape index `N − (n+1)` and `i₀` for the stratum, with `i₀ = 3` when `stratum fs p = none`
+  (GR §4). For `E fs δ = some p`, the blocks `J_k(α_k p)` with `k ≤ i₀` miss the lock
+  (`tail_unlocked`). On a fresh place the tail is all four stages. Each block with `k > i₀` belongs
+  to a record that *passed* stage `k` there (`upper_locked`). By
   RC Lemma C that stage succeeds again on every repaint (Lean `shared_fails_low`). Only success is
   replayed. The marks, the machine state and the next carry may differ (RC §5).
 
@@ -82,7 +93,7 @@ each prefix (`pr_prod_le`), whatever the common words are. The key event's own f
 Fix the data of §3. This is GR §5, which builds **one** `FreshRetry.Visit` on `Ω = D → W` before
 `w` is chosen.
 
-**Rows for the fresh tail `k ≤ i`** (GR §5, *Draw addresses and policy*, *Complete lists*).
+**Rows for the fresh tail `k ≤ i₀`** (GR §5, *Draw addresses and policy*, *Complete lists*).
 
 * `Δ` is the entire judge packet class at `α_k(p)`. The header fixes the layer and the position.
   The payload holds two ordered 128-bit arguments, so `size = 2^256` with index `u + 2^128 v`. The
@@ -111,13 +122,13 @@ not enough. `Visit` needs `first` for row 0 and actual `JoinTails.Cover` data fo
   120 bits of the slot factor. Incomplete child slots go in `remainder` (`< 2^−88`), and the repeat
   union goes in `other` (within `2^−86`).
 
-**Rows above the stratum `k > i`** (GR §5, *Inclusion*). These still need certificates. Take the
+**Rows above the stratum `k > i₀`** (GR §5, *Inclusion*). These still need certificates. Take the
 raw `Δ` split, the first `O` indices, strict request zero and `short = False`. The certificate has
 empty sites and false exceptional events. The row need not simulate the locked answers. On a
 guarded bad-key table, use such rows everywhere.
 
-**Inclusion.** Suppose the frame retries at `(δ, w)`. By RC Lemma C, stages `k > i` succeed, so
-the first failing stage `t` has `t ≤ i` (Lean `shared_fails_low`). On its block the frame sees `w`
+**Inclusion.** Suppose the frame retries at `(δ, w)`. By RC Lemma C, stages `k > i₀` succeed, so
+the first failing stage `t` has `t ≤ i₀` (Lean `shared_fails_low`). On its block the frame sees `w`
 itself. Off `short`, compare the first `O` callbacks with `CarryPath.stops`. A cutoff miss or a
 carry mismatch spends an offer. A matched refusal also spends one of fourteen refusals, and the
 fourteenth is a local zero (GR §1, item 1). A strict acceptance wins even on offer `O`. So failure
@@ -148,8 +159,11 @@ with `Digest.select`, `used` and `lockedRun`. There are two routes, and they mus
 Do **not** equate `RunReach`, the count-only `GiveUpJob.Reach` and `CandidateJob`. The count-only
 `Reach` lacks the `Established` premise (GR §4's counterexample).
 
-* **E route, reached calls:** `RunReach` / `RunCovers` with `base = G`,
+* **E route, reached classes:** `RunReach` / `RunCovers` with `base = G`,
   `foot p t = G ∪ ⋃_{t ≤ k ≤ 3} J_k(p)` and `full p = foot p 0`. `outside_fail` and `outside_full`
-  are GR §2. `fresh_visit` is RowsCover2752 (§3). `ready` is `ReadyPhys`.
+  are GR §2. `fresh_visit` is RowsCover2752 (§3). `ready` is `ReadyPhys`. `RunReach` provides the
+  addresses and `RunCovers` accepts `jobPhys`. But `keepRun`, `RunJob` and `Gate` still use
+  `Digest.select` / `job`, so the E route needs selector-specific `keep`, rates and moves (GR §7
+  caveat). These are not yet in Lean.
 * **B route, whole footprint:** the literal `CandidateJob` with lock `G ∪ {seed} ∪ ⋃ U(q)`, plus
   GR §6's implication that exact-log exhaustion implies comparison exhaustion pointwise.

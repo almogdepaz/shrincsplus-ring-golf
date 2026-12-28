@@ -75,12 +75,16 @@ times). `Rest` is carried in `B₃` as an extra coordinate whose redraw no stage
 sets `C ⊆ Rest`, but `C` is locked, so its cells are read from `x`. It changes no stage mean, because the stage laws are expectations and an ignored independent factor
 integrates out.
 
-**Stage functions.** Define `d₃ ok₃ … d₀ ok₀` by running the image's paid path from the `Paying`
-state that `live_history'` produces (pc `0x13c0`) on the frame tape of `refresh x (δ, ω)` (the
-outside cells repainted, δ at `i`), for any `ω` with
-`e ω` the given blocks. `dₖ` is stage `k`'s call charge and `okₖ` says whether it reached its
-success exit. Lemma A shows these do not depend on the choice of `ω`. `back` is the retry state
-after the first failing stage (Section 6).
+**Stage functions.** *(Revised.)* Fix δ = `a` (the digest of `PhysPlan`), the paid entry and the
+live prefix up to `Paying` that `live_history'` produces (pc `0x13c0`). Define
+`d₃ ok₃ … d₀ ok₀` by running the image's paid path from there on the frame tape of
+`refresh x (δ, ω)` (the outside cells repainted, δ at `i`), for any `ω` with `e ω` the given
+blocks. `dₖ` is stage `k`'s call charge and `okₖ` says whether it reached its success exit. The
+`Visit4` fields are total. For a stage the run does not reach (after an earlier failure) put
+`dₖ = 0` and `okₖ = false`, or take total abstract stages as in `SignRowsStages2752`. Lemma A shows
+these do not depend on the choice of `ω`. `back` is the retry state after the first failing stage
+(Section 6). On issue `back` is unused, and any fixed value of `H` (for example the history `h`)
+may be returned.
 
 ## 3. Lemma A (dependence order)
 
@@ -231,14 +235,20 @@ cells of other positions (for example shared lower tree paths). The T8 audit's o
 unchanged. Also, `redesign_tape`'s `preserves` needs the lock rule to be a stopping rule: a
 record's reached stages are decided by the values inside its reached regions and `C`. *(Revised.)*
 Call localization (Lemma A on the earlier attempt) gives only that the decision is a function of
-those cells. `preserves` itself is proved by a permutation at fixed history (GR §3 `Free`, and the
-list permutation of GR §5), or the tape-dependent partition must be justified separately.
+those cells. `preserves` itself is the two-exchange argument of GR §7, by
+[`Refresh.refreshMean`](../../src/Refresh2752.lean). First δ is exchanged with the current tape
+word, then the outside coordinates off the keep set chosen by the new δ. The mean is unchanged, and
+the old prefix weight is constant on the `Free` class of GR §3. The list permutation of GR §5 is a
+different step: it builds the rows inside one fresh sample, and it is not the `preserves`
+argument.
 
 ## 7. The composition, and the Lean plan
 
 **Frame = `Plan.frame`.** Take `plans n j h x` with `kind = PhysSelect.kind mark fs` (proved
 equal to the image's skip decision by `kind_skip`), with `play δ ω = v.attempt (e ω)` from
-Section 2, and with `skip` the unchanged state. The frame equation
+Section 2, and with `skip` the unchanged state. *(Revised.)* "Unchanged state" means that `H` is
+taken to be the failed history, which a skip does not change. If `H` carries more state, `skip`
+must be the actual skip successor of the next item. The frame equation
 `step n j h (refresh x (δ, ω)) = plan.frame (δ, ω)`, with δ on the separate tape at `i`, then
 splits as follows:
 
@@ -267,3 +277,10 @@ with their exits. That is the bulk, and it is where (I2) and (I4) get checked si
    `ReplayFacts`).
 4. Open: the image execution, meaning (I1) at machine level and (I2)/(I4) site by site, and the
    `pick = none` successor.
+
+*Transport note.* `Stages.staged` and `rows_visit` are stated on an unrestricted redraw
+`Query → W` with `paint` over all queries. The frame redraws only `D → W`, and the table is its
+extension `extend D ∅`. To use `rows_visit` on the frame, transport along the inclusion of `D`: take
+the regions inside `D`, and note that off `D` the extension is constant. Alternatively, restate
+`staged` on `D → W` with `frameTape`, as `SignRowsReplay2752` already does for the replay half.
+The two versions must not be conflated.
