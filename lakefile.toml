@@ -3616,6 +3616,7 @@ globs = [
   "SignTopDigest",
   "SignTopMarkBounds",
   "SignTopReadback",
+  "SignTopRevealLimit",
   "SignTopTokens",
   "SignTreeLink2752",
   "SignUpperCallback",
