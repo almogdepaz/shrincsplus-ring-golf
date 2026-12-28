@@ -1,11 +1,15 @@
 // Area model with a block bound (see docs/reduction/AreaBlocks2752.md).
-// This is the private tree's forced_tilt.cpp (the area model behind pack_join_incomp.py) with one
-// addition: after the exact pass it runs, for each block of D starts [y0, y0+D), one pass whose
-// interval weights are those of an area of length L+D-1 at start y0, and reads the side at every
-// start of the block from that pass.
+// This is the private tree's forced_tilt.cpp (the area model behind pack_join_incomp.py), with two
+// additions:
+//  - the sides are also built with the gaps of areaGenerated: gap L-1 for the left side and gap L
+//    for the right one (forced_tilt.cpp uses gap L for both);
+//  - for each block of D starts [y0, y1] (y1 = min(y0+D-1, 2048-L), so the last block is clipped),
+//    one pass whose interval weights are those of an area of length L+y1-y0 at start y0, read at
+//    every start of the block.
 // Arguments: p start last z maxL extra firstGeneration cap price exponent D
-// Output per length L: L, exact sum, block sum, block/exact.  With D = 1 the block sum equals the
-// exact one, and the exact column is the output of forced_tilt.cpp.
+// Output per length L: L, exact sum (gap L on both sides, as booked), block sum (gaps L-1 and L),
+// block / exact, and exact with gaps L-1 and L / exact.  The exact column is the output of
+// forced_tilt.cpp.
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -38,12 +42,14 @@ int main(int argc,char**argv){
    bonus[j]=a/(1+p*a); endbonus[j]=b/(1+p*b);
   }
   // state [r,l] stores prefix sum over previous right ends through l
+  struct Net{vector<int> offset,end,stop;vector<Arc> arcs;};
+  auto mk=[&](int G){
   vector<int> first(N+1,N+5),offset(N+1),end(N+1);
   vector<vector<int>> incoming(N+1);
   for(int i=0;i<(int)M.size();i++){
     auto [a,b,lo,hi,j,v]=M[i];
     if(b==N)continue;
-    first[b]=min(first[b],max(0,a-L)); incoming[b].push_back(i);
+    first[b]=min(first[b],max(0,a-G)); incoming[b].push_back(i);
   }
   first[0]=0; offset[0]=0; end[0]=1;
   vector<Arc> arcs;
@@ -53,15 +59,17 @@ int main(int argc,char**argv){
     offset[b]=end[b-1]-first[b];end[b]=offset[b]+b;
     for(int i:incoming[b]){
       int a=M[i].a;
-      if(a<=L)arcs.push_back({0,offset[b],i});
-      for(int r=max(1,a-L);r<b;r++){
-        int z=min(a-L-1,r-1);
+      if(a<=G)arcs.push_back({0,offset[b],i});
+      for(int r=max(1,a-G);r<b;r++){
+        int z=min(a-G-1,r-1);
         if(z>=first[r])arcs.push_back({offset[r]+z,offset[b]+r,i});
       }
     }
     stop[b]=arcs.size();
   }
-  vector<R> weight(M.size()),v(end[N-1]),P(N),bmax(M.size(),0.),Q(N);
+  return Net{offset,end,stop,arcs};};
+  Net nets[2]={mk(L-1),mk(L)};
+  vector<R> weight(M.size()),bmax(M.size(),0.);
   auto bestAtL=[&](int y,int i,int LL)->R{
    int A[11];for(int j=0;j<J;j++)A[j]=((y<<j)+1024)%W;
    auto t=M[i]; R best=0;
@@ -77,40 +85,36 @@ int main(int argc,char**argv){
    return best;};
   auto bestAt=[&](int y,int i)->R{return bestAtL(y,i,L);};
   int D=atoi(argv[11]);
-  // exact pass
-  auto run=[&](auto wfun,int ylo,int yhi,vector<R>&out){
-   P[0]=1; v[0]=1;
-   for(int y=1;y<=yhi;y++){
-    for(int i=0;i<(int)M.size();i++)weight[i]=M[i].weight*(1+wfun(y,i));
-    fill(v.begin()+1,v.begin()+end[y],0);
+  auto exactP=[&](Net&nt){
+   vector<R> out(N,0),v(nt.end[N-1]);out[0]=1;
+   for(int y=1;y<=N-L;y++){
+    for(int i=0;i<(int)M.size();i++)weight[i]=M[i].weight*(1+bestAt(y,i));
+    fill(v.begin(),v.begin()+nt.end[y],0);v[0]=1;
     int n=0;
     for(int i=1;i<=y;i++){
-     while(n<stop[i]){auto a=arcs[n++];v[a.vertex]+=v[a.parent]*weight[a.marker];}
-     for(int j=end[i-1]+1;j<end[i];j++)v[j]+=v[j-1];
+     while(n<nt.stop[i]){auto a=nt.arcs[n++];v[a.vertex]+=v[a.parent]*weight[a.marker];}
+     for(int j=nt.end[i-1]+1;j<nt.end[i];j++)v[j]+=v[j-1];
     }
-    if(y>=ylo)out[y]=end[y]>end[y-1]?v[end[y]-1]:0;
+    out[y]=nt.end[y]>nt.end[y-1]?v[nt.end[y]-1]:0;
    }
-  };
-  Q.assign(N,0);Q[0]=1;
-  run([&](int y,int i){return bestAt(y,i);},1,N-L,Q);
-  // block pass: constant weights per block = max over the block
-  P.assign(N,0); vector<R> Pb(N,0); Pb[0]=1;
-  for(int y0=1;y0<=N-L;y0+=D){
-   int y1=min(N-L,y0+D-1);
-   for(int i=0;i<(int)M.size();i++)bmax[i]=bestAtL(y0,i,L+(y1-y0));
-   // one DP with fixed weights gives P at every y; keep y0..y1
-   for(int i=0;i<(int)M.size();i++)weight[i]=M[i].weight*(1+bmax[i]);
-   fill(v.begin()+1,v.begin()+end[y1],0);
-   v[0]=1;
-   int n=0;
-   for(int i=1;i<=y1;i++){
-     while(n<stop[i]){auto a=arcs[n++];v[a.vertex]+=v[a.parent]*weight[a.marker];}
-     for(int j=end[i-1]+1;j<end[i];j++)v[j]+=v[j-1];
-     if(i>=y0)Pb[i]=end[i]>end[i-1]?v[end[i]-1]:0;
+   return out;};
+  auto blockP=[&](Net&nt){
+   vector<R> out(N,0),v(nt.end[N-1]);out[0]=1;
+   for(int y0=1;y0<=N-L;y0+=D){
+    int y1=min(N-L,y0+D-1);
+    for(int i=0;i<(int)M.size();i++)weight[i]=M[i].weight*(1+bestAtL(y0,i,L+(y1-y0)));
+    fill(v.begin(),v.begin()+nt.end[y1],0);v[0]=1;
+    int n=0;
+    for(int i=1;i<=y1;i++){
+     while(n<nt.stop[i]){auto a=nt.arcs[n++];v[a.vertex]+=v[a.parent]*weight[a.marker];}
+     for(int j=nt.end[i-1]+1;j<nt.end[i];j++)v[j]+=v[j-1];
+     if(i>=y0)out[i]=nt.end[i]>nt.end[i-1]?v[nt.end[i]-1]:0;
+    }
    }
-  }
-  P=Pb;
-  R sum=0,sm=0;for(int y=0;y<=N-L;y++){sum+=Q[y]*Q[N-L-y];sm+=P[y]*P[N-L-y];}
-  printf("%d %.13g %.13g %.6g\n",L,sum*scale*exp(-z*L),sm*scale*exp(-z*L),sm/sum);fflush(stdout);
+   return out;};
+  auto Q=exactP(nets[1]);
+  auto El=D==1?exactP(nets[0]):Q, Bl=blockP(nets[0]), Br=blockP(nets[1]);
+  R sum=0,sm=0,sa=0;for(int y=0;y<=N-L;y++){sum+=Q[y]*Q[N-L-y];sm+=Bl[y]*Br[N-L-y];sa+=El[y]*Q[N-L-y];}
+  printf("%d %.13g %.13g %.6g %.6g\n",L,sum*scale*exp(-z*L),sm*scale*exp(-z*L),sm/sum,sa/sum);fflush(stdout);
  }
 }

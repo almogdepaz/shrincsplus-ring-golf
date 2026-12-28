@@ -3,7 +3,8 @@
 Run from the repository root: python3 -I -B docs/reduction/scripts/AreaBlocksCost.py
 It compiles AreaBlocksModel.cpp (clang++), runs it over the model grid (first generation m 0-5,
 price p in 5, 7, 9, 11 thousandths, the four (x, e) nodes, L 1-36) and over blocks D = 4, 8, 16
-at the node e = 8, then bounds the increase of the incomplete line by
+at the node e = 8 (x = 0.2 for r >= 2, x = 0 for r = 0; sides at gaps L-1 and L as in
+areaGenerated; last block clipped), then bounds the increase of the incomplete line by
 
     sum over rows of tail * (worst ratio coarse / exact - 1)
 
@@ -66,7 +67,7 @@ def main():
                 jobs[('T', m, p, x, e)] = [p / 1000, 0, 0, 5, 36, 11, m, 24, x / 1000, e / 8, 1]
     for D in (4, 8, 16):
         jobs[('B', D, 200)] = [0.005, 0, 0, 5, 36, 11, 0, 24, 0.2, 1, D]
-        jobs[('B', D, 0)] = [0.005, 0, 0, 5, 36, 11, 0, 24, 0.000001, 1, D]
+        jobs[('B', D, 0)] = [0.005, 0, 0, 5, 36, 11, 0, 24, 0, 1, D]
     with ThreadPoolExecutor(os.cpu_count() or 4) as pool:
         res = dict(zip(jobs, pool.map(lambda a: model(binary, a), jobs.values())))
     T = {k[1:]: {L: v[0] for L, v in r.items()} for k, r in res.items() if k[0] == 'T'}

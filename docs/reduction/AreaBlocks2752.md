@@ -10,7 +10,7 @@ random cases. The μG figures come from the area model of the D1 forecast, a dou
 program. No Lean exists yet beyond the two modules on main that §2 cites.
 
 **Decision (28 Dec).** Use node 8, cap the lanes at m = 0, and take blocks of D = 8. The cost is
-+14.86 μG on the incomplete line, against the 114 μG spare of the strict 2,752 budget. In return the
++9.25 μG on the incomplete line, against the 114 μG spare of the strict 2,752 budget. In return the
 kernel work drops from ~10 thread-h (per-stop windows) to about 1 thread-h.
 
 ## 1. What is bounded
@@ -44,14 +44,21 @@ is non-negative, so the ratio bounds every dot product the row takes.
 2. **m capped at 0.** Rows with first generation m ≥ 1 carry tails of 5.7e-4, 3e-6 and 3e-12 μG,
    so pricing them with the m = 0 lane costs little. **Cost: +4.82 μG in all.** The lanes drop from
    336 to 56: 28 lengths times 2 x values.
-3. **Blocks of starts.** This is the lemma below, with D = 8. **Cost: +14.86 μG in all.** D = 4
-   would cost +8.02 μG and D = 16 +47.9 μG.
+3. **Blocks of starts.** This is the lemma below, with D = 8. **Cost: +9.25 μG in all.** D = 4
+   would cost +4.81 μG and D = 16 +36.4 μG. These figures already take in the sides as Lean has
+   them: gap L − 1 on the left and gap L on the right (`areaGenerated`), against the booking's gap
+   L on both. They also use r = 0 at x = 0 exactly, and a last block clipped to length
+   L + y1 − y0 (§3). With the booking's gaps on both sides the cost was +14.86 μG.
 
 ## 3. The block lemma
 
-**Lemma.** Let y lie in [y0, y0+D) and let E ≤ I hold entrywise. Then for every spot u,
+**Lemma** (`areaBlock` in [AreaBlock](../../src/Uniform2754IncompleteAreaBlock.lean)). Let
+y0 ≤ y and y + L ≤ y0 + L', and let E ≤ I hold entrywise. Then for every spot u,
 
-  areaUnits L h y u I E ≤ areaUnits (L+D−1) h y0 u I E.
+  areaUnits L h y u I E ≤ areaUnits L' h y0 u I E.
+
+For a block [y0, y1], with y1 = min(y0 + D − 1, 2048 − L), take L' = L + y1 − y0. So only the
+last block is clipped.
 
 **Proof.** Layer i counts the slots a in [0, L·2^i] with residueCount (11+i−j) (a − start). The end
 slots a = 0 and a = L·2^i carry weight E and the inner slots weight I. The start is
@@ -67,24 +74,41 @@ inside the slots [2^i·y0, 2^i·(y0+L+D−1)] of (L+D−1, y0). Compare weights 
 Every count is non-negative, so the sum over the smaller set is at most the sum over the larger
 one. ∎
 
-For the coefficients of node 8, E ≤ I holds because `capFee` at mult 1 is at most `capFee` at
-mult 2 (the base is at least 1). The area fee is monotone in the units. So the side at every y of a
-block is at most the side at y with one fee, f_{y0, L+D−1}, and that fee is shared by the whole
-block.
+E ≤ I is not a consequence of `capIE`. It is a property of the tables: the generator takes
+I = ⌈capFee(mult 2)·Q/2^(11+i−j)⌉ and E = ⌈capFee(mult 1)·Q/2^(11+i−j)⌉ with the same
+denominator, and `capFee` grows with mult because the base is at least 1. The kernel checks E ≤ I
+on each lane's 11 × h table, which is cheap.
+
+The block lemma gives no monotonicity by itself. Two facts complete it:
+
+- `areaFee` is monotone in its units, since it is a ceiling of a product with non-negative factors;
+- by `areaPrices` at y, the rate at every start y of the block is priced by
+  areaFee (L', y0) ≥ areaFee (L, y).
+
+So the side at every y of a block is at most the side with one fee, f_{y0, L'}, and that fee is
+shared by the whole block. `replayRaise` in
+[AreaForward](../../src/Uniform2754IncompleteAreaForward.lean) lets the bill take the larger
+prices.
 
 [AreaBlocksLemma.py](scripts/AreaBlocksLemma.py) checks the lemma on 93,932 random cases, using
 exactly the counts above.
 
 The figures of §2 come from [AreaBlocksCost.py](scripts/AreaBlocksCost.py). It compiles and runs
-[AreaBlocksModel.cpp](scripts/AreaBlocksModel.cpp), which is the D1 area model `forced_tilt.cpp`
-with the block pass added. With D = 1 the model's output is unchanged. Worst block/exact ratio of
-the side sum over L = 9…36, at node 8 and m = 0:
+[AreaBlocksModel.cpp](scripts/AreaBlocksModel.cpp). That file is the D1 area model
+`forced_tilt.cpp` with two additions: the sides at gaps L − 1 and L, and the block pass. Its
+exact column, gap L on both sides, is the booked one and is unchanged.
 
-| D | x = 0.2 | x ≈ 0 |
+The table gives the worst ratio, over L = 9…36 at node 8 and m = 0, of the block sum (gaps L − 1
+and L) to the booked exact sum:
+
+| D | x = 0.2 | x = 0 |
 |---:|---:|---:|
-| 4 | 2.04 | 1.52 |
-| 8 | 4.98 | 2.61 |
-| 16 | 25.3 | 6.29 |
+| 1 | 0.93 | 0.93 |
+| 4 | 1.69 | 1.29 |
+| 8 | 4.01 | 2.16 |
+| 16 | 20.8 | 5.33 |
+
+At D = 1 the exact sum with the Lean gaps is 0.56-0.93 of the booked one.
 
 ## 4. Why blocks cut the work
 
@@ -94,18 +118,31 @@ then costs about 0.33 s per (lane, y) at 8 GB, which comes to ~10 thread-h for 5
 measured: a window at 2048 endpoints with 116 digits is killed at 9.8 GB.
 
 A forward pass from 0 upward reads the path sum to every y in turn, and the spot fees do not
-depend on direction. Vectorised over (lane, side, block) digits, D = 8 gives:
+depend on direction. `leftForward` in [AreaForward](../../src/Uniform2754IncompleteAreaForward.lean)
+proves this for `sideReplay`: the side with stop y ≤ Y is the forward sum from (0, −1) on the band
+side Y, read at position y. Both bills of `areaGenerated` are sides of this kind once
+`mirroredReplay` has turned the right one: gap L − 1 at stop y, and gap L at stop 2048 − y − L. Vectorised over (lane, side, block) digits, D = 8 gives:
 
 - 56 · 2 · 256 = 28,672 digits;
 - ~150-240 forward sweeps of ~20 s, so ~1 thread-h at ≤ 8 GB;
 - source below 1 MB, since each sweep emits one scalar per lane: the sum of left · right over its
   blocks.
 
-## 5. Lean still to write
+## 5. Lean
 
-1. The block lemma for `areaUnits`. It is a counting argument, close to `endsLe` and `layerBound`
-   in [AreaFee](../../src/Uniform2754IncompleteAreaFee.lean).
-2. A forward integer sweep that dominates leftBill at every stop. The integer recursion rounds up
-   at every step, so the forward sweep need not equal `evaluate`. It only has to upper-bound the
-   rational path sum, and its proof parallels the chain from `Prices` to `evaluate`.
-3. The kernel sum of left · right over the blocks, which gives `areaGenerated`'s `bill`.
+Done:
+
+1. The block lemma, `areaBlock`.
+2. The transposition, `transpose`, `fwdStep` and `fwdLe` with `leftForward`. Any G ≥ 0 with
+   origin + push G ≤ G on the states bounds the forward sums, and so the bills.
+
+Still to write:
+
+3. `areaFee` monotone in its units, and the block form of `areaPrices`.
+4. An integer forward sweep I, with a proof of the fixed-point inequality
+   origin + push(I/scale) ≤ I/scale. This needs fee ≥ price · value, grouped per (position,
+   endpoint); it does not have to equal `evaluate`.
+5. A new analogue of `areaGenerated`. Its bill is the kernel sum over blocks of the forward left ×
+   right values, and it applies the forward bounds (2, 4) to the two `sideReplay` bills in place of
+   `generatedBound`. The existing `areaGenerated` bounds the backward `evaluate` products, so its
+   `bill` cannot take the forward tables as typed.
