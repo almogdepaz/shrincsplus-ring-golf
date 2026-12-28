@@ -1,0 +1,29 @@
+name: Replay reduction notes
+
+on:
+  push:
+    branches: [almogdepaz/note-replay-checks]
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    if: github.repository == 'almogdepaz/shrincsplus-ring-golf'
+    strategy:
+      fail-fast: false
+      matrix:
+        group: ["retry_service_2752 warm_growth_2752 warm_normal_2752 warm_production_2752 warm_prune_counts_2752","warm_all_2752 warm_all_fee_2752 warm_book_2752 warm_consumer_2752 warm_dual_check_2752 warm_dual_input_2752 warm_front_check_2752 warm_interval_2752 warm_linked_2752 warm_masks_2752 warm_menu_2752 warm_menu_fields_2752 warm_pool_2752 warm_quotes_2752 warm_read_2752 warm_rear_check_2752 warm_source_2752 warm_weights_2752 AreaBlocksCost Uniform2754WorkerThreeAllocation"]
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Some checks read source files at earlier published revisions.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Check the published output lines
+        run: python3 -I -B tools/replay_notes.py ${{ matrix.group }}
