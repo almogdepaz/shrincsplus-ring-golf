@@ -5004,6 +5004,7 @@ globs = [
   "Uniform2752KeyTreeSep",
   "Uniform2752KeygenFloor",
   "Uniform2752KeygenFront",
+  "Uniform2752KeygenCost",
   "Uniform2752KeygenLaunch",
   "Uniform2752KeygenOneBlock",
   "Uniform2752KeygenPath",
