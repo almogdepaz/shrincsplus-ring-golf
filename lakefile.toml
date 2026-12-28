@@ -3824,6 +3824,7 @@ globs = [
   "SignRouteTipSlot",
   "SignRouteTree",
   "SignRouteWaiting",
+  "SignRows2752",
   "SignRunFrame",
   "SignRunOutput",
   "SignRunResult",
