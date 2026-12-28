@@ -17,6 +17,7 @@ spec.loader.exec_module(U)
 P,B,rows,shapes = U.P,U.B,U.rows,U.shapes
 S = 1<<240
 N = 14
+GONE = False  # Fixed before any cache is populated.
 
 
 def ceil(x,y):
@@ -35,16 +36,40 @@ def triples(phase,d,w,j,e):
     for (live,free,test,end),mass in P.records(d//4,w).items():
         if not (live or free or test or end):
             continue
-        if miss&free:
-            if live or test:
-                continue
-            # Includes the entire outer record at a forbidden slot; enlarging
-            # with the direct visit here only relaxes the miss.
-            free = 0
-            rem = 0
+        if not GONE:
+            if miss&free:
+                if live or test:
+                    continue
+                # Includes the entire outer record at a forbidden slot; enlarging
+                # with the direct visit here only relaxes the miss.
+                free = 0
+                rem = 0
+            else:
+                rem = b-d-(free|test).bit_length()
+            vec = (0,0,mass) if end else (mass,mass/(1<<rem) if phase else 0,0)
         else:
-            rem = b-d-(free|test).bit_length()
-        vec = (0,0,mass) if end else (mass,mass/(1<<rem) if phase else 0,0)
+            u = d+(free|test).bit_length()
+            active = 0
+            if phase and not end:
+                rem = b-u
+                if free:
+                    outer = P.fresh(u,w) if not live and not test else 0
+                    # Separate a true visit from the one-child relaxation.
+                    # The latter is absent on restart passes.
+                    true_visit = mass-outer
+                    if phase==2 and u-1>j:
+                        if outer and (not e or u-1<j+e):
+                            yield 1,0,0,(outer,Q(outer,1<<rem),0)
+                            outer = 0
+                    if miss&free:
+                        if not outer:
+                            continue
+                        true_visit,free = 0,0
+                    mass = true_visit+outer
+                    active = Q(true_visit,512)+Q(outer,1<<rem)
+                else:
+                    active = mass/(1<<rem)
+            vec = (0,0,mass) if end else (mass,active,0)
         yield int(not live),free,test,vec
     if phase!=2:
         yield 2,0,0,(1,0,0)
@@ -59,7 +84,7 @@ def triples(phase,d,w,j,e):
         if r==b:
             yield 2,free,test,(0,0,Q(1,1<<(b-j-1)))
         else:
-            yield 2,free,test,(Q(1,1<<(r-j)),Q(1,1<<(b-j-1)),0)
+            yield 2,free,test,(Q(1,1<<(r-j)),Q(1,512<<(r-j)) if GONE else Q(1,1<<(b-j-1)),0)
 
 
 def atoms(phase,d,w,j,e):
@@ -217,10 +242,26 @@ def finish(i,w,t,s,e):
 
 @cache
 def charge(i,j,k,s,e):
-    # Drop an extra marker's site test, paying for every eligible name.
-    # Its active marker tariff is dominated by an ordinary cold peak.
-    return sum(shapes.mult(i+4,p)*shapes.cost_s(i+4,j,s,k,p)
-               for p in shapes.SHAPES if p[0]==e and shapes.eligible_s(i+4,j,s,k,p))
+    if not GONE:
+        # Drop an extra marker's site test, paying for every eligible name.
+        # Its active marker tariff is dominated by an ordinary cold peak.
+        return sum(shapes.mult(i+4,p)*shapes.cost_s(i+4,j,s,k,p)
+                   for p in shapes.SHAPES if p[0]==e and shapes.eligible_s(i+4,j,s,k,p))
+    allowed = [p for p in shapes.SHAPES if p[0]==e and shapes.eligible_s(i+4,j,s,k,p)]
+    if not allowed:
+        return Q(0)
+    if (e,None) in allowed:
+        assert len(allowed)==1
+        return shapes.cost_s(i+4,j,s,k,(e,None))
+    cost = (16<<k)<<(j+2+shapes.near(s))
+    budget = Q(0)
+    for p in allowed:
+        a,_ = p[1]
+        h = j+1+e+a
+        # Bound reuse relative to either a fresh or a gone charge.
+        budget += shapes.fraction_s(i+4,j,p)*Q(3<<a,1024)*(1<<max(0,(j//4+1)*4-h))
+    assert budget<=1
+    return Q((i+1)*cost)
 
 
 @cache
@@ -242,7 +283,7 @@ def heads(i,j,k,s):
 def stamps(lag,s):
     g = shapes.near(s)
     vals = [U.lanes(int(s!=0),lag),U.lanes(1,lag)]
-    vals.append([Q(1,2)]+[Q(1<<max(g-lag,0),2 if lag>g else 1)]*4)
+    vals.append([Q(1,2)]+[U.near_rate(g,lag,GONE)]*4)
     return U.fold(vals)
 
 
@@ -271,6 +312,20 @@ def coefficients(i,j,k):
             for z,y in colored(lag,s,a).items():
                 out[(K,*z)] += mass*y
     return out
+
+
+def partial():
+    # Positive subset of the replay applied to the prefix upper only.
+    spec = importlib.util.spec_from_file_location("combined", HERE / "three_grid_combined.py")
+    combined = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(combined)
+    for i in range(11):
+        co = coefficients(i,27,0) if i else U.coefficients(27,0,GONE)
+        one = co[1,2,0,0,0]*combined.entry(2,0,0,True)
+        # The three marked factors need not be color symmetric.
+        amount = sum(co[1,a,h,n-a-h,0]*combined.entry(a,h,n-a-h,True)
+                     for n in range(1,9) for a in range(n+1) for h in range(n-a+1))
+        print(i,*(f"{float(x):.10g}" for x in (rows.triple_cell(i,27,0),one,amount)))
 
 
 def run(js,table):
@@ -314,12 +369,19 @@ def read_table(path):
 
 
 if __name__=="__main__":
+    if sys.argv[1:2]==["--gone"]:
+        GONE = True
+        del sys.argv[1]
     rows.self_check()
     U.geometry()
-    js = [int(sys.argv[1])] if len(sys.argv)>1 and sys.argv[1]!="all" else range(3,28)
+    pilot = sys.argv[1:]==["partial"]
+    js = range(3,28) if len(sys.argv)==1 or sys.argv[1] in ("all","partial") else [int(sys.argv[1])]
     table = read_table(sys.argv[2]) if len(sys.argv)>2 else None
     with tempfile.TemporaryDirectory() as tmp:
         exe = str(Path(tmp)/"words")
         compile_words(exe)
         with processor(exe) as worker:
-            run(js,table)
+            if pilot:
+                partial()
+            else:
+                run(js,table)

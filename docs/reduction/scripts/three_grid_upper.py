@@ -274,7 +274,11 @@ def fold(values):
     return v
 
 
-def coefficients(j,k):
+def near_rate(g,lag,gone):
+    return Q(1<<g,512) if gone else Q(1<<max(g-lag,0),2 if lag>g else 1)
+
+
+def coefficients(j,k,gone=False):
     t,b,w = j+1,4*(j//4+1),16<<k
     lag,f = b-t,max(0,b-8)
     out = Counter()
@@ -292,8 +296,8 @@ def coefficients(j,k):
             for cuts,m in tails(j,g,e).items():
                 K = 2-len(cuts)
                 vals = [lanes(far,lag),lanes(1,lag)]
-                vals.append([Q(1,2)]+[Q(1<<max(g-lag,0),2 if lag>g else 1)]*4)
-                vals += [[1]+[Q(1,1<<h)]*4 for h in cuts]
+                vals.append([Q(1,2)]+[near_rate(g,lag,gone)]*4)
+                vals += [[1]+[Q(1,512 if gone else 1<<h)]*4 for h in cuts]
                 for state,x in fold(vals).items():
                     out[(K,*state)] += cost*m*x*math.prod(math.factorial(c) for c in state)
     return out
@@ -312,7 +316,7 @@ def read_table(path):
     return table
 
 
-def run(table=None):
+def run(table=None,gone=False):
     geometry()
     rows.self_check()
     count = 0
@@ -322,7 +326,7 @@ def run(table=None):
             if not shapes.active(j,k):
                 continue
             count += 1
-            co = coefficients(j,k)
+            co = coefficients(j,k,gone)
             assert co and all(x>=0 and sum(state)<=5 for state,x in co.items())
             if table is None:
                 for state,x in sorted(co.items()):
@@ -342,6 +346,9 @@ def run(table=None):
 
 
 if __name__=="__main__":
+    gone = sys.argv[1:2]==["--gone"]
+    if gone:
+        del sys.argv[1]
     if len(sys.argv)>2:
-        raise SystemExit("usage: three_grid_upper.py [table.csv]")
-    run(read_table(sys.argv[1]) if len(sys.argv)==2 else None)
+        raise SystemExit("usage: three_grid_upper.py [--gone] [table.csv]")
+    run(read_table(sys.argv[1]) if len(sys.argv)==2 else None,gone)

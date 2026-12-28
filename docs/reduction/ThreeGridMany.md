@@ -31,3 +31,37 @@ Test an original pass by either a direct success or the outer child. Require no 
 Drop each extra marker test separately while retaining its restart demand, grant fraction, and number of label choices. The price at the marked extra is bounded by the corresponding ordinary cold price in this calculation. For idle this follows by inclusion. For an active label let h be its actual marker date. If h≥b, a fixed key at h splits into at most 2^(h−b) keys at b, offset by the density denominator. If h<b, a fixed key at h maps to a single key at b and the normalization costs 2^(b−h). Here h≥j+2 and b≤j+4, and when h<b the generation is at most one. Thus the returned multiplier times this penalty is at most 6·4/1024. For h≥b the largest returned multiplier is at most 3·2⁷/1024. Distant discounts only decrease it. A marked extra is cold by trimming. The relaxed ordinary sum also admits hot labels in additional terms.
 
 For h active ordinary or inserted cold labels and a vector u of four color counts summing to h there are h!/∏uᵢ! allocations. If the marked roles add counts m, multiplication by the closing factorials gives h!∏(uᵢ+mᵢ) falling mᵢ. This is the multiplier in colored. As with the row-zero bound the scalar, row weight, grants and role multiplicity are included before taking positive excesses.
+
+## Both departure changes
+
+Pass `--gone` before the other arguments to this script or to [the row-zero script](scripts/three_grid_upper.py) to apply [the visit and image construction](ThreeGridGone.md) in addition to the marked resize. Use the specialized calculation for row zero. The CSV formats are unchanged. For a check independent of any continuation export, run
+
+```
+python3 -I -B docs/reduction/scripts/three_grid_many.py --gone partial
+```
+
+This prints i, booking, the A=2 term and a larger sum containing that term, in μG. Fix j=27, k=0, K=1, D=0. Use the [direct replay with returns](ThreeGridCombined.md) for 1≤A+B+C≤8, multiplying each entry by its own upper coefficient including factorials. For A=2 alone take B=C=0.
+
+| i | Booking | A=2 alone | Partial sum |
+|---:|---:|---:|---:|
+| 0 | 1.095934e-6 | 6.942076e-8 | 1.920356e-6 |
+| 1 | 3.460539e-5 | 1.629261e-5 | 0.000924225 |
+| 2 | 0.000415257 | 0.000497709 | 0.0692458 |
+| 3 | 0.00292131 | 0.00695226 | 2.65412 |
+| 4 | 0.0141657 | 0.0571103 | 61.0966 |
+| 5 | 0.0518683 | 0.318476 | 932.116 |
+| 6 | 0.152757 | 1.31559 | 10056.5 |
+| 7 | 0.369561 | 4.26272 | 80021.6 |
+| 8 | 0.760562 | 11.2740 | 484673 |
+| 9 | 1.35896 | 25.0588 | 2298545 |
+| 10 | 2.15275 | 47.8576 | 8763238 |
+
+Even row 6 in this estimate costs more than the entire three-item target. These are **partial prices of upper coefficients**. A full positive replay can only raise this estimate. No conclusion follows about the minimum cost of certifying the grid.
+
+### Changes to the bound
+
+* The near multiplier per active lane is 2^g/512 relative to the marker probability, counting all prefixes through the marker in the image key at t. Idle retains 1/2. In the specialized row-zero calculation every ordinary or inserted departure is a visit. Replace the active multiplier 2^(−h) there by 1/512.
+* In the wider calculation a free singleton from an inactive label includes fresh(u,w) for the outer child, with the remaining mass for true visits. Split these before charging. A true visit contributes at most 1/512 times its prefix mass to each active lane, since the suffix cannot visit again. The outer contact retains 2^(u−b). It cannot serve a restarted pass on its own. A miss excludes a true visit and permits an outer-only contact. The carrier likewise pays 1/512 after a visit. An isolated ranked send still uses the old bound. Blank and hot rates are unchanged.
+* For extras first fix the restart e and the designated ordinary label. For idle, different markers on that label are disjoint by FrameOf.oneMark as in [ThreeMarked](../../src/Uniform2754ChainThreeMarked.lean), and each grant fraction is at most one. This saves repeated charges for the same name.
+* For active extras let h=t+e+a. Relative to the fresh rate the earlier argument costs at most (3·2^a/1024)·2^max(0,b−h). Relative to the visit bound, suppose the label visited at site date u in the final words. Then h−u≥9. Indeed, orient the restart miss to zero. At h the marker has difference 2^(a+1)−1−1024−v minus the target suffix of length a, at distance at least 769 since a≤7. From a visit at most eight steps earlier the distance is at most 511. If h<u, then u−h≤2−a. For a=0 the next two differences lie in [2,4] and [3,9], and for a=1 the next lies in [2,8]. None is a visit.
+* Each prefix at u can therefore reach the fixed marker at h with at most ceil(2^(h−u)/2049) suffixes. Dividing by 2^(h−u) gives at most 1/512. Thus the marker mass is bounded by the visit allowance before applying the returned multiplier. In both cases charge checks that the sum over allowed markers of grant fraction times (3·2^a/1024)·2^max(0,b−h) is at most one. Retain the i+1 choices of label. This compares with the upper rates used in the calculation, which omit the distant visit discount.
