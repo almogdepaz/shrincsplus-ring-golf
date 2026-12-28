@@ -9014,6 +9014,7 @@ globs = [
   "Uniform2754ChainThreeRowCore",
   "Uniform2754ChainThreeShell",
   "Uniform2754ChainThreeShort",
+  "Uniform2754ChainThreeSilent",
   "Uniform2754ChainThreeSlots",
   "Uniform2754ChainThreeSplit",
   "Uniform2754ChainThreeStep",
