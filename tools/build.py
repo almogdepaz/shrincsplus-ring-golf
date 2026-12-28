@@ -206,14 +206,22 @@ def check_parallel(deps, check):
                 graph.done(running.pop(future))
 
 
-def report_timings(total, compiled, wall):
+def report_timings(total, compiled, wall, json_path=None):
     """Report only this invocation, not earlier entries in .build/runs.jsonl."""
-    lines = ['### Local Lean build', '',
-             f'{len(compiled)} compiled, {total - len(compiled)} cache hits; wall time: {wall:.2f} s']
+    peak = None
     if compiled and sys.platform == 'linux':
         import resource
         # Linux reports the largest child, not the sum of concurrent processes.
         peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+    hits = total - len(compiled)
+    if json_path is not None:
+        with json_path.open('x', encoding='utf-8') as f:
+            json.dump({'compiled': [name for _, name in compiled], 'cache_hits': hits,
+                       'wall_seconds': wall, 'peak_child_kib': peak}, f)
+        return
+    lines = ['### Local Lean build', '',
+             f'{len(compiled)} compiled, {hits} cache hits; wall time: {wall:.2f} s']
+    if peak is not None:
         lines[-1] += f'; peak child RSS: {peak} KiB'
     if compiled:
         lines.extend(['', 'Slowest modules:', ''])
@@ -234,8 +242,11 @@ def main(argv):
                              '--check-imports and --missing-tables)')
     parser.add_argument('--parallel', action='store_true',
                         help='build up to two independent modules at once (default: one)')
-    parser.add_argument('--timings', action='store_true',
+    timing = parser.add_mutually_exclusive_group()
+    timing.add_argument('--timings', action='store_true',
                         help='summarize this build on stdout and in GITHUB_STEP_SUMMARY if set')
+    timing.add_argument('--timings-json', type=Path, metavar='FILE',
+                        help='write timing data to a new JSON file instead of Markdown')
     for flag, help_text in (
         ('--plan', 'print the number of modules and stop'),
         ('--source-size', 'measure local sources without Lean (exit 0 within limits, '
@@ -248,8 +259,10 @@ def main(argv):
         parser.add_argument(flag, dest='flags', action='append_const', const=flag, help=help_text)
     args = parser.parse_intermixed_args(argv)
     flags = set(args.flags or [])
-    if args.timings and flags:
-        parser.error('--timings cannot be combined with report modes')
+    timed = args.timings or args.timings_json is not None
+    if timed and flags:
+        option = '--timings' if args.timings else '--timings-json'
+        parser.error(f'{option} cannot be combined with report modes')
     if args.parallel and flags:
         parser.error('--parallel cannot be combined with report modes')
     if '--source-size' in flags and len(flags) > 1:
@@ -376,7 +389,7 @@ def main(argv):
         elapsed = round(time.monotonic() - t0, 2)
         with timings, open(OUT / 'runs.jsonl', 'a') as f:
             f.write(json.dumps({'module': k, 'seconds': elapsed, 'lean_threads': threads}) + '\n')
-            if args.timings:
+            if timed:
                 compiled.append((elapsed, k))
         tag.write_text(stamp[k])
 
@@ -385,8 +398,8 @@ def main(argv):
     else:
         for k in order:
             check(k)
-    if args.timings:
-        report_timings(len(order), compiled, time.monotonic() - start)
+    if timed:
+        report_timings(len(order), compiled, time.monotonic() - start, args.timings_json)
 
 
 if __name__ == '__main__':

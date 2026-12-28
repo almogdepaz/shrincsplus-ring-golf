@@ -1,0 +1,40 @@
+name: Lean root timings
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 3 * * 0'
+
+permissions:
+  contents: read
+
+jobs:
+  timings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      UNIFORM_LEAN_THREADS: "2"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install elan and pinned toolchain
+        run: |
+          curl -fsSL --retry 4 https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Fetch Mathlib prebuilt oleans
+        run: lake exe cache get
+
+      - name: Build externals, then measure local dependencies and roots separately
+        shell: bash
+        run: |
+          roots=(VerifierPassingTree HT3LazyFirstChild SignLowerOneRecord)
+          external=$(python3 tools/build.py --external-targets "${roots[@]}")
+          if [[ -n "$external" ]]; then
+            read -ra targets <<< "$external"
+            lake build "${targets[@]}"
+          fi
+          lake env python3 tools/measure_roots.py "${roots[@]}"

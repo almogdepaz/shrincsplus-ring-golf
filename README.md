@@ -50,6 +50,14 @@ plus changed modules with complete local imports on pull requests. A passing
 [smoke run](https://github.com/bramcohen/shrincsplus-ring-golf/actions/runs/51666306031)
 does not mean all 16 roots have been checked.
 
+The separate [Lean root timings](.github/workflows/lean-root-timings.yml) workflow
+runs manually (Actions → Lean root timings → Run workflow) and Sundays at 03:37 UTC,
+not on pushes or pull requests. It measures `VerifierPassingTree`, `HT3LazyFirstChild`
+and `SignLowerOneRecord` in that order. The job starts without `.build/` and reuses
+it across rows. Each row times the local dependencies first, then the root alone.
+Compare dependency times **in the same order**, not as three cold builds. The
+summary excludes external setup and reports peak child RSS separately for each phase.
+
 CI checks the module list, imports, exclusions and Lean source files before
 running the Python tests and regenerating the D1 bundle. For quick feedback
 in a clean checkout, run `python3 tools/buildable.py --check-globs` followed by
@@ -141,6 +149,10 @@ modules compiled or hit `.build/`, and up to five slowest compilations. It exclu
 Lake setup, external dependencies and previous runs. On Linux, peak child
 resident set size (RSS) is the largest single child’s peak in KiB, not combined
 memory use or the runner’s peak. It is omitted on a fully cached build.
+Instead of `--timings`, use `--timings-json FILE` to create a new file with the
+compiled module names, cache hit count, wall seconds and peak child KiB (null
+when unavailable). [The timing script](tools/measure_roots.py) uses this form
+in a fresh checker process per phase to isolate the memory measurements.
 
 Lean searches `.build/` before `LEAN_PATH` and selects the first entry containing the
 package directory or its top-level `.olean`. For example, even an empty `.build/Sub/`

@@ -49,12 +49,15 @@ if "broken" in src.read_text():
 """)
         lean.chmod(0o755)
 
-    def build(self, *args):
+    def run_tool(self, *args):
         return subprocess.run(
-            [sys.executable, "-B", "tools/build.py", "Root", *args], cwd=self.root,
+            [sys.executable, "-B", *args], cwd=self.root,
             env={**os.environ, "PATH": str(self.root), "LEAN_PATH": "",
                  "GITHUB_STEP_SUMMARY": str(self.summary)},
             text=True, capture_output=True, timeout=20)
+
+    def build(self, *args):
+        return self.run_tool("tools/build.py", "Root", *args)
 
     def test_timings_cover_only_this_build(self):
         self.summary.write_text("Earlier step output\n")
@@ -83,6 +86,73 @@ if "broken" in src.read_text():
         result = self.build("--parallel", "--timings")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("2 compiled, 2 cache hits", self.summary.read_text())
+
+    def test_machine_timings_identify_compilations_and_cache_hits(self):
+        path = self.root / "metrics.json"
+        for expected in (["A", "B", "C", "Root"], []):
+            result = self.build("--timings-json", str(path))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            metrics = json.loads(path.read_text())
+            self.assertCountEqual(metrics["compiled"], expected)
+            self.assertEqual(metrics["cache_hits"], 4 - len(expected))
+            self.assertGreaterEqual(metrics["wall_seconds"], 0)
+            if sys.platform == "linux" and expected:
+                self.assertGreater(metrics["peak_child_kib"], 0)
+            else:
+                self.assertIsNone(metrics["peak_child_kib"])
+            self.assertFalse(self.summary.exists())
+            path.unlink()
+        result = self.build("--timings-json", str(path), "--plan")
+        self.assertEqual(result.returncode, 2)
+        self.assertFalse(path.exists())
+
+    def measure_roots(self, *roots):
+        shutil.copyfile(Path(__file__).with_name("measure_roots.py"), self.root / "tools/measure_roots.py")
+        return self.run_tool("tools/measure_roots.py", *roots)
+
+    def test_root_table_separates_dependencies_and_reuses_shared_imports(self):
+        (self.src / "Next.lean").write_text("import A\nimport B\n")
+        self.summary.write_text("Earlier output\n")
+        result = self.measure_roots("Root", "Next")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = self.summary.read_text()
+        self.assertTrue(report.startswith("Earlier output\n"))
+        self.assertNotIn("Slowest modules", report)
+        rows = [line.split("|")[1:-1] for line in report.splitlines() if line.startswith("| ")]
+        self.assertEqual(len(rows), 3, report)
+        for row, name, counts in zip(rows[1:], ("Root", "Next"), ("3 / 0", "0 / 2")):
+            root, wall, peak, deps, dep_wall, dep_peak = [cell.strip() for cell in row]
+            self.assertEqual(root, name)
+            self.assertEqual(deps, counts)
+            for seconds in (wall, dep_wall):
+                self.assertRegex(seconds, r"^\d+\.\d\d$")
+            if sys.platform == "linux":
+                self.assertGreater(int(peak), 0)
+            if name == "Next":
+                self.assertEqual(dep_peak, "—")
+            elif sys.platform == "linux":
+                self.assertGreater(int(dep_peak), 0)
+        self.assertEqual(result.stdout.count("Checking "), 5)
+        result = self.measure_roots("Root")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(".build", result.stderr)
+        self.assertEqual(self.summary.read_text(), report)
+
+    def test_already_compiled_root_cannot_count_as_a_measurement(self):
+        (self.src / "Next.lean").write_text("import Root\n")
+        result = self.measure_roots("Next", "Root")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("expected only the root to compile", result.stderr)
+        self.assertNotRegex(self.summary.read_text(), r"\| Root \| \d")
+
+    def test_failed_root_does_not_publish_a_row(self):
+        (self.src / "Next.lean").write_text("import A\nbroken\n")
+        result = self.measure_roots("Root", "Next")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("broken input", result.stderr)
+        report = self.summary.read_text()
+        self.assertRegex(report, r"\| Root \| \d+\.\d\d \|")
+        self.assertNotIn("| Next |", report)
 
     def test_timings_require_a_successful_build(self):
         result = self.build("--timings", "--plan")
