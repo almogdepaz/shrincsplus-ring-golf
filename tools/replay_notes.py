@@ -1,0 +1,209 @@
+"""Replay the published reduction checks from the checkout root (Python 3.11+, POSIX)."""
+import argparse
+from functools import cache
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import tomllib
+
+
+NOTES = Path("docs/reduction")
+SCRIPTS = NOTES / "scripts"
+SLOW_SECONDS = 600
+TAIL_BYTES = 2048
+PROBES = {
+    "GMP": ("gmpxx.h", ["-lgmpxx", "-lgmp"]),
+    "Boost": ("boost/multiprecision/cpp_int.hpp", []),
+}
+
+
+def load_checks(selected):
+    with (NOTES / "replay.toml").open("rb") as f:
+        checks = tomllib.load(f)
+    scripts = {p.stem for p in SCRIPTS.glob("*.py")}
+    names = set(selected) if selected else scripts | set(checks)
+    unknown = names - (scripts & set(checks))
+    if unknown:
+        raise ValueError("missing script or manifest entry: " + ", ".join(sorted(unknown)))
+    if not names:
+        raise ValueError("no scripts found")
+
+    for name, spec in checks.items():
+        if name not in names:
+            continue
+        note = spec["note"]
+        if not isinstance(note, str) or not note.endswith(".md"):
+            raise ValueError(f"{name}: expected a Markdown note")
+        if not re.search(rf"\b{re.escape(name)}\.py\b", (NOTES / note).read_text()):
+            raise ValueError(f"{name}: missing citation in {note}")
+        if "helper" in spec or "missing" in spec:
+            reason = spec.get("helper", spec.get("missing"))
+            if len(spec) != 2 or not isinstance(reason, str) or not reason.strip():
+                raise ValueError(f"{name}: expected one skip reason")
+            if "helper" in spec and (reason not in scripts or "helper" in checks.get(reason, {})):
+                raise ValueError(f"{name}: invalid consumer {reason}")
+            continue
+        extra = spec.keys() - {"note", "args", "needs", "commits", "lines"}
+        if extra:
+            raise ValueError(f"{name}: unknown fields {sorted(extra)}")
+        for field in ("args", "needs", "commits", "lines"):
+            values = spec.get(field, [])
+            if not isinstance(values, list) or not all(isinstance(v, str) and v for v in values):
+                raise ValueError(f"{name}: invalid {field}")
+        for commit in spec.get("commits", []):
+            if not re.fullmatch("[0-9a-f]{40}", commit):
+                raise ValueError(f"{name}: invalid commit {commit!r}")
+        lines = spec.get("lines", [])
+        if not 1 <= len(lines) <= 2 or any(not s.strip() or "\n" in s or "\r" in s for s in lines):
+            raise ValueError(f"{name}: expected one or two output lines")
+        if set(spec.get("needs", [])) - {"c++", "git", *PROBES}:
+            raise ValueError(f"{name}: unknown prerequisite")
+    return {name: spec for name, spec in checks.items() if name in names}
+
+
+@cache
+def missing_tool(tool):
+    if tool not in PROBES:
+        return None if shutil.which(tool) else tool
+    if not shutil.which("c++"):
+        return "c++"
+    header, libraries = PROBES[tool]
+    with tempfile.TemporaryDirectory() as tmp:
+        probe = subprocess.run(
+            ["c++", "-std=c++17", "-x", "c++", "-", *libraries, "-o", Path(tmp) / "probe"],
+            input=f"#include <{header}>\nint main() {{}}\n", text=True, timeout=30,
+        )
+    return tool if probe.returncode else None
+
+
+def skip_reason(spec):
+    if "helper" in spec:
+        return f"helper for {spec['helper']}.py"
+    if "missing" in spec:
+        return "needs " + spec["missing"]
+    for tool in spec.get("needs", []):
+        missing = missing_tool(tool)
+        if missing:
+            return "needs " + missing
+    for commit in spec.get("commits", []):
+        if missing_tool("git"):
+            return "needs git"
+        check = subprocess.run(
+            ["git", "rev-parse", "--verify", "--quiet", commit + "^{commit}"],
+            stdout=subprocess.DEVNULL, timeout=30,
+        )
+        if check.returncode == 1:
+            return "needs git commit " + commit[:8]
+        check.check_returncode()
+    return None
+
+
+def measure(command, timeout, stdout, stderr):
+    # wait4 gives this child’s high-water mark, not the maximum of prior replays.
+    start = time.monotonic()
+    deadline = start + timeout
+    with subprocess.Popen(command, stdout=stdout, stderr=stderr, stdin=subprocess.DEVNULL,
+                          start_new_session=True) as child:
+        timed_out = False
+        try:
+            while True:
+                pid, status, usage = os.wait4(child.pid, os.WNOHANG)
+                if pid:
+                    break
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    timed_out = True
+                    os.killpg(child.pid, signal.SIGKILL)
+                    _, status, usage = os.wait4(child.pid, 0)
+                    break
+                time.sleep(min(0.05, remaining))
+        except BaseException:
+            os.killpg(child.pid, signal.SIGKILL)
+            raise
+        # We reaped the child ourselves. Popen must not wait a second time.
+        child.returncode = os.waitstatus_to_exitcode(status)
+    peak = usage.ru_maxrss // 1024 if sys.platform == "darwin" else usage.ru_maxrss
+    return child.returncode, time.monotonic() - start, peak, timed_out
+
+
+def replay(name, spec, timeout):
+    reason = skip_reason(spec)
+    if reason:
+        return f"skipped ({reason})", "-", None, "-"
+    with (tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryFile() as out,
+          tempfile.TemporaryFile() as err):
+        args = [tmp if arg == "{out}" else arg for arg in spec.get("args", [])]
+        command = [sys.executable, "-I", "-B", SCRIPTS / f"{name}.py", *args]
+        code, wall, peak, timed_out = measure(command, timeout, out, err)
+        if timed_out or code:
+            result = "timeout" if timed_out else "failed"
+        else:
+            out.seek(0)
+            missing = {line.encode() for line in spec["lines"]}
+            for line in out:
+                missing.discard(line.removesuffix(b"\n").removesuffix(b"\r"))
+                if not missing:
+                    break
+            result = "mismatch" if missing else "pass"
+            if missing:
+                print(f"{name}: absent stdout lines: {sorted(missing)!r}", file=sys.stderr)
+        if result != "pass":
+            for label, stream in (("stdout", out), ("stderr", err)):
+                size = stream.seek(0, os.SEEK_END)
+                if size:
+                    stream.seek(max(0, size - TAIL_BYTES))
+                    print(f"{name}: {label} tail: {stream.read()!r}", file=sys.stderr)
+        return result, code, wall, peak
+
+
+def report(line):
+    print(line, flush=True)
+    if path := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(path, "a", encoding="utf-8") as f:
+            print(line, file=f)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("scripts", nargs="*", help="script stems (default: require the entire inventory)")
+    parser.add_argument("--timeout", type=int, default=1800, help="seconds per script (default: 1800)")
+    parser.add_argument("--check", action="store_true", help="check manifest and citations without running scripts")
+    opts = parser.parse_args()
+    if opts.timeout <= 0:
+        parser.error("--timeout must be positive")
+    try:
+        checks = load_checks(opts.scripts)
+    except (KeyError, OSError, TypeError, ValueError) as exc:
+        parser.error(str(exc))
+    if opts.check:
+        print(f"Checked {len(checks)} manifest entries")
+        return 0
+
+    report("| Script | Note | Result | Exit | Wall s | Peak RSS KiB |")
+    report("|---|---|---|---:|---:|---:|")
+    slow = []
+    mismatches = []
+    failed = False
+    for name, spec in checks.items():
+        result, code, wall, peak = replay(name, spec, opts.timeout)
+        seconds = "-" if wall is None else f"{wall:.2f}"
+        report(f"| {name}.py | {spec['note']} | {result} | {code} | {seconds} | {peak} |")
+        if wall is not None and wall > SLOW_SECONDS:
+            slow.append(f"{name}.py")
+        if result == "mismatch":
+            mismatches.append(f"{name}.py")
+        if result in ("mismatch", "timeout", "failed"):
+            failed = True
+    report("\nOver 10 minutes: " + (", ".join(slow) or "none"))
+    report("\nOutput mismatches: " + (", ".join(mismatches) or "none"))
+    return int(failed)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
