@@ -1,0 +1,62 @@
+name: Inspect output formatting (not verification)
+
+on:
+  push:
+    branches: [almogdepaz/note-replay-additions]
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    if: github.repository == 'almogdepaz/shrincsplus-ring-golf'
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [j11, screen, warm]
+    runs-on: ubuntu-latest
+    timeout-minutes: 36
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Some checks read source files at earlier published revisions.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Sample stdout for manual comparison with note tables (no pass verdicts)
+        env:
+          GROUP: ${{ matrix.group }}
+        run: |
+          python3 -I -B - <<'PY'
+          import os
+          from pathlib import Path
+          import sys
+          from tempfile import TemporaryDirectory, TemporaryFile
+
+          sys.path.insert(0, "tools")
+          from replay_notes import SCRIPTS, measure
+
+          groups = {
+              "j11": ["three_grid_j11"],
+              "screen": ["three_grid_screen"],
+              "warm": ["warm_menu_share_2752"],
+          }
+          for name in groups[os.environ["GROUP"]]:
+              with TemporaryDirectory() as tmp, TemporaryFile() as out, TemporaryFile() as err:
+                  cmd = [sys.executable, "-I", "-B", SCRIPTS / (name + ".py")]
+                  if name == "three_grid_screen":
+                      cmd.append("0")
+                  code, wall, peak, timeout = measure(cmd, 1800, out, err)
+                  print("sample", name, code, round(wall, 2), peak, timeout, flush=True)
+                  size = out.seek(0, 2)
+                  out.seek(0)
+                  print("start", repr(out.read(1600)))
+                  if size > 1600:
+                      out.seek(max(1600, size - 1600))
+                      print("end", repr(out.read(1600)))
+                  if code:
+                      err.seek(0)
+                      print("error", repr(err.read(800)), flush=True)
+          PY
