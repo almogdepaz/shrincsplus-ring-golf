@@ -2471,6 +2471,7 @@ globs = [
   "HT3LiveTipTriple",
   "HT3LiveTipTripleExact",
   "HT3LiveTwinFlagApart",
+  "HT3LiveTwinHitKeep",
   "HT3LiveTwinHitLabel",
   "HT3LiveTwinSlotEnd",
   "HT3LoopCost2752",
