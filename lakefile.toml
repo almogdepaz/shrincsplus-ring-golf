@@ -2429,6 +2429,7 @@ globs = [
   "HT3LiveSavedFrame",
   "HT3LiveSavedJoinedRecord",
   "HT3LiveSavedKeep",
+  "HT3LiveSavedSlot",
   "HT3LiveSavedTree",
   "HT3LiveSavedValue",
   "HT3LiveSeekHeader",
