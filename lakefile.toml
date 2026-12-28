@@ -20043,6 +20043,7 @@ globs = [
   "VerifyNeverUnfinished",
   "VerifyStartInvariant",
   "WarmDemand2752",
+  "WarmMenuFields2752",
   "WarmMenuGrowth2752",
   "WarmPath2752",
   "WeakMask",
