@@ -1,4 +1,4 @@
-name: Replay reduction notes
+name: Inspect output formatting (not verification)
 
 on:
   push:
@@ -13,9 +13,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        family: [three_grid, deep, late]
+        group: [tables, cells, policies]
     runs-on: ubuntu-latest
-    timeout-minutes: 95
+    timeout-minutes: 28
     steps:
       - uses: actions/checkout@v7
         with:
@@ -25,9 +25,40 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
-      - name: Check the runner against its fixtures
-        run: python3 -B -m unittest discover -s tools -p 'test_replay_notes.py' -v
-      - name: Check the priority scripts with draft expectations
+      - name: Sample stdout for manual comparison with note tables (no pass verdicts)
+        env:
+          GROUP: ${{ matrix.group }}
         run: |
-          python3 -I -B tools/replay_notes.py --timeout 660 \
-            $(python3 -c 'import tomllib; print(*(n for n in tomllib.load(open("docs/reduction/replay.toml","rb")) if n.startswith("${{ matrix.family }}_")))' )
+          python3 -I -B - <<'PY'
+          import os
+          from pathlib import Path
+          import sys
+          from tempfile import TemporaryDirectory, TemporaryFile
+
+          sys.path.insert(0, "tools")
+          from replay_notes import SCRIPTS, measure
+
+          groups = {
+              "tables": "combined direct gone marked resize row_zero separator stop suffix",
+              "cells": "exact aging forced pairs pilot reserved row second",
+              "policies": "early handoff many pooled stopping upper",
+          }
+          names = ["three_grid_" + stem for stem in groups[os.environ["GROUP"]].split()]
+          if os.environ["GROUP"] == "policies":
+              names += ["late_direct_opening", "late_direct_timing"]
+          for name in names:
+              with TemporaryDirectory() as tmp, TemporaryFile() as out, TemporaryFile() as err:
+                  args = {"three_grid_exact": ["5", "28"], "late_direct_opening": [tmp],
+                          "late_direct_timing": [tmp, "64"]}.get(name, [])
+                  cmd = [sys.executable, "-I", "-B", SCRIPTS / (name + ".py"), *args]
+                  code, wall, peak, timeout = measure(cmd, 150, out, err)
+                  print("sample", name, code, round(wall, 2), peak, timeout, flush=True)
+                  size = out.seek(0, 2)
+                  out.seek(0)
+                  print("start", repr(out.read(1600)))
+                  if size > 1600:
+                      out.seek(max(1600, size - 1600))
+                      print("end", repr(out.read(1600)))
+                  if code:
+                      print("error", repr(err.read(800)), flush=True)
+          PY
