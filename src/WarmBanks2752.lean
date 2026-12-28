@@ -1,5 +1,4 @@
-import WarmGather2752
-import WarmFlip2752
+import WarmRepack2752
 
 namespace WarmBanks2752
 open WarmChain2752 WarmRaw2752 WarmSheet2752 WarmPass2752
@@ -12,6 +11,7 @@ set_option Elab.async false
 structure Pass where
   x : Mode
   plan : Plan
+  degree : Nat := 0
 
 abbrev Book := Slot → Mode → Pass
 
@@ -20,18 +20,23 @@ def common (s : Slot) (y : Mode) (p : Pass) :=
     && WarmShare2752.same p.x y (fees s)
 
 def checkFront (D : Nat) (s : Slot) (y : Mode) (p : Pass) :=
-  common s y p && decide (s.j < 8) && covered (front D) p.x D (fees s) p.plan s.root
+  let E := max D p.degree
+  common s y p && decide (s.j < 8) && covered (front E) p.x E (fees s) p.plan s.root
 
 def checkRear (D : Nat) (s : Slot) (y : Mode) (p : Pass) :=
+  let E := max D p.degree
   common s y p && decide (8 ≤ s.j) &&
     [false,true].all fun a => [false,true].all fun b =>
-      covered (rear D a b) p.x D (fees s) p.plan s.root
+      covered (rear E a b) p.x E (fees s) p.plan s.root
 
 def fetchFront (D : Nat) (s : Slot) (p : Pass) :=
-  WarmFlip2752.reversePlanes D (value (front D) p.x D (fees s) p.plan s.root)
+  let E := max D p.degree
+  let w := value (front E) p.x E (fees s) p.plan s.root
+  if E = D then WarmFlip2752.reversePlanes D w else WarmRepack2752.front D E w
 
 def fetchRear (D : Nat) (s : Slot) (p : Pass) :=
-  WarmGather2752.gather D (WarmGather2752.collect D s p.x p.plan)
+  let E := max D p.degree
+  WarmRepack2752.rear D E (WarmGather2752.collect E s p.x p.plan)
 
 abbrev Check := Slot → Mode → Pass → Bool
 abbrev Fetch := Slot → Pass → Nat
@@ -53,14 +58,21 @@ theorem front_sound (D : Nat) :
   intro s y p ok
   simp only [checkFront,common,Bool.and_eq_true,decide_eq_true_eq] at ok
   obtain ⟨⟨⟨⟨a,b,c,d⟩,same⟩,lt⟩,h⟩ := ok
-  exact WarmFlip2752.shared ⟨a,lt,b,c,d,h⟩ same
+  have checked : WarmFlip2752.Checked (max D p.degree) s p.x p.plan := ⟨a,lt,b,c,d,h⟩
+  simp only [fetchFront]
+  split
+  next e =>
+    rw [e] at checked ⊢
+    exact WarmFlip2752.shared checked same
+  next => exact WarmRepack2752.front_eq (Nat.le_max_left _ _) checked same
 
 theorem rear_sound (D : Nat) :
     Sound (WarmRear2752.box D) D (checkRear D) (fetchRear D) := by
   intro s y p ok
   simp only [checkRear,common,Bool.and_eq_true,decide_eq_true_eq] at ok
   obtain ⟨⟨⟨⟨a,b,c,d⟩,same⟩,lt⟩,h⟩ := ok
-  refine WarmGather2752.shared (x := p.x) (plan := p.plan) ⟨a,lt,b,c,d,?_⟩ same
+  refine WarmRepack2752.rear_eq (x := p.x) (plan := p.plan)
+    (Nat.le_max_left D p.degree) ⟨a,lt,b,c,d,?_⟩ same
   intro u v
   exact List.all_eq_true.mp (List.all_eq_true.mp h u (by cases u <;> simp))
     v (by cases v <;> simp)
