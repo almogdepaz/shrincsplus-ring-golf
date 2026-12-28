@@ -2431,6 +2431,7 @@ globs = [
   "HT3LiveSavedTree",
   "HT3LiveSavedValue",
   "HT3LiveSeekNonce",
+  "HT3LiveSeekTriple",
   "HT3LiveTableFinish",
   "HT3LiveTableStart",
   "HT3LiveTipLeft",
