@@ -2324,6 +2324,7 @@ globs = [
   "HT3LazyRightFound",
   "HT3LazyRightHit",
   "HT3LazyRightLayout",
+  "HT3LazyRightLeftTipBound",
   "HT3LazyRightList",
   "HT3LazyRightModulus",
   "HT3LazyRightNodeClean",
