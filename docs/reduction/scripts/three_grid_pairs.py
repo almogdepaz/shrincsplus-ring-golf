@@ -86,12 +86,22 @@ def marker(t, wide=False):
     return 4 if wide else 0
 
 
-def paths_at(d, silent=False):
+def paths_at(d, silent=False, reserve=False, wide_cap=4):
     # Kinds 0,1,2 are live, ordinary arrival and selected silent arrival.
     # Output coordinates are idle, active, live and a special count
-    # (new role at 16, active denied A at 24).
+    # (new role at 16, active denied A at 24). Reservation mode uses
+    # the active and special counts for future returns before 16, then
+    # the active count for returns at 16 and special for denied A at 20.
 
     def exit(t, x, wide=False):
+        if reserve and d <= 16:
+            slot = t - d
+            two = wide_cap if wide and slot <= 1 else 2 if slot == 0 else 0
+            three = wide_cap if wide and slot >= 1 else 2
+            last = marker(t, wide) if d == 16 else three
+            return (x, x * two, 0, x * last)
+        if reserve and t == 23:
+            return (x, 0, 0, x / 512)
         if d == 16:
             return (x, 0, 0, x * marker(t, wide))
         return (x, x / 512 if d == 20 else 0, 0, x / 512 if d == 24 else 0)
@@ -124,7 +134,15 @@ def paths_at(d, silent=False):
             yield (kind, d + start - 1, 0 if end == 4 else 1 << end, test, (0, 0, x, 0) if end == 4 else exit(d + end, x))
 
 
-def atoms(d, extra, silent=False):
+def witness(v, sharp):
+    if not sharp:
+        return A
+    site = Q(1, 1920) if v <= 10 else Q(1, 1024) if v <= 16 else Q(1, 512)
+    return site * (4 if v <= 20 else 2) * Q(13, 2)
+
+
+def atoms(d, extra, silent=False, sharp=False, reserve=False, wide_cap=4):
+    assert not sharp or (silent and not extra)
     name = H.M.U.wordname(d)
     words = B.words(name)
     r = sum(words.values())
@@ -133,8 +151,9 @@ def atoms(d, extra, silent=False):
         miss = 8
     if extra and d == 24:
         miss |= 4
-    paths = list(paths_at(d, silent))
-    den = lcm(*(Q(x).denominator for *_, vec in paths for x in vec)) * A.denominator
+    paths = list(paths_at(d, silent, reserve, wide_cap))
+    den = lcm(*(Q(x).denominator for *_, vec in paths for x in vec))
+    den *= lcm(*(witness(v, sharp).denominator for v in range(7, 28)))
     counts = defaultdict(lambda: [0] * 16)
     hit = [(n, B.hits(name, x)) for x, n in words.items()]
     # F tests direct failure. Flags and prior allow selections in the
@@ -147,7 +166,7 @@ def atoms(d, extra, silent=False):
                 for kind, v, free, test, vec in paths:
                     if free & (F | miss):
                         continue
-                    factor = int(kind != 2) + (A if kind and (allow >> (v - d + 1)) & 1 else 0)
+                    factor = int(kind != 2) + (witness(v, sharp) if kind and (allow >> (v - d + 1)) & 1 else 0)
                     if not factor:
                         continue
                     for i, x in enumerate(vec):
@@ -173,11 +192,11 @@ def atoms(d, extra, silent=False):
     return (r, r * den, [(v, w) for v, w in counts.items() if any(w)])
 
 
-def mat(worker, d, extra, silent=False):
-    r, den, data = atoms(d, extra, silent)
+def mat(worker, d, extra, silent=False, sharp=False, reserve=False, wide_cap=4):
+    r, den, data = atoms(d, extra, silent, sharp, reserve, wide_cap)
     n = 14 if d < 20 else 11
     print(d, extra, len(data), flush=True)
-    print(n, len(data), 3 if d == 16 else n if d == 24 else 0, file=worker.stdin)
+    print(n, len(data), 3 if d == 16 else n if reserve or d == 24 else 0, file=worker.stdin)
     for v, w in data:
         print(*v, *w, file=worker.stdin)
     worker.stdin.flush()
@@ -211,46 +230,46 @@ def sample(u, x, y, g):
 
 
 @cache
-def choices(u, x, y):
+def choices(u, x, y, rates=(4, 4)):
     v = Counter()
     for a0 in range(u + 1):
         for a1 in range(x + 1):
             for a2 in range(y + 1):
                 a = a0 + a1 + a2
-                v[a, u + x - a0 - a1, y - a2] += comb(u, a0) * comb(x, a1) * comb(y, a2) * 4 ** (a1 + a2)
+                v[a, u + x - a0 - a1, y - a2] += comb(u, a0) * comb(x, a1) * comb(y, a2) * rates[0] ** a1 * rates[1] ** a2
     return list(v.items())
 
 
-def solve(extra, matrices):
+def solve(extra, matrices, closing=settle, rates=(4, 4)):
     n = 14 - int(extra)
-    st = Counter({(0, l, n - l, 0, 0, 0, int(extra)): comb(n, l) * 15 ** (n - l) * S // 16 ** n for l in range(1, n + 1)})
+    st = Counter({(0, l, n - l, 0, 0, 0, int(extra), 0): comb(n, l) * 15 ** (n - l) * S // 16 ** n for l in range(1, n + 1)})
     for d in range(0, 28, 4):
         use = extra and d in (12, 24)
         mat = matrices[d, use]
         terms = Counter()
-        for (e, l, u, x, y, z, h), v in st.items():
-            for (a, r, t), w in choices(u, x, y):
-                terms[e, l, a, r, t, z, h] += w * v
+        for (e, l, u, x, y, z, h, denied), v in st.items():
+            for (a, r, t), w in choices(u, x, y, rates):
+                terms[e, l, a, r, t, z, h, denied] += w * v
         out = Counter()
         ans = 0
-        for (e, l, a, u, x, y, h), v in terms.items():
+        for (e, l, a, u, x, y, h, denied), v in terms.items():
             for e1, k, r, g, w in mat[e, l, a]:
                 val = (v * w + S - 1) // S
                 if d == 24:
                     assert not e1
-                    ans += val * settle(k, h + r, g, u, x)
+                    ans += val * closing(k, h + r, g + denied, u, x)
                 elif d == 16:
                     if g <= 3:
                         out[e1, k, u, x, y, l + a - k - r - g, h + r, g] += val
                 else:
-                    assert not g
-                    out[e1, k, u, x, y, l + a - k - r, h + r] += val
+                    assert not g or d == 20
+                    out[e1, k, u, x, y, l + a - k - r - g, h + r, g] += val
         st = out
         if d == 16:
             st = Counter()
             for (e, l, u, x, y, z, h, g), v in out.items():
                 for mult, u0, x0, y0 in sample(u, x, y, g):
-                    st[e, l, u0, x0, y0, z, h] += (mult * v + 363) // 364
+                    st[e, l, u0, x0, y0, z, h, 0] += (mult * v + 363) // 364
     scale = P.rows.weight(10, 0) * P.rows.unit_cap(0) * perm(14, 3) * Q(1, 2048 ** 3 * S ** 2)
     return scale * ans * (14 * hidden(16) * A * A if extra else 1)
 
