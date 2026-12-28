@@ -30,71 +30,7 @@ set_option maxHeartbeats 20000000
 set_option maxRecDepth 64000
 set_option exponentiation.threshold 100000
 
-/-- Peel `n` 16-bit words from `val` in `O(n)` shifts. -/
-def peelWords : ℕ → ℕ → List ℕ
-  | _, 0 => []
-  | val, n + 1 => (val &&& 0xffff) :: peelWords (val >>> 16) n
-
 /-! ### 4D Strict Cumulative Word-Count Tree (`Option`/`List`, Pure Structural Recursion) -/
-
-def addOpt {α : Type} (add : α → α → α) : Option α → Option α → Option α
-  | none, y => y
-  | x, none => x
-  | some x, some y => some (add x y)
-
-def scanCum {α : Type} (add : α → α → α) (acc : Option α) :
-    List (Option α) → List (Option α)
-  | [] => [acc]
-  | x :: xs => acc :: scanCum add (addOpt add acc x) xs
-
-def buildCumStep {α : Type} (cap shift : ℕ)
-    (buildSub : List ℕ → Option α) (addSub : α → α → α)
-    (ws : List ℕ) : Option (List (Option α)) :=
-  if ws.isEmpty then none
-  else
-    let subs := (List.range (cap + 1)).map fun v =>
-      buildSub (ws.filter fun w => ((w >>> shift) &&& 15) == v)
-    some (scanCum addSub none subs)
-
-def getCumStep {α : Type} (getSub : Option α → ℕ)
-    (t : Option (List (Option α))) (x : ℕ) : ℕ :=
-  match t with
-  | none => 0
-  | some rows => getSub (rows.getD x none)
-
-abbrev Cum1 := List (Option ℕ)
-abbrev Cum2 := List (Option Cum1)
-abbrev Cum3 := List (Option Cum2)
-abbrev Cum4 := Option (List (Option Cum3))
-
-def buildCum0 (ws : List ℕ) : Option ℕ :=
-  if ws.isEmpty then none else some ws.length
-
-def addCum1 : Cum1 → Cum1 → Cum1 := addList (addOpt (· + ·))
-def addCum2 : Cum2 → Cum2 → Cum2 := addList (addOpt addCum1)
-def addCum3 : Cum3 → Cum3 → Cum3 := addList (addOpt addCum2)
-
-def buildCumL3 (cap : ℕ) : List ℕ → Option Cum1 :=
-  buildCumStep cap 12 buildCum0 (· + ·)
-
-def buildCumL2 (cap : ℕ) : List ℕ → Option Cum2 :=
-  buildCumStep cap 8 (buildCumL3 cap) addCum1
-
-def buildCumL1 (cap : ℕ) : List ℕ → Option Cum3 :=
-  buildCumStep cap 4 (buildCumL2 cap) addCum2
-
-def buildCum4 (cap : ℕ) : List ℕ → Cum4 :=
-  buildCumStep cap 0 (buildCumL1 cap) addCum3
-
-def getCum0 : Option ℕ → ℕ
-  | none => 0
-  | some n => n
-
-def getCum4 (ct : Cum4) (x0 x1 x2 x3 : ℕ) : ℕ :=
-  getCumStep
-    (fun t1 => getCumStep
-      (fun t2 => getCumStep
-        (fun t3 => getCumStep getCum0 t3 x3) t2 x2) t1 x1) ct x0
 
 /-! ### Base-`2^224` Dyadic Hat Bank and 4 Separated 1D Forward Differences -/
 
@@ -104,21 +40,6 @@ def hatPackedNat (N f : ℕ) : ℕ :=
 
 def buildHatBank (N : ℕ) : NatBank :=
   NatBank.build (fun f => if f ≤ N then hatPackedNat N f else 0) 11 0 1
-
-def diff1D {α : Type} (sub : α → α → α) (zero : α) : List α → List α
-  | [] => []
-  | x :: rest =>
-      match rest with
-      | [] => [sub x zero]
-      | y :: _ => sub x y :: diff1D sub zero rest
-
-def subPair (p q : ℤ × ℤ) : ℤ × ℤ := (p.1 - q.1, p.2 - q.2)
-def subList1 : List (ℤ × ℤ) → List (ℤ × ℤ) → List (ℤ × ℤ) := addList subPair
-def subList2 : List (List (ℤ × ℤ)) → List (List (ℤ × ℤ)) → List (List (ℤ × ℤ)) :=
-  addList subList1
-def subList3 :
-    List (List (List (ℤ × ℤ))) → List (List (List (ℤ × ℤ))) → List (List (List (ℤ × ℤ))) :=
-  addList subList2
 
 def buildCorners (sh : ℕ) : List Corner :=
   let N := shapeRadix sh
@@ -178,49 +99,12 @@ def g0Row (sh x0 : ℕ) : List (List (List (ℤ × ℤ))) :=
         let f := getCum4 ct x0 x1 x2 x3
         (((2048 * f : ℕ) : ℤ), ((hBank.get f : ℕ) : ℤ))
 
-/-- The three inner forward differences of one grid row, in the order of `buildCorners`. -/
-def rowDiff3 (sh : ℕ) (p3 : List (List (List (ℤ × ℤ)))) : List (List (List (ℤ × ℤ))) :=
-  let L := shapeCap sh + 2
-  let z1 : List (ℤ × ℤ) := List.replicate L (0, 0)
-  let z2 : List (List (ℤ × ℤ)) := List.replicate L z1
-  diff1D subList2 z2 ((p3.map fun p2 => p2.map fun p1 => diff1D subPair (0, 0) p1).map
-    fun p2 => diff1D subList1 z1 p2)
-
 /-- The `x0` cube of the 4D difference grid of `buildCorners`, from rows `x0` and `x0 + 1`. -/
 def cubeAt (sh x0 : ℕ) : List (List (List (ℤ × ℤ))) :=
   let L := shapeCap sh + 2
   let z3 : List (List (List (ℤ × ℤ))) :=
     List.replicate L (List.replicate L (List.replicate L (0, 0)))
   subList3 (rowDiff3 sh (g0Row sh x0)) (if x0 + 1 < L then rowDiff3 sh (g0Row sh (x0 + 1)) else z3)
-
-/-- The nonzero corners of one cube, as in the body of `buildCorners`. -/
-def cornersOfCube (sh x0 : ℕ) (cube : List (List (List (ℤ × ℤ)))) : List Corner :=
-  let N := shapeRadix sh
-  let cap := shapeCap sh
-  let T := cap + 1
-  let L := cap + 2
-  let ct := buildCum4 cap (peelWords (shapeWord sh) N)
-  (List.range L).flatMap fun x1 =>
-    let plane := cube.getD x1 []
-    (List.range L).flatMap fun x2 =>
-      let row := plane.getD x2 []
-      (List.range L).foldr (fun x3 acc =>
-        let pr := row.getD x3 (0, 0)
-        if pr.1 == 0 && pr.2 == 0 then acc
-        else
-          { x0 := x0, x1 := x1, x2 := x2, x3 := x3,
-            cs := pr.1, cf := pr.2,
-            f0 := x0 == T, f1 := x1 == T, f2 := x2 == T, f3 := x3 == T,
-            c01 := getCum4 ct x0 T T T,
-            c02 := getCum4 ct x0 x1 T T,
-            c03 := getCum4 ct x0 x1 x2 T,
-            c04 := getCum4 ct x0 x1 x2 x3,
-            c12 := getCum4 ct T x1 T T,
-            c13 := getCum4 ct T x1 x2 T,
-            c14 := getCum4 ct T x1 x2 x3,
-            c23 := getCum4 ct T T x2 T,
-            c24 := getCum4 ct T T x2 x3,
-            c34 := getCum4 ct T T T x3 } :: acc) []
 
 /-- The corners of `buildCorners sh` with first coordinate `x0`. -/
 def cornersAt (sh x0 : ℕ) : List Corner := cornersOfCube sh x0 (cubeAt sh x0)
