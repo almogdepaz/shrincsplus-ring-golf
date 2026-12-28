@@ -3849,6 +3849,7 @@ globs = [
   "SignRouteWaiting",
   "SignRows2752",
   "SignRowsRun2752",
+  "SignRowsStages2752",
   "SignRunFrame",
   "SignRunOutput",
   "SignRunResult",
