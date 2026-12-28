@@ -2503,6 +2503,7 @@ globs = [
   "KeygenCyclesStrict",
   "KeygenEntry2752",
   "KeygenEntryOther2752",
+  "KeygenHandoffBeforeStep",
   "KeygenHandoffBranchFields",
   "KeygenHandoffInitial",
   "KeygenHandoffParentFields",
