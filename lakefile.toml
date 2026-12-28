@@ -3843,6 +3843,7 @@ globs = [
   "Top2752ScanNode",
   "Top2752ScanOmega",
   "Top2752ScanPrefix",
+  "Top2752ScanSwap",
   "Top2752ScanTape",
   "Top2752ScanTapeCalls",
   "Top2752ScanValid",
