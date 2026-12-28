@@ -1,6 +1,6 @@
 # The inputs of the 2,752 top theorem
 
-**Status: read on `main` at `cec08524bb` on 28 Dec 2026, checklist item 2.4.2 restated for the 2,752
+**Status: read on `main` at `cec08524bb` on 28 Dec 2026, updated at `da3d4e7eea` on 28 Dec, checklist item 2.4.2 restated for the 2,752
 candidate. Of 55 inputs, none is supplied unconditionally: 14 have conditional suppliers, 22 are
 data choices or short compositions, and 19 are open. Six of the compositions are written in Lean (section 3, items 1
 to 5 and 7). `top2752'` takes items 2 to 5, and with them the 30 security rows drop to 4 conditional
@@ -14,11 +14,12 @@ of theorems on main closes it; **OPEN** = no supplier on main.
 
 ## 0. What the top is
 
-* No theorem on main consumes `Alias29.U2752.images2752_certificate` (src/Assembly2752Limits.lean:94) except
-  `certificate_2752_of_leaf_limits` (:115) in the same file, and nothing consumes
-  `SecurityInputsNarrow.security_inputs` (src/Uniform2752SecurityInputsNarrow.lean:26). So the 2,752 top is the
-  unwritten one-line composition `images2752_certificate k m a (security_inputs …)`; it is not on main as a
-  named theorem.
+* The 2,752 top is `SecurityInputsNarrow.top2752` ([Uniform2752TopInputs.lean](../../src/Uniform2752TopInputs.lean)),
+  `images2752_certificate k m a (security_inputs …)` (src/Assembly2752Limits.lean:94,
+  src/Uniform2752SecurityInputsNarrow.lean:26). `top2752'`
+  ([Uniform2752TopInputsComposed.lean](../../src/Uniform2752TopInputsComposed.lean)) is the same top with section 3
+  items 2 to 5 substituted. Before these two modules nothing consumed `security_inputs`, and only
+  `certificate_2752_of_leaf_limits` (:115) consumed `images2752_certificate`.
 * Variants in src/Assembly2752Limits.lean:
   * `images2752_certificate` (:94): `Certificate images2752 502029` from `k m a` and `security : images2752.Security`.
     Admission sizes come from `images2752_admission`; verifier cycles from `Verifier.LayerBudget.limits_proved`
@@ -39,6 +40,9 @@ of theorems on main closes it; **OPEN** = no supplier on main.
 ## 1. Certificate fields
 
 `KeyEvidence` src/Assembly2752.lean:21; `SignEvidence` src/Assembly2752Limits.lean:20; `AverageEvidence` src/Assembly2752.lean:67.
+Rows K1 to K7 are mapped field by field in [KeyEvidence2752.md](KeyEvidence2752.md).
+`KeygenPath.keyEvidence` ([Uniform2752KeygenPath.lean](../../src/Uniform2752KeygenPath.lean)) builds all seven
+from `∀ sk, Front … sk (fronts sk)` and three numeric conditions.
 
 | # | field | taken at | statement | supplier on main | status |
 |---|---|---|---|---|---|
@@ -84,7 +88,7 @@ Intermediate targets: `hM1 : 10^6 * (5713/4002) * tableCost repairRate ≤ 10375
 |---|---|---|---|---|---|
 | 0 | `[Fact (RankStepHoldsNarrow sharedEBank)]` | :22 | rank step, narrow (role 1) | `Uniform2752FinalPProductRankSlicesAll` not on main; of 21 slice certificates only `sliceK_0_0 : checkShapeSlice 0 0 0 8 = true` (Uniform2752FinalPProductRankCertK_0_0.lean:75) | cond / pending (noted only) |
 | 1 | `R` | :27 | `∀ a Q, 380724 ≤ Q → Q-2 ≤ 2^127 → External.Strong2754P.Reader2752 a Q` (structure Uniform2752SecurityImages2752.lean:77: `Dm`, `hDm`, rows `Ut Us Ub Uo`, facts `ft fs fb fo`, `rows : RowsPremise`, `Msg C`, `coin v adv amount`, `cmp : Comparison point2752 …`, `top : win a Q ≤ biasFactor * 𝔼 amount`) | none: no term of `Reader2752` or `RowsPremise` anywhere; `cmp`-shaped inputs only as hypotheses (e.g. Uniform2752FinalPTopPoint36Store.lean:73); `UpperFacts.firstPass`/`OwnerFacts.firstPass` exist (Uniform2752MaskFirstFacts.lean:56, :83; bodies *not read*) | OPEN |
-| 2 | `hkg` | :29 | `∀ h sk, 380724 ≤ Contest.calls h (machinePrograms images2752 .keygen sk)` | none. Nearest: `HT3.Launch.keygen` (HT3Launch2752.lean:134), unconditional, `∃ w i j, Runs .keygen h s w i j 380724 ∧ i ≤ 29276477 ∧ …` from the keygen initial state, i.e. 380724 **compressions** in a prefix (`Runs` = `charge c b`, LeafMarkPlain.lean:27). Lacks: (a) calls, not blocks: `compBlocks = calls + extraBlocks` (HonestCompressionBlocks.lean:20), so needs `extraBlocks = 0` on that prefix (the HT3*Keygen2752 relations carry `calls = blocks` per segment, e.g. HT3FinalKeygen2752.lean:35 grep line, *not read*); (b) a lift from `Runs` on the evaluated execution to `calls` of the OracleComp at fuel `CYCLE_LIMIT` (`run_calls`, `machine_calls` FloorBridge.lean:39, :60 do the program/run step). `FloorBridge.mfloor_of_key` (:67) gives only `3 ≤ calls` | OPEN |
+| 2 | `hkg` | :29 | `∀ h sk, 380724 ≤ Contest.calls h (machinePrograms images2752 .keygen sk)` | none. Nearest: `HT3.Launch.keygen` (HT3Launch2752.lean:134), unconditional, `∃ w i j, Runs .keygen h s w i j 380724 ∧ i ≤ 29276477 ∧ …` from the keygen initial state, i.e. 380724 **compressions** in a prefix (`Runs` = `charge c b`, LeafMarkPlain.lean:27). Lacks: (a) calls, not blocks: `compBlocks = calls + extraBlocks` (HonestCompressionBlocks.lean:20), so needs `extraBlocks = 0` on that prefix (the HT3*Keygen2752 relations carry `calls = blocks` per segment, e.g. HT3FinalKeygen2752.lean:35 grep line, *not read*); (b) a lift from `Runs` on the evaluated execution to `calls` of the OracleComp at fuel `CYCLE_LIMIT` (`run_calls`, `machine_calls` FloorBridge.lean:39, :60 do the program/run step). `FloorBridge.mfloor_of_key` (:67) gives only `3 ≤ calls` | OPEN in `top2752` and `top2752'`. COND by `KeygenFloor.hkg_of_oneBlockPlan k` ([Uniform2752KeygenOneBlock.lean](../../src/Uniform2752KeygenOneBlock.lean)) on `OneBlockPlan k.plan`, every query of the plan tree one block; see also `hkg_of_extra`, `hkg_of_tree` and `hkg_of_prefix` in [Uniform2752KeygenFloor.lean](../../src/Uniform2752KeygenFloor.lean) |
 | 3 | `Rp` | :31 | `Fin 3 → ℕ → ℚ` | none on main | SUPPLIED in `top2752'`: `Rp := prob q (Event.regular k)` (trivial cover) |
 | 4 | `hR` | :32 | `live k i → 46 ≤ i+1 → prob (i+1) (Event.regular k) ≤ Rp k (i+1)` | — | SUPPLIED in `top2752'`: `le_rfl` |
 | 5 | `h16` | :34 | `sweepSum Rp 0 ≤ 1199707` (`sweepSum` LargeSweep.lean:43) | none (only consumer `sweep_row`, LargeSweep.lean:48) | OPEN, restated in `top2752'` at the true `prob q (Event.regular k)` |
@@ -105,9 +109,14 @@ Intermediate targets: `hM1 : 10^6 * (5713/4002) * tableCost repairRate ≤ 10375
 | 28 | `hJ` | :66 | `J ≤ 2034` | `interior_note_le_cap : 2132570680/2^20 ≤ 2034` (LocalFourHM1Joint.lean:32) | in `top2752'` it is `hJ : Y + C + G ≤ 2034`, an input (the class bounds are not numerals on main) |
 | 29 | `hL` | :66 | `L ≤ 1144` | — | SUPPLIED in `top2752'`: `norm_num` (`864437447/2^20 ≈ 824.4 ≤ 1144`) |
 
-Totals (30 rows, B and h counted singly), in `top2752` → `top2752'`: SUPPLIED 0 → 13 (3, 4, 8, 9-12,
-13-16, 17, 29); COND 4 → 4 (0, and 24, 25, 26 on the smaller inputs above); data or cap 6 → 4 (21-23, 27, with 28
-now `Y + C + G ≤ 2034`); OPEN 8 → 8 (1 R, 2 hkg, 5-7 h16/h32/h64, 18 rest, 19 hm, 20 hf; 5-7, 18 and 19 restated).
+Totals (30 rows, with B and h counted singly), `top2752` → `top2752'`:
+
+- SUPPLIED: 0 → 13 (3, 4, 8, 9-12, 13-16, 17, 29).
+- COND: 4 → 4 (0, and 24, 25, 26 on the smaller inputs above).
+- short (data, cap or composition): 18 → 5. In `top2752` they are 3, 4, 8, 9-12, 13-16, 17, 21-23 and 27-29. In
+  `top2752'` they are 21-23, 27 and 28, where 28 is now `Y + C + G ≤ 2034`.
+- OPEN: 8 → 8 (1 R, 2 hkg, 5-7 h16/h32/h64, 18 rest, 19 hm, 20 hf). Rows 5-7, 18 and 19 are restated, and row 2 has a
+  conditional supplier outside `top2752'`.
 
 ## 3. Short compositions
 
@@ -129,11 +138,10 @@ with `SecurityInputsNarrow.top2752'`, which is `top2752` with items 2 to 5 subst
 3. **late via `Late.bill`. Written:** `Physical.late_of_rows`. `late := Late.bill row` with `L := 864437447/2^20`, since `lateSum = Edge.late * 10^6` by `rfl`
    (LocalFourM1.lean:26) and `Late.bill : (row …) → Edge.late * 10^6 ≤ 864437447/2^20` (Uniform2754ChainLateProof.lean:19-21);
    `hL` by `norm_num` (824.4 ≤ 1144). Leaves `row` (per-cell tick bounds) open. Same with `aggregateFit` at `870209284/2^20`.
-4. **joint via `splitTotal`. Written:** `Physical.joint_of_classes`, with `J := Y + C + G` as parameters
-   rather than the targets. `joint := splitTotal ▸ add_le_add (add_le_add three other) gap` with
-   `splitTotal : totalCost exactRows = totalCost tripleRows + totalCost otherRows + totalCost gapRows`
-   (ChainPhysicalInvoiceSplit.lean:35-36), `J := (Prices.targets exactRows).three + (Prices.targets exactRows).complete + 50813/100`;
-   `hJ` then needs those target values ≤ 2034 − 508.13 (*not read*). All three class bounds remain conditional (row 25).
+4. **joint via `splitTotal`. Written:** `Physical.joint_of_classes`, with `J := Y + C + G`, where `Y`, `C` and `G` are
+   parameters. `splitTotal : totalCost exactRows = totalCost tripleRows + totalCost otherRows + totalCost gapRows`
+   (ChainPhysicalInvoiceSplit.lean:35-36) is rewritten, then `linarith` from `triple`, `other` and `gap`. `hJ` is then
+   `Y + C + G ≤ 2034`. All three class bounds remain conditional (row 25).
 5. **retain via the receipt table. Written:** `Physical.retain_of_table`. `retain` from `numerical26 guide (x := F) receipt` (PickGuide.lean:46-48:
    `tableCost (posted (netComputed choose) 26) ≤ x/10^6 → tableCost actualFour ≤ (x+123/1000)/10^6`) and
    `retained_exact : tableCost actualFour = (∑ i : Fin 26, retainedAt i)/10^6` (FinalLoads21.lean:13-14), exactly as in

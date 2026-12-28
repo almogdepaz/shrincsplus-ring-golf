@@ -31,7 +31,7 @@ All references are to origin/main at the date of writing (28 Dec). Status words:
 | 3 | `plan.root` | `A → OracleComp HashSpec PublicKey` | SUPPLIED (choice) | `Alias29.Images.Pk.root`. Its three one-block calls are the `FinalPath … 3 94` that `HT3.Last.keygen` and `HT3RootKeygen2752.keygen` (:53) produce. |
 | 4 | `budget` | `⟨entry, treeBlocks, treeAux, rootAux⟩` (Keygen2752:69) | OPEN (numbers) | `Keygen.reference` (Keygen2752:81) belongs to the older Pk image, not to images2752. Inputs on main for a 2,752 budget: `rootAux = 94` (`HT3.Last.keygen`); the launch is ≤ 29,276,477 steps and ≤ 87,096,653 cycles for 380,724 blocks (`HT3.Launch.keygen`, HT3Launch2752:134); the tail caps are `blocks ≤ g.cap+3`, `≤ 14369`, `≤ 23044−z.k` and `≤ 21552−z.k` in the four `Done` predicates. The middle has no cap on main, since `Middle` is a hypothesis (HT3LaunchBound2752:192). |
 | 5 | `fits` | `budget.bound < CYCLE_LIMIT` (2^36) | REDUCED | `decide` once the budget numbers are fixed. `bound = 130*(treeBlocks+3) + entry + treeAux + rootAux + 1`. |
-| 6 | `path` | `∀ sk, Keygen.Local images2752 budget plan sk` (Keygen2752:101) | OPEN | It needs a hash-free `Steps` entry from the initial state, and then one `SimRun` of `plan.tree sk` that covers **all** keygen hashing before the 3 root calls. The SimRun must end in a `FinalPath` to `root`, with `blocks ≤ treeBlocks` and `cycles ≤ 130*blocks + treeAux`. On main only the tails (pc 0x15f8 onwards) are in SimRun or ExecSim form. The launch is only in `LeafMark.Runs` form, and the middle is a hypothesis. |
+| 6 | `path` | `∀ sk, Keygen.Local images2752 budget plan sk` (Keygen2752:101) | OPEN (cond: `TopCall.keygen_local`, `KeygenPath.local_of_front`) | It needs a hash-free `Steps` entry from the initial state, and then one `SimRun` of `plan.tree sk` that covers **all** keygen hashing before the 3 root calls. The SimRun must end in a `FinalPath` to `root`, with `blocks ≤ treeBlocks` and `cycles ≤ 130*blocks + treeAux`. There are two conditional suppliers. `TopCall.keygen_local` (TopReturn2752:239) fixes `plan = ⟨tree,(0,0),root⟩` and `budget = ⟨12,blocks,aux,104⟩`. It takes `body`, a SimRun of `tree sk` from the first leaf, after the 12-step entry, to `Terminal 0x1148 ∧ Saved z 0x1020`. `KeygenPath.local_of_front` takes a `Front` instead (see below). On main only the tails (pc 0x15f8 onwards) are in SimRun or ExecSim form. The launch is only in `LeafMark.Runs` form, and the middle is a hypothesis. |
 | 7 | `table` | `SecretKey → Finset Query` | FREE | `table sk := footprint (liftM (plan.tree sk) : OracleComp World _)`. `footprint` (Alias29ColumnContest:185) is a `Finset` over all branches. |
 | 8 | `covers` | `footprint (liftM (plan.tree sk)) ⊆ table sk` | FREE | `fun _ => subset_rfl`, given row 7. |
 | 9 | `cost` | `𝔼 g, blockRate BUDGET_KEYGEN ^ compBlocks (extend (table sk) ∅ g) (plan.tree sk) ≤ blockRate BUDGET_KEYGEN ^ 395260` | REDUCED | `blockRate_one` (HonestCostTransfer:16) gives a rate ≥ 1. So a uniform bound `∀ h, compBlocks h (plan.tree sk) ≤ 395260` is enough, by monotonicity of the power and the expectation. That bound is the launch's 380,724 blocks plus ≤ 14,536 for the middle and tail together. It is OPEN because the middle is a hypothesis. If the worst case is above 14,536, use the expected-cost route instead (`KeygenSearchBudget`, `KeygenSearchPrice`, `KeygenAdaptiveMoment`). |
@@ -95,6 +95,53 @@ first option). The bridge is a short generic proof. The distinct-queries lemma i
 the HT3 packet encoding, since packets carry a tree index and a position, and belongs to the
 signer writer.
 
+## The hand-over statement (src/Uniform2752KeygenPath.lean)
+
+`KeygenPath.keyEvidence` builds a complete `KeyEvidence images2752 Pair` from the statement below,
+plus three numeric conditions. Rows 1, 4, 6, 7, 8 and 9 above all follow from it. Rows 2 and 3 are
+the fixed choices `(0,0)` and `root`. T3 and T4 together are exactly this, for every `sk`:
+
+```lean
+-- in namespace Alias29.U2752.KeygenPath
+def TailAt (m₂ B₂ X₂ rootAux : Nat) (t : MachineState) : Prop :=
+  ∃ tree : OracleComp HashSpec (Option Pair),
+    SimRun (images2752.image .keygen) t tree m₂ (fun u x c =>
+      c.blocks ≤ B₂ ∧ c.cycles ≤ 130 * c.blocks + X₂ ∧
+      Keygen.FinalPath images2752 u (root (x.getD (0, 0))) 3 rootAux)
+
+def Front (m₁ B₁ X₁ m₂ B₂ X₂ rootAux : Nat) (sk : SecretKey)
+    (front : OracleComp HashSpec MachineState) : Prop :=
+  SimRun (images2752.image .keygen) (initialState images2752 .keygen sk) front m₁ (fun t a c =>
+    a = t ∧ c.blocks ≤ B₁ ∧ c.cycles ≤ 130 * c.blocks + X₁ ∧ TailAt m₂ B₂ X₂ rootAux t)
+
+noncomputable def keyEvidence {m₁ B₁ X₁ m₂ B₂ X₂ rootAux : Nat}
+    (fronts : SecretKey → OracleComp HashSpec MachineState)
+    (run : ∀ sk, Front m₁ B₁ X₁ m₂ B₂ X₂ rootAux sk (fronts sk))
+    (hm : m₁ + m₂ ≤ (budgetOf B₁ X₁ B₂ X₂ rootAux).treeLimit)
+    (fits : (budgetOf B₁ X₁ B₂ X₂ rootAux).bound < CYCLE_LIMIT)
+    (hB : B₁ + B₂ ≤ 395260) : KeyEvidence images2752 Pair
+```
+
+So the signer writer owes, for each `sk`, a `front` and a proof of `Front … sk front`. The rest is
+proved: `local_of_front`, and `keyEvidence` with its `table`, `covers` and `cost` fields. Notes for
+whoever writes `run`:
+
+- `TailAt` is the conclusion of `HT3.Last.keygen` (HT3FinalKeygen2752:22), with `rootAux = 94`,
+  once that tail's hypotheses hold at `t`. The other five tails give it after `SimRun.conseq`.
+  `Front` asks for `TailAt` **at every possible result of `front`**, which is what T4 asks.
+  Branches that no hash function realises (T2) are part of this obligation, because `SimRun` posts
+  range over every `Out` result.
+- (T1) `selfRun image k s` (proved: `selfRun_sim`, `selfRun_state`, `selfRun_of_runs`) is a
+  generic `front` for a segment of `k` steps. Under every `h` it returns the state that a
+  `LeafMark.Runs` of `k` steps reaches. It fits only segments whose step count does not depend on
+  the answers. `HT3.Launch.keygen` states its count `i` after `∀ h`; whether it is in fact
+  answer-free is not stated. Inside the proof, `follow` obtains its `i, j` before using `h`. The
+  middle's count presumably depends on the answers, so the middle wants its own SimRun, which is T3.
+- (T2) A per-branch proof of `Front` avoids T2 entirely. A per-`h` proof (Runs plus `selfRun`)
+  needs the extra lemma that every possible result of `front` is `evalWithAnswerFn h front` for
+  some `h`. That holds when the queries along each branch are pairwise distinct. No such lemma
+  is on main.
+
 ## Proved pieces already on main
 
 - `KeygenFloor.keygen_compressions`, with no hypotheses: at least 380,724 compressions in every
@@ -104,3 +151,6 @@ signer writer.
 - `FloorBridge.floor_of_key`: the `floor` field from `k`.
 - `Keygen.total_and_terminates` and `Local.budget_iff`: completeness, termination and the moment
   from `k`.
+- `KeygenPath.local_of_front` and `KeygenPath.keyEvidence`: `Local` and the whole `KeyEvidence`
+  from `∀ sk, Front …` plus three numeric conditions. Also `selfRun_sim`, `selfRun_state` and
+  `selfRun_of_runs`.
