@@ -1,8 +1,8 @@
-# Six changes to the three-grid book
+# Seven changes to the three-grid book
 
 Paper port specification. These snippets give definitions and interfaces, with the open namespaces of [Grid](../../src/Uniform2754ChainThreeGrid.lean), [Slots](../../src/Uniform2754ChainThreeSlots.lean) and [Opening](../../src/Uniform2754ChainThreeOpening.lean). They have not been typechecked. Use classical decidability. Write j : Fin 44, s : Fin 3, hj : j.val ≤ 27, g : Fin 3 ↪ Fin n, k : Fin 3, u : Fin 64, p : Atom n, lit : Fin (n+1) → Bool, i : Fin (n+1), T : Directions. Set b := alignedStart j. The inserted label is 0 and original label h is h.succ. Use the original owner, lit fixed point, atom grants and one Menu per (row,j,k,active proof,s) throughout.
 
-**Order of evaluation.** Choose the witness plan in §5 and projected histories in §3. Intersect the old guides with both predicates, then trim. Use §1 on marked roles, §2 on the near role, §3 on other cold labels. Tighten at b and apply §4 in the opening sum. Carry the named B count from §6 into the first rolling step. Every fee and every covering inequality must use these same choices.
+**Order of evaluation.** Choose the witness plan in §5 and projected histories in §3. Intersect the old guides with both predicates, then trim. Use §1 on marked roles, §2 on the near role and §3 with the override in §7 on other cold labels. Tighten at b and apply §4 in the opening sum. Carry the named B count from §6 into the first rolling step. Every fee and every covering inequality must use these same choices.
 
 ## 1. Marked resize
 
@@ -186,3 +186,31 @@ def firstPrice (l : ℕ) (B : Census → CarrierAccept.Shape → ℚ)
 For the terminal function of the fold, use the same rolled expression with `firstPrice l (W b)` in place of `W b` **only at b**. Equivalently precompute four continuations at the cut from the same suffix starting at b+4. A positive l still admits all shapes with enough late marks. This is a count test, so the upper can retain a late mark on a different label. It never asks the policy to predict the lane choice.
 
 **Cover argument.** Apply [restore](../../src/Uniform2754ChainRepairPhysicalBackward.lean) also to the tail to obtain honesty at b+4. For any named label counted by l, [advances](../../src/Uniform2754ChainRepairPhysicalPoolRule.lean) gives either a late operation or idle with next A, since b≤28. The second case contradicts §2 of Second on the assigned path. Distinct labels give distinct late marks, hence l≤marks−early. Impose this inequality on the first leg of the actual compatible witnesses before enlarging to abstract legs. The constraint is constant on each shape, so it survives stripping, grouping and the injection into bins. In the [supply argument](../../src/Uniform2754HighLoadCarrierSupply.lean) for this restricted first family, a rejected shape has an empty family and each accepted shape uses the original BinBound. All succeeding blocks use the original bound. Equivalently restrict the first sum of nonnegative contributions to the admitted shapes before applying the bound shape by shape. One cannot assume firstPrice satisfies the original unrestricted BinBound. No change to the physical path, rank law, assignment of roles or terminal table is needed.
+
+## 7. Credit a selected silent inner exit
+
+Use the same plan W, all filters and the projected flags from §§3 and 5. No extra record is needed. For a cold original nonrole on an ordinary fresh guide, take the last slot d at which W selects that label. If it exists and the label has no projected flag at or after d, use the ordinary departure rule at u=d+2. The following test uses the actual label index including the carrier offset.
+
+```lean
+def silentSites (j : Fin 44) (W : Plan n j) (i : Fin (n+1)) (X : Trace b) :=
+  Finset.univ.filter fun d : Fin j.val =>
+    (∃ a : Fin n, W d = some a ∧ i = a.succ) ∧
+    ∀ f ∈ flags X, f.val < d.val
+
+def credit7 (j : Fin 44) (W : Plan n j) (i : Fin (n+1))
+    (hb : b ≤ 28) (X : Trace b) (S : Finset Seed) : Coins.Account :=
+  if h : (silentSites j W i X).Nonempty then
+    let d := (silentSites j W i X).max' h
+    departAt b (d.val+2) S
+  else lastCredit hb X S
+```
+
+Replace lastCredit by credit7 **only in its existing branch** in §3, including the adjusted pool and grid fee. In that branch also disallow A when some d in silentSites satisfies b≤d.val+2+4. Combine by disjunction with the previous denial. The new test applies even if departAt chooses fresh. The carrier cannot be selected. Preserve the role, extra marker and hot branches. In particular an earlier outer flag does not override a later selected silent exit.
+
+**Physical justification.** Put v=d+1. We have u=v+1≤j.val+1≤b. At a fixed target let β be the target turn at d and σ=1−2β. Write Δ for helper minus target at v, modulo 2049. The selected inner covers child β of the sibling, by innerOK. Its two children in coordinates relative to twice the target site at v are 2Δ and 2Δ+1. Therefore 2Δ+a=2σ+β for some bit a. The visit alternative Δ=σ is ruled out by the absence of flags. The other alternative gives 2Δ=σ.
+
+At v write γ for the target turn and c for the helper turn. The relative site at u is σ+c−γ. If γ=β one of the two children is the sibling, giving a recorded visit or send at v. If γ≠β the two possible differences are zero and σ. Zero at the cut contradicts coldness. Zero before the cut forces a visit or send from that centered parent on the very next step, again a retained flag. Hence every seed in the nonempty filtered support has **the same site at u**, of signed difference σ. This is the actual helper path in a physical draw. It requires neither a change of the turn nor an auxiliary inserted seed.
+
+The argument holds on every subset of the filtered support, so the ordinary [departure readiness proof](ThreeGridGone.md#1-recorded-visits) applies at u with release radius one. For a gap at most four the [first-use exclusion](ThreeGridEmpty.md) also follows directly. Through b+4 the absolute unrolled difference is between 1 and 511. This rules out Used and every now marker in the first word by the same interval argument as §6. Use restore on the actual lane assignment. This proves eligibility for the additional A deletion. The filter and u depend only on the plan, projected record and head, so terminal swaps do not change the decision.
+
+See [Silent](ThreeGridSilent.md) for a physical example and the row comparison.
