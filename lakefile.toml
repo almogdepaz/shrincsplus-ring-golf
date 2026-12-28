@@ -20186,6 +20186,8 @@ globs = [
   "WarmChoice2752",
   "WarmClip2752",
   "WarmCompose2752",
+  "WarmCook2752",
+  "WarmCookFee2752",
   "WarmDemand2752",
   "WarmDigits2752",
   "WarmDigits2752Defs",
