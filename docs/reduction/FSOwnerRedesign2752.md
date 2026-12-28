@@ -3,7 +3,7 @@
 **Candidate for a new signer.** The strict signing moment in physical
 order is at most **65505.499** under the fresh stage laws below.
 This leaves 30.501 against 65536. The changes are confined to search
-limits and retry routing. Keygen, verification, the owner target,
+limits, local refusal exits and retry routing. Keygen, verification, the owner target,
 all serialized fields, the refusal threshold and the 2,752-byte
 length stay fixed. The installed image still has the obstruction in
 [Owner order](FSOwnerOrder2752.md). This is a paper estimate and proof
@@ -20,8 +20,7 @@ plan. No new image or unconditional security result is claimed.
 * In [sign_image_2752](../../generators/sign_image_2752.py)
   retain both bitmaps. Add a log of failed HT0 and owner addresses,
   local to this sign. Skip a digest if it matches either bitmap or
-  any logged failure. Record only on retry. Leave reject and terminal
-  cases alone. For example, use a counter and 26 words from 0x58200
+  any logged failure. Record only on retry. Keep the exhaustion and successful HALTs. For example, use a counter and 26 words from 0x58200
   through 0x582d7, after BLOCK3 and before BLOCK2. Clear the counter
   on entry. At each HT0 or owner miss append respectively 2(p >> 9)
   or 2p+1 using the position at 4320. At most 26 appends are possible.
@@ -32,6 +31,16 @@ plan. No new image or unconditional security result is claimed.
   scan counter. Preserve all registers needed by each continuation.
   Use distinct handler labels for the two kinds of miss. No new
   HASH call is needed.
+* In the callback arm of _offer change the equality branch
+  following subtraction of four from return to miss. Apply it
+  to all three owner trees and all three signing HT trees. On
+  refusal 14 the judge still returns 4, but the tree returns 0
+  and records its own failure on the normal retry path. Without
+  this change the caller rejects the entire signature, a case
+  the exhaustion recurrence does not pay for. Include such zeros
+  in every local failure set. The rate already charges q^14 with
+  a full retry continuation. No accepted word or format test
+  changes, and the callback-free keygen tree is untouched.
 * Regenerate the PC layout and revisit all immediate loads, frame
   ranges, code and cycle bounds. In particular the old abstract
   10988 maximum child width needs to become at least 12250.
@@ -301,6 +310,43 @@ cycle and completeness proofs and verification of the conditional
 stage laws. In particular the changed history predicate must be
 propagated through the scan and retention lemmas. The arithmetic
 does not certify the full security field.
+
+## Open image and law inputs
+
+[Image interfaces](FSOwnerImage2752.md) give the proposed
+statements and an in-memory candidate. The following links
+also matter for the obstruction on the installed signer.
+
+1. For each reached HT2, HT1, HT0 prove the actual call first
+   executes the full 570411, 917683, 570411 leaf build respectively.
+   Use the Exact field of [LowerLeafBridge](../../src/LowerLeafBridge.lean)
+   and its execution cut before the first tip. An upper cost
+   allowance alone does not prove a lower bound.
+2. For the old owner profiles the shortage coefficients in
+   units 1023/2^46 are 7+8·4, 7+8+16/8 and
+   7+8+16/2+32/8 by [Shortage](../../src/Uniform2754Shortage.lean).
+   Even adding 2^36/2^119 for repeats leaves each below 10^−4.
+   The layout checker checks these comparisons and the pair counts.
+   Application to the actual prefix needs the coupling.
+3. Prove the fresh-array and stopped-prefix laws of Owner order §3.
+   For any t < CT, write x = (k·CT+t)NX + j. Each 0 ≤ k < KH
+   and screened j < NX gives one accepted low-144-bit x since
+   KH·CT·NX ≤ 2^144. Conversely quotient and remainder recover
+   exactly these choices. Thus h = KH·NS/2^144 is equality at
+   every fixed carry on a uniform offer. The upper bound on h
+   is needed for the obstruction's exhaustion lower bound, the
+   lower bound for the extended search's failure upper bound.
+   Distinguish the unscreened match probability KH·NX/2^144.
+4. Prove the complete ECALL reachability split in Owner count §1,
+   including called aliases and the earlier sites such as 0x268c
+   and 0x2c54. A listing of instruction words alone does not
+   exclude entry into another HASH routine during an owner visit.
+5. Prove that no lower HT search reads a cell in the current
+   owner search block. Apply fresh_positions and upper_unique
+   with actual headers and operands as in [Owner coupling §1](FSOwnerCoupling2752.md).
+   Include the fixed build, previous paid visits and auxiliary
+   conditioning. This is disjointness of oracle packets, distinct
+   from the RAM frame assertions.
 
 ## Other proposals and reproduction
 
