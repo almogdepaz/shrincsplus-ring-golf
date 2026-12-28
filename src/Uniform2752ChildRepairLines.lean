@@ -1,4 +1,5 @@
 import Uniform2752ChildRepairTree
+import Uniform2752FitsFast
 
 /-!
 Statement and proofs; built in isolation before landing.
@@ -16,7 +17,9 @@ offset `k` of `Uniform2752.Reuse.linear` / `ChildRepair.linearK`. Parametric: no
   `linearK`, so the zero-offset `linearZero` is also a corollary.
 * `CertL`: tree certificates whose linear nodes carry offset groups. `lineG m C n extra gs ls gx rs l r`
   has groups `gs : List Grp`, each a base, an offset list and one overhead. Line `i` uses group
-  `gx.getD i 0`, and `fitsK` is checked once per group. `CertL.lin` embeds `Cert.linear` as one group.
+  `gx.getD i 0`. The overhead is checked once per group by `fitsF` (`Uniform2752FitsFast`, the fast
+  exact form of `fitsK`), and the lines by `linesOK`, which walks the lines, their group indices and
+  each offset list (`Line.checkOffL`, equal to `checkOff` by `Line.checkOffL_eq`).
   `CertL.sound` is the analogue of `Cert.sound`.
 `S` is `Alias29.SearchCost.S`.
 -/
@@ -59,8 +62,25 @@ theorem linear_of_linearL {C m b : ℕ} [NeZero m] (S : ℕ) (hS : 0 < S) (hc : 
         (((S :: expand 0 rs).getD j 0 - extra : ℕ) : ℝ) / S :=
   linearL S hS hc ls (fun _ => k) (fun _ => b) (fun _ _ => k0) c d extra n rs pos line overOK ok
 
+/-- `checkOff` with the offset as a list walked alongside the points (`k s` is the head). -/
+def Line.checkOffL (m : ℕ) (l : Line) : List ℕ → Alias29.SearchCost.Pl → Bool
+  | _, .nil => true
+  | ks, .cons p g t => Nat.ble (g * l.scale + l.slope * m * ks.headD 0) (l.intercept + p * l.slope) &&
+      l.checkOffL m ks.tail t
+
+theorem Line.checkOffL_eq (m : ℕ) (l : Line) (ks : List ℕ) :
+    ∀ (q : Alias29.SearchCost.Pl) (n : ℕ),
+      l.checkOffL m (ks.drop n) q = l.checkOff m (fun s => ks.getD s 0) n q := by
+  intro q
+  induction q with
+  | nil => intro n; rfl
+  | cons p g t ih =>
+    intro n
+    rw [Line.checkOffL, Line.checkOff, headD_drop, tail_drop', ih (n + 1)]
+
 #print axioms linearL
 #print axioms linear_of_linearL
+#print axioms Line.checkOffL_eq
 
 end
 end Uniform2752.Reuse
@@ -171,15 +191,19 @@ def check (zn wt : ℕ) : CertL → Bool
       decide (0 < C) && decide (C < l.table.length) && decide (C < r.table.length) &&
       decide (0 < m) &&
       gs.all (fun g => decide (g.2.1.getD 0 0 = 0) && decide (g.2.1.getD 1 0 = 0) &&
-        fitsK Alias29.SearchCost.S m C g.1 (fun s => g.2.1.getD s 0) g.2.2) &&
-      ((List.range ls.length).all fun i => decide (gx.getD i 0 < gs.length))
+        fitsF Alias29.SearchCost.S m C g.1 g.2.1 g.2.2)
+
+/-- The lines with their group indices, walked together: each index names a group, each line has
+positive scale and passes `checkOffL` with its group's offset list from grid point `2`. -/
+def linesOK (m : ℕ) (gs : List Grp) (q : Alias29.SearchCost.Pl) : List Line → List ℕ → Bool
+  | [], _ => true
+  | l :: ls, g :: gx => decide (g < gs.length) && decide (0 < l.scale) &&
+      l.checkOffL m ((gs.getD g (0, [], 0)).2.1.drop 2) q && linesOK m gs q ls gx
+  | _ :: _, [] => false
 
 /-- The lines of a linear node, each with the offset of its group. -/
 def checkLines (zn : ℕ) : CertL → Bool
-  | lineG m C _ _ gs ls gx _ l r =>
-      (List.range ls.length).all fun i => decide (0 < (pick ls i).scale) &&
-        (pick ls i).checkOff m (fun s => (grpOf gs gx i).2.1.getD s 0) 2
-          (grid Nat.mul zn C l.table r.table)
+  | lineG m C _ _ gs ls gx _ l r => linesOK m gs (grid Nat.mul zn C l.table r.table) ls gx
   | _ => true
 
 /-- The rows of a linear node, each line at the overhead of its group. -/
@@ -194,6 +218,25 @@ def OK (zn wt : ℕ) : CertL → Prop
   | c@(classic _ _ _ _ l r) => c.check zn wt = true ∧ l.OK zn wt ∧ r.OK zn wt
   | c@(lineG _ _ _ _ _ _ _ _ l r) => c.check zn wt = true ∧ c.checkLines zn = true ∧
       c.checkRows = true ∧ l.OK zn wt ∧ r.OK zn wt
+
+theorem linesOK_sound {m : ℕ} {gs : List Grp} {q : Alias29.SearchCost.Pl} :
+    ∀ {ls : List Line} {gx : List ℕ}, linesOK m gs q ls gx = true → ∀ i < ls.length,
+      gx.getD i 0 < gs.length ∧ 0 < (pick ls i).scale ∧
+        (pick ls i).checkOff m (fun s => (grpOf gs gx i).2.1.getD s 0) 2 q = true
+  | [], _, _ => fun i hi => by simp at hi
+  | _ :: _, [], h => by simp [linesOK] at h
+  | l :: ls, g :: gx, h => by
+    simp only [linesOK, Bool.and_eq_true, decide_eq_true_eq] at h
+    obtain ⟨⟨⟨hg, hp⟩, hc⟩, ht⟩ := h
+    intro i hi
+    cases i with
+    | zero =>
+      refine ⟨by simpa using hg, by simpa [pick] using hp, ?_⟩
+      rw [← Line.checkOffL_eq]
+      simpa [pick, grpOf] using hc
+    | succ i =>
+      have := linesOK_sound ht i (by simpa using hi)
+      simpa [pick, grpOf] using this
 
 theorem grpOf_mem {gs : List Grp} {gx : List ℕ} {i : ℕ} (h : gx.getD i 0 < gs.length) :
     grpOf gs gx i ∈ gs := by
@@ -217,23 +260,25 @@ theorem sound {z : ℝ} {zn wt : ℕ} (hz : 1 ≤ z) (hn : z * Alias29.SearchCos
   | lineG m C n extra gs ls gx rs l r, h => by
     simp only [OK] at h
     obtain ⟨hl, app, rows, okl, okr⟩ := h
-    simp only [check, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true,
-      List.mem_range] at hl
-    simp only [checkLines, List.all_eq_true, List.mem_range, Bool.and_eq_true,
-      decide_eq_true_eq] at app
+    simp only [check, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hl
+    simp only [checkLines] at app
     simp only [checkRows] at rows
-    obtain ⟨⟨⟨⟨⟨hc, ha⟩, hb⟩, hm⟩, hg⟩, hx⟩ := hl
-    have gok (i : ℕ) (hi : i < ls.length) := hg _ (grpOf_mem (hx i hi))
+    obtain ⟨⟨⟨⟨hc, ha⟩, hb⟩, hm⟩, hg⟩ := hl
+    have lok := linesOK_sound app
+    have hS : 0 < Alias29.SearchCost.S := by norm_num [Alias29.SearchCost.S]
+    have gok (i : ℕ) (hi : i < ls.length) := hg _ (grpOf_mem (lok i hi).1)
     refine linearL hz hn (sound hz hn l okl) (sound hz hn r okr) hc ha hb hm
       (fun i s => (grpOf gs gx i).2.1.getD s 0) (fun i => (grpOf gs gx i).1) ?_
-      (fun i => (grpOf gs gx i).2.2) (fun i hi => (gok i hi).2) app rows
+      (fun i => (grpOf gs gx i).2.2) (fun i hi => fitsK_of_fitsF hm hS (gok i hi).2)
+      (fun i hi => (lok i hi).2) rows
     intro i hi s hs
     interval_cases s
     · exact (gok i hi).1.1
     · exact (gok i hi).1.2
 
-/-- A `Cert` linear node with lines `ls` and overheads `ds` is the case of `lineG` with one group
-per line. -/
+/-- The data of a `Cert.linear` node laid out as a `lineG` node with one group per line. This is a
+definition only: no theorem relates `Cert.OK` to `CertL.OK`, and `CertL.check` has no `fits` fast
+path for empty offsets (zero-offset trees use `Cert`). -/
 def lin (m C n base extra : ℕ) (ks : List ℕ) (ls : List Line) (ds : List ℕ) (rs : List Row)
     (l r : CertL) : CertL :=
   lineG m C n extra ((List.range ls.length).map fun i => (base, ks, ds.getD i 0)) ls
@@ -243,6 +288,7 @@ end CertL
 
 #print axioms linearL
 #print axioms linearK_of_linearL
+#print axioms CertL.linesOK_sound
 #print axioms CertL.grpOf_mem
 #print axioms CertL.sound
 
