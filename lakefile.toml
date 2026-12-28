@@ -2501,6 +2501,7 @@ globs = [
   "KeygenHandoffInitial",
   "KeygenHandoffParentFields",
   "KeygenHandoffStart256",
+  "KeygenHandoffUntouched",
   "KeygenImage2752",
   "KeygenImageChecks",
   "KeygenInitialData",
