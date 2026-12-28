@@ -9030,6 +9030,7 @@ globs = [
   "Uniform2754ChainThreePacked",
   "Uniform2754ChainThreePins",
   "Uniform2754ChainThreePrefix",
+  "Uniform2754ChainThreePriceCheck",
   "Uniform2754ChainThreeProfilePrice",
   "Uniform2754ChainThreeProject",
   "Uniform2754ChainThreePrune",
