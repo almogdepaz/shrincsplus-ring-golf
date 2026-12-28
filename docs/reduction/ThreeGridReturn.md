@@ -35,3 +35,18 @@ For a release at site r with relative difference of magnitude a∈{1,2}, at v=r+
 A new stretch in the word uses an alias at v between d−1 and d+3. For z₂ the exit was in d−7…d−4. From a unit exit only r=d−7 and v=d+3 can work. From a double-unit exit only the first two release sites can contribute. Nevertheless the factor four admits every pairing of those four sites with the whole word. For z₁ a gap of at least eleven is often already available, yet the same factor is applied. At d=20, for example, a release at 16 cannot reach an alias anywhere in the word. An exit at 9 and an alias at 22 give a gap of thirteen, for which four times the base rate is at least four times the dyadic cap.
 
 Retaining the exit site and distinguishing unit departures from double-unit singleton sends would let the multiplier use these tests before combining arrival times. No improvement of the stopping policy can remove costs caused by this prefix relaxation alone.
+
+## Common multiplier at the booking
+
+Use `python3 -I -B docs/reduction/scripts/three_grid_return.py --threshold`. Merge z₀ as in the upper. Set X=Y=ρ. The all-policy comparison, retaining degree ten, crosses the booking **between 3.200265 and 3.200266**.
+
+| ρ | Directed ticks, floored | Difference from 9245999665 |
+|---:|---:|---:|
+|3.200265|9245999146|−519|
+|3.200266|9246000694|1029|
+
+Every multiplier enters the prefix with nonnegative coefficients after the rank sum. Downward rounding, the forward linear sums and the forced minima preserve monotonicity. Thus 3.200265 suffices for this lower test. The bracket locates the crossing of the rounded calculation. There need not be an input giving equality to the tick. A bound below the crossing does not guarantee the upper fits.
+
+For a pointwise sufficient criterion in this comparison let α(v) be [Pilot](scripts/three_grid_pilot.py)'s first(v) at alias site date v. An arrival at the first slot of a word uses v=d−1. For each of the two signs the allowance is ρ·α(v) **before** the factor one half for the specified turn. Apply this to every chosen member of z₁ and z₂, retaining the subset coefficients. The benchmark applies to product bounds conditional on the preceding releases. An unconditional mean over those labels or over target tapes need not give a product bound.
+
+Over v=7…27 the smallest α is 14/(15·2048) at v=11. A date-independent allowance of 2.986914/2048 per specified site, or 1.493457/2048 after the turn, is therefore sufficient in place of the date-dependent schedule. The sharper allowance at v is 3.200265·α(v). This is the threshold for the retained comparison, not for a different choice of first-arrival rates or the full upper calculation.

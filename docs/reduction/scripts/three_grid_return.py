@@ -4,6 +4,8 @@ from math import comb, floor
 from pathlib import Path
 import importlib.util
 import tempfile
+import sys
+from fractions import Fraction as Q
 
 
 def load(name):
@@ -49,8 +51,22 @@ def run(worker,choice):
     return floor(forced*2**32)
 
 
+
+def threshold(worker, booking):
+    # At j=27 and width 16 the first-arrival schedule is the pilot's.
+    assert min(2048*R.U.first(v) for v in range(7,28)) == Q(14,15)
+    for n in (3200265,3200266):
+        rho = Q(n,10**6)
+        base = R.prefix(27,0,entries=entries(1,rho,rho))
+        ticks = sum(Z.six(worker,10,base,27,s) for s in range(3))*2**32
+        print(n, floor(ticks), floor(ticks)-booking, flush=True)
+        assert ticks < booking if n==3200265 else ticks > booking
+
+
 if __name__=="__main__":
-    U.T = U.tables()
+    assert sys.argv[1:] in ([],["--threshold"])
+    if not sys.argv[1:]:
+        U.T = U.tables()
     booking = P.rows.read_interior(P.rows.WORD[10],27,0)
     print("booking",booking,flush=True)
     with tempfile.TemporaryDirectory() as tmp:
@@ -60,6 +76,9 @@ if __name__=="__main__":
         R.check(fw)
         with P.M.processor(exe) as R.H.worker,P.M.processor(fw) as worker:
             R.init(worker,10)
+            if sys.argv[1:]:
+                threshold(worker,booking)
+                sys.exit(0)
             for choice in [(0,0,0),(1,0,0),(1,4,0),(1,0,4),(1,2,2),(0,4,4),(1,4,4)]:
                 low = run(worker,choice)
                 if choice==(1,4,4):
