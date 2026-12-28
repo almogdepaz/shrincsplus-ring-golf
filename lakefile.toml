@@ -2443,6 +2443,7 @@ globs = [
   "HT3LiveRightExitFrame",
   "HT3LiveRightSavedMode",
   "HT3LiveRightScanReady",
+  "HT3LiveRightSiblingRead",
   "HT3LiveRightSourceParent",
   "HT3LiveRightSourceStart",
   "HT3LiveRightStepRead",
