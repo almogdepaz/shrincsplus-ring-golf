@@ -20039,6 +20039,8 @@ globs = [
   "VerifyInitialSignature",
   "VerifyNeverUnfinished",
   "VerifyStartInvariant",
+  "WarmDemand2752",
+  "WarmPath2752",
   "WeakMask",
   "WeakMean",
   "WeakRate",
