@@ -3409,6 +3409,7 @@ globs = [
   "SignLoadedInsert",
   "SignLoadedTip",
   "SignLoadedVisits",
+  "SignLogAgree2752",
   "SignLogImage2752",
   "SignLookupTable",
   "SignLoopTermination",
