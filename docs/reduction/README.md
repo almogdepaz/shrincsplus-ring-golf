@@ -8,6 +8,7 @@ See [the project checklist](../CHECKLIST.md) for integration status.
 | Note | Status | What to check |
 |---|---|---|
 | [Candidate obligations](CandidateObligations.md) | Paper, one author; the row partition cross-checked against main. 25 December. | The ordered list for the candidate ledger at K = 5713. Start with the pinned block charge and the common receipt. |
+| [Keygen tie refinement](KeygenTieRefinement.md) | Approach and estimate, one author, unrefereed. 28 December. | The transition table of §2 against `generators/ht3_image_2752.py`, and points 1–4 (fuel, twin flag, label, packets) before any Lean. |
 | [Give-up fields](GiveUpFields.md) | Statements read, not proved. 26 December. | The assumptions of `CandidateJob` in `Uniform2752GiveUpRates.lean`, one row each, with the corresponding module of the 2,753 proof. |
 | [Paid loop: what is left](PaidFacts2.md) | Statements read, not proved. 26 December. | The four assumptions left by `Uniform2752PaidBridge.lean` (`ready_tape`, `empty`, `stop`, `paid`) and where each would come from; `paths` and `initial` are outside it. |
 | [State](Uniform2754WorkerThreeState.md) | Paper, unrefereed. Status and open inputs. | Start with the service simulation and reference transfer. Includes the original checklist and updated fee calculation. |
