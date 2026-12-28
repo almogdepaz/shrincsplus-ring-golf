@@ -14,13 +14,15 @@ B = S.B
 
 
 @cache
-def factors(name):
+def factors(name,degree=None):
     w = B.words(name)
     r = sum(w.values())
     atoms = Counter()
     for x,count in w.items():
         hit = B.hits(name,x)
         for mask in range(16):
+            if degree is not None and mask.bit_count()!=degree:
+                continue
             def avoid(i,j):
                 return r-hit[mask & ((1 << j)-(1 << i))]
             def live(i):
@@ -35,7 +37,7 @@ def factors(name):
                 b += k//2
             if not mask:
                 assert (c,d,a,b)==(15*r,r,81*r,15*r)
-            atoms[c,d,a,b] += B.sign(mask)*count
+            atoms[c,d,a,b] += B.sign(mask)*count if degree is None else count
     return r, {k:v for k,v in atoms.items() if v}
 
 

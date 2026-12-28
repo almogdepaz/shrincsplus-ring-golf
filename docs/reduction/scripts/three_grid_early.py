@@ -26,13 +26,17 @@ def rounded(x):
 
 
 @cache
-def step(b,k,a):
-    return tuple(rounded(x*S) for x in D.direct("last" if b==32 else "middle",k,a))
+def step(b,k,a,stop=None):
+    if stop:
+        return tuple(rounded(x*S) for x in stop.runs(k,a))
+    return tuple(rounded(x*S) for x in D.direct("last" if b==32 else H.M.U.wordname(b),k,a))
 
 
-def direct_tables():
-    # Empty deficiency mask in every word. Round nonnegative contributions in the direction of the test.
-    table = {(36,k,0,h,0,0):rounded(S*D.terminal(k,2,h))
+def direct_tables(stop=None):
+    # No marks. Select the empty-mask calculation or the immediate stopping supply.
+    if stop:
+        assert H.UPPER
+    table = {(36,k,0,h,0,0):rounded(S*(stop.terminal(k,h) if stop else D.terminal(k,2,h)))
              for k in range(N+1) for h in range(N+1-k)}
     for b in range(32,3,-4):
         shifts = Counter()
@@ -53,13 +57,15 @@ def direct_tables():
         for k in range(N+1):
             for a in range(N+1-k):
                 out = Counter()
-                for i,val in enumerate(step(b,k,a)):
+                for i,val in enumerate(step(b,k,a,stop)):
                     if val:
                         for r,x,y,z,p in by[i]:
                             if r<=k+a-i and k+a+x+y+z<=N:
                                 out[x,y,z] += divide(val*comb(k+a-i,r)*p,S*(256 if b==32 else 512)**r)
                 for (x,y,z),p in out.items():
                     table[b,k,a,x,y,z] = p
+    if stop:
+        return table
     for k in (1,2):
         for n in range(5):
             s = sum(table.get((28,k,x,y,n-x-y,0),0)
