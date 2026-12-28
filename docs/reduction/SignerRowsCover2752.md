@@ -140,8 +140,8 @@ always in the fresh tail.
 was that a stage reads a carry leaf lying in the tree that the *next* stage searches. In the
 redesign's top-down order that carry comes from the stage above, which has already run, so the
 read lands in an earlier region. The risk that remains is a stage reading a cell of a *lower*
-region before that stage runs (see [SignerGiveUpCover2752](SignerGiveUpCover2752.md) §2). If such a read exists in
-the redesign image, then stage `k` reads a cell of `R_{k−1}(α_{k−1} p)`. Lemma A then fails for
+region before that stage runs (see [SignerGiveUpCover2752](SignerGiveUpCover2752.md) §2). The paragraph
+after the two repairs settles this: there is none. If such a read did exist in the image, then stage `k` reads a cell of `R_{k−1}(α_{k−1} p)`. Lemma A then fails for
 header-based blocks, because stage `k` would see part of `b_{k−1}`. There are two repairs, both
 keeping `Visit4`:
 
@@ -159,8 +159,30 @@ keeping `Visit4`:
    "unread cells remain product uniform" step of [Owner coupling §1](FSOwnerCoupling2752.md). It
    needs a per-stage bound on HASH calls, which the cycle caps give.
 
-Which case applies is a fact about the redesign image's leaf reads that I have not checked. It is
-the first thing to settle before the Lean.
+**Settled from the generator (28 Dec): no early lower read, so no repair is needed.** This is read
+from `generators/sign_image_2752.py`. The redesign changes caps, sites and the log, not the launch.
+
+* *Order.* `attached` runs `path(a, 3)`, then for `l = 2, 1, 0`: `tree(l)`, the result test
+  (retry, reject), `path(a, l)` and `reveal(a, l+1)`, then `ring`. That is HT2, HT1, HT0, then
+  ring and owner (also [Owner order §1](FSOwnerOrder2752.md)).
+* *What each HT stage queries.* `tree(l)` is called with tree id `mem[4320] >> SHIFT[l]`, where
+  `SHIFT = [9, 19, 28, 37]`. Since `4320` holds the packed coordinates, that id is `(b,c,d)`,
+  `(c,d)`, `d` for `l = 0, 1, 2`, that is, `α_{l+1}(p)`. Its only callback is `offer(l+1)`
+  (`shared`). The offer packet is `word0 = (mem[4328+8l] << 12) | (4 + l·256)` and
+  `word1 = mem[4320] >> SHIFT[l]`, so `offer(l)` is keyed by `p`, `(b,c,d)`, `(c,d)`, `d` for
+  `l = 0..3`. Stage `k = l+1` therefore queries `tree(l)` packets at `αₖ(p)` and `offer(k)`
+  packets at `αₖ(p)`, and nothing else. Take `Rₖ(α)` to be exactly these two packet families: the
+  layer-`l` tree kind with tree id `α`, and the layer-`k` offer kind (`4 + k·256`) with key `α`.
+  The owner (`k = 0`) is the ring plus `offer(0)` at `p`.
+* *The carry.* A stage's acceptance target is read from RAM: the `path` and mark buffers that the
+  stage above wrote (`reveal` copies retained marks and issues no HASH). The owner's target is the
+  opposite HT0 tip. So the 26 December carry-leaf read is, in this launch, a RAM read of an
+  *earlier* stage's output. It is not a query into an unreached region.
+
+So header blocks `Bₖ = Rₖ(αₖ p) → W` satisfy Lemma A as stated, and neither repair above is
+needed. What remains for (I2) is a site-level check on the image (Lean): every HASH site reached in
+stage `k` builds one of these two headers from these registers. For the owner that check is the
+`ownerSites` list of [Image §5](FSOwnerImage2752.md).
 
 **Not (d)'s problem, but adjacent.** The stage laws are pointwise in `x` on `C` and in the locked
 cells of other positions (for example shared lower tree paths). The T8 audit's objection — that
