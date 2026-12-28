@@ -13,9 +13,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [checks, receipts, examples]
+        group: [outputs, row, pairs, reserved]
     runs-on: ubuntu-latest
-    timeout-minutes: 23
+    timeout-minutes: 86
     steps:
       - uses: actions/checkout@v7
         with:
@@ -39,24 +39,29 @@ jobs:
           from replay_notes import SCRIPTS, measure
 
           groups = {
-              "checks": "Carry Cut DeepRead Dependencies FailureScope IssuedLeaves JointLoss LaunchPrice LocalRows LowerInputs MachineReader MaskCosts MenuReads NonceRisk Onset Padding Paid PlayerPath Projection Quiet ReaderFees ReaderLinks Rebase",
-              "receipts": "ReceiptSum Rejections Release Reset RetryDraws RetryNumbers RetrySetup Salt SameCell Sampling Selection SignerSlots Stocks Threshold Trace Trial TrialMean Turn UpperCuts UpperInputs UpperLaw VerifierPrice Warm Witness",
-              "examples": "fs_owner_order fs_owner_prefix fs_owner_redesign fs_owner_upper warm_batches_2752 warm_fold_2752 warm_lanes_2752 warm_projection_2752 warm_round_2752 warm_series_2752 warm_shared_2752 three_grid_return_rate RankStep CheckSize FreeBlock Deep Partial PrefixFold",
+              "outputs": ["three_grid_many", "three_grid_exact", "three_grid_upper", "warm_round_2752"],
+              "row": ["three_grid_row", "three_grid_pooled"],
+              "pairs": ["three_grid_pairs"],
+              "reserved": ["three_grid_reserved"],
           }
           options = {
-              "Rebase": ["src/SignImage2752.lean"],
-              "CheckSize": ["19"],
-              "FreeBlock": ["3", "--audit-only"],
-              "Deep": ["--audit-only"],
-              "Partial": ["--audit-only"],
+              "three_grid_many": ["--gone", "partial"],
+              "three_grid_exact": ["5", "28"],
+              "three_grid_pooled": ["--stop"],
           }
-          for key in groups[os.environ["GROUP"]].split():
-              name = "Uniform2754WorkerThree" + key if key[0].isupper() else key
+          for name in groups[os.environ["GROUP"]]:
               with TemporaryDirectory() as tmp, TemporaryFile() as out, TemporaryFile() as err:
-                  args = options.get(key, [])
+                  args = options.get(name, [])
                   cmd = [sys.executable, "-I", "-B", SCRIPTS / (name + ".py"), *args]
-                  code, wall, peak, timeout = measure(cmd, 45, out, err)
+                  code, wall, peak, timeout = measure(cmd, 2400, out, err)
                   print("sample", name, code, round(wall, 2), peak, timeout, flush=True)
+                  out.seek(0)
+                  if name == "three_grid_exact":
+                      for line in out:
+                          if line.startswith((b"5,28,1,0,0,0,0,", b"5,28,1,1,0,0,0,")):
+                              print("start", repr(line))
+                  if name == "three_grid_upper":
+                      print("line count", sum(1 for line in out))
                   size = out.seek(0, 2)
                   out.seek(0)
                   print("start", repr(out.read(1600)))
@@ -64,5 +69,6 @@ jobs:
                       out.seek(max(1600, size - 1600))
                       print("end", repr(out.read(1600)))
                   if code:
+                      err.seek(0)
                       print("error", repr(err.read(800)), flush=True)
           PY
