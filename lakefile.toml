@@ -4829,6 +4829,8 @@ globs = [
   "Uniform2752FinalPProductRankBridge7",
   "Uniform2752FinalPProductRankBridge8",
   "Uniform2752FinalPProductRankBridge9",
+  "Uniform2752FinalPProductRankCertKCornerGen",
+  "Uniform2752FinalPProductRankCertCore",
   "Uniform2752FinalPProductRankCertDefs",
   "Uniform2752FinalPProductRankCertEq",
   "Uniform2752FinalPProductRankCertKCorners0",
