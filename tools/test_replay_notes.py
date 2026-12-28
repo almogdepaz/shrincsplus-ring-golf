@@ -64,6 +64,25 @@ print("second check")
         self.assertRegex(run.stdout, r"failed.py.*failed \| 7")
         self.assertRegex(run.stdout, r"later.py.*pass")
 
+    def test_checks_published_digest_even_when_the_line_matches(self):
+        fields = ('lines = ["abc"]\n'
+                  'sha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"')
+        self.add("exact", 'print("abc", end="")', fields)
+        self.add("extra", 'print("abc")', fields)
+        self.add("wrong_line", 'print("abc", end="")', fields.replace('"abc"', '"xyz"'))
+        run = self.replay()
+        self.assertEqual(run.returncode, 1, run.stderr)
+        self.assertRegex(run.stdout, r"exact.py.*pass")
+        self.assertRegex(run.stdout, r"extra.py.*mismatch")
+        self.assertRegex(run.stdout, r"wrong_line.py.*mismatch")
+        self.assertIn("extra: expected stdout sha256", run.stderr)
+
+    def test_rejects_invalid_digest_before_replay(self):
+        self.add("bad", "", 'lines = ["abc"]\nsha256 = "not a digest"')
+        run = self.replay("--check")
+        self.assertEqual(run.returncode, 2)
+        self.assertIn("invalid sha256", run.stderr)
+
     def test_checks_published_line_count_for_headerless_tables(self):
         self.add("table", 'print("row"); print("other")', 'line_count = 2')
         self.add("short", 'print("row")', 'line_count = 2')

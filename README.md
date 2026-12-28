@@ -72,7 +72,9 @@ Each table in [replay.toml](docs/reduction/replay.toml) names a Python script
 without `.py`, its citing note and one or two complete output lines. Compare
 rounded tables at the note's precision before recording a printed line. Do not
 take a new run as the reference. Output defaults to stdout; `stream = "stderr"`
-selects a generator's diagnostic lines. Where a note gives only a record
+selects a generator's diagnostic lines. If the note publishes a SHA-256 digest,
+`sha256` additionally checks the entire selected stream, including line endings.
+Where a note gives only a record
 count for the individual output rows, `line_count` checks that count instead
 of a literal line. It does not check the values in those rows.
 

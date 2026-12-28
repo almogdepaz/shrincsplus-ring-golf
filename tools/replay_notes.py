@@ -1,6 +1,7 @@
 """Replay the published reduction checks from the checkout root (Python 3.11+, POSIX)."""
 import argparse
 from functools import cache
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -55,7 +56,7 @@ def load_checks(selected):
             continue
         extra = spec.keys() - {
             "note", "args", "needs", "commits", "git_input", "lines", "line_count", "stream",
-            "exporter", "report_inputs",
+            "exporter", "report_inputs", "sha256",
         }
         if extra:
             raise ValueError(f"{name}: unknown fields {sorted(extra)}")
@@ -80,6 +81,8 @@ def load_checks(selected):
                     or any(not isinstance(batch, list)
                            or not all(isinstance(v, str) and v for v in batch) for batch in batches)):
                 raise ValueError(f"{name}: expected report_inputs with one argument list per batch")
+        if "sha256" in spec and not re.fullmatch("[0-9a-f]{64}", spec["sha256"]):
+            raise ValueError(f"{name}: invalid sha256")
         lines = spec.get("lines", [])
         if spec.get("stream", "stdout") not in ("stdout", "stderr"):
             raise ValueError(f"{name}: invalid stream")
@@ -175,6 +178,12 @@ def matches(name, spec, out, err):
     label = spec.get("stream", "stdout")
     stream = out if label == "stdout" else err
     stream.seek(0)
+    if "sha256" in spec:
+        actual = hashlib.file_digest(stream, "sha256").hexdigest()
+        if actual != spec["sha256"]:
+            print(f"{name}: expected {label} sha256 {spec['sha256']}, got {actual}", file=sys.stderr)
+            return False
+        stream.seek(0)
     if "line_count" in spec:
         count = sum(1 for _ in stream)
         if count == spec["line_count"]:

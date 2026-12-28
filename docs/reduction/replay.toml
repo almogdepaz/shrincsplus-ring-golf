@@ -513,7 +513,8 @@ lines = ["matched roots 104"]
 
 [warm_source_2752]
 note = "WarmSource2752.md"
-missing = "matching pilot WarmSource2752.lean for the generated source"
+lines = ["import WarmLaneKernel2752"]
+sha256 = "a7dfd7742110da4f2f8017073e8a9f76e36fd11aa329eebfab9e4930bcbced77"
 
 [warm_trim_2752]
 note = "WarmTrim2752.md"
