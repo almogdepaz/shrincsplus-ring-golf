@@ -213,6 +213,10 @@ def main(argv):
             f.write(HEADER_T.format(NS=NS, P=P) + body + FOOTER_T.format(NS=NS, P=P))
         files.append(name)
 
+    if opts.get("--light"):
+        light_emit(out, P, I, n, cells, lit, given, default, tables, per, opts, files)
+        return
+
     # table chunks
     tab_mods = []
     if tables:
@@ -318,6 +322,108 @@ theorem row : (∑ j, ∑ k, overrun (lift (liftShape capsW)) {I} j k) ≤
 """
     emit(P, cell_mods, body)
     print(f"row {I} (n = {n}): {len(cells)} active cells, {len(cell_mods)} cell files,"
+          f" {len(tab_mods)} table files, tables={tables}")
+    for f in files:
+        print(f"wrote {os.path.join(out, f + '.lean')}")
+
+
+LIGHT_HEAD = """set_option maxHeartbeats 0
+set_option maxRecDepth 100000
+namespace ThreeRowCore
+namespace {P}
+"""
+LIGHT_FOOT = """end {P}
+end ThreeRowCore
+"""
+
+
+def light_emit(out, P, I, n, cells, lit, given, default, tables, per, opts, files):
+    """Cells and caps on Uniform2754ChainThreeRowCore only (no Mathlib); the row
+    module applies `rowOfCore` from Uniform2754ChainThreeRowBridge."""
+    def write(name, imports, body, head=LIGHT_HEAD, foot=LIGHT_FOOT):
+        with open(os.path.join(out, name + ".lean"), "w") as f:
+            f.write("".join(f"import {m}\n" for m in imports))
+            f.write(head.format(P=P, NS=NS) + body + foot.format(P=P, NS=NS))
+        files.append(name)
+
+    def W(j, k, s, idx):
+        return given[(j, k, s)][idx] if (j, k, s) in given else default
+
+    tab_mods = []
+    if tables:
+        keys = [(j, k, s) for (j, k) in cells for s in range(3)]
+        chunk = max(1, per * 3)
+        for c in range(0, len(keys), chunk):
+            name = f"{P}Tab{c // chunk}"
+            body = ""
+            for (j, k, s) in keys[c:c + chunk]:
+                vals = ", ".join(lean_q(W(j, k, s, idx)).replace("ℚ", "Rat") for idx in range(510))
+                body += f"def tab_{j}_{k}_{s} : List Rat := [{vals}]\n\n"
+            write(name, ["Uniform2754ChainThreeRowCore"], body)
+            tab_mods.append(name)
+    body = """/-- Index of a shape on natural coordinates, the order of the caps tables. -/
+def shapeBase : Nat → Nat
+  | 0 => 0
+  | 1 => 265
+  | 2 => 401
+  | _ => 472
+
+def idx (e : Nat) : Option (Nat × Nat) → Nat
+  | none => shapeBase e
+  | some (i,x) => shapeBase e + 1 + (i + (2^i/2 - 1)) + x
+
+"""
+    dflt = lean_q(default).replace("ℚ", "Rat")
+    if tables:
+        arms = "".join(f"  | {j}, {k}, {s} => tab_{j}_{k}_{s}\n" for (j, k) in cells for s in range(3))
+        body += f"""def tabFor : Nat → Nat → Nat → List Rat
+{arms}  | _, _, _ => []
+
+def caps : CapsL := fun j k s e m => (tabFor j k s).getD (idx e m) {dflt}
+
+"""
+    else:
+        body += f"def caps : CapsL := fun _ _ _ _ _ => {dflt}\n\n"
+    arms = "".join(f"  | {j}, {k} => {lean_q(lit[(j, k)]).replace('ℚ', 'Rat')}\n" for (j, k) in cells)
+    body += f"""/-- Values of `innerL caps {n} j k` computed by the generator; each is checked by the kernel. -/
+def lit : Nat → Nat → Rat
+{arms}  | _, _ => 0
+"""
+    caps_mod = f"{P}Caps"
+    write(caps_mod, tab_mods or ["Uniform2754ChainThreeRowCore"], body)
+    cell_mods = []
+    for c in range(0, len(cells), per):
+        name = f"{P}Cell{c // per}"
+        body = "".join(f"theorem cell_{j}_{k} : innerL caps {n} {j} {k} = lit {j} {k} := by\n  decide +kernel\n\n"
+                       for (j, k) in cells[c:c + per])
+        write(name, [caps_mod], body)
+        cell_mods.append(name)
+    exacts = ",\n    ".join((f"fun _ => ThreeRowCore.{P}.cell_{j}_{k}" if active(j, k) else "fun h => absurd h (by decide)")
+                            for j in range(44) for k in range(3))
+    row_head = HEADER_T.format(NS=NS, P=P)
+    body = f"""theorem cellsCore : ∀ (j : Fin 44) (k : Fin 3), active j k →
+    ThreeRowCore.innerL ThreeRowCore.{P}.caps (({I} : Fin 25).val+4) j.val k.val = ThreeRowCore.{P}.lit j.val k.val := by
+  intro j k
+  fin_cases j <;> fin_cases k
+  exacts [{exacts}]
+"""
+    if not opts.get("--no-bound"):
+        body += f"""
+theorem rowCheck : (∑ j, ∑ k, if active j k then
+    max 0 (weight {I} k * ((({I} : Fin 25).val+4).descFactorial 3 * ThreeRowCore.{P}.lit j.val k.val) - tripleCell {I} j k)
+    else 0) ≤ (reserveTicks {I} : ℚ)/2^32 + ∑ k, debit {I} k := by
+  decide +kernel
+
+/-- Row {I} of `bound` in `byGrid`, at U := lift (liftShape (capsOf ThreeRowCore.{P}.caps)). -/
+theorem row : (∑ j, ∑ k, overrun (lift (liftShape (capsOf ThreeRowCore.{P}.caps))) {I} j k) ≤
+    (reserveTicks {I} : ℚ)/2^32 + ∑ k, debit {I} k :=
+  rowOfCore ThreeRowCore.{P}.caps {I} ThreeRowCore.{P}.lit cellsCore rowCheck
+
+#print axioms row
+"""
+    write(P, ["Uniform2754ChainThreeRowBridge"] + cell_mods, body, head=row_head,
+          foot=FOOTER_T)
+    print(f"light: row {I} (n = {n}): {len(cells)} active cells, {len(cell_mods)} cell files,"
           f" {len(tab_mods)} table files, tables={tables}")
     for f in files:
         print(f"wrote {os.path.join(out, f + '.lean')}")

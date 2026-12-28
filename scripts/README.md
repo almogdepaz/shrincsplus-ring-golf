@@ -18,7 +18,7 @@ Here `W i j k s q` is a cap on shapes that depends on neither head bits nor labe
 theorem, `row`, is `bound i` at `U := lift (liftShape capsW)`.
 
     python3 -I -B scripts/three_rows.py CAPS.json OUTDIR [--cells-per-file N]
-        [--tables] [--name PREFIX] [--no-bound]
+        [--tables] [--name PREFIX] [--no-bound] [--light]
 
 Caps file:
 
@@ -72,3 +72,26 @@ import loading (7.3 GB). At W = 1 the row is false: the kernel proves
 
 W = 0 in constant form, with the bound: 11 files in 14 minutes, cells 39–70 s at
 7.8 GB, row 21 s at 7.7 GB. `row` is proved with the standard axioms.
+
+### Light mode (`--light`)
+
+With `--light`, the table, caps and cell files import only
+`src/Uniform2754ChainThreeRowCore.lean`, a copy of the shape sum on natural
+coordinates with no imports at all (core `Rat`, `Nat`, `Int`, `List`). The caps are a
+`ThreeRowCore.CapsL` function of `(j, k, s, e, m)`, and the cell theorems are
+`innerL caps n j k = lit j k`, in namespace `ThreeRowCore.P`. The row module imports
+`src/Uniform2754ChainThreeRowBridge.lean`. Its `innerEq` proves the core sum equal to
+the sum inside `shapeSubtotal`, and `rowOfCore` turns the cell values and the
+literal row check into the `byGrid` bound row at `U := lift (liftShape (capsOf caps))`.
+
+Measured 28 Dec 2026 at row 0, W = 0 in table form, 24 cells per file:
+
+| file | wall | peak RSS |
+|---|---|---|
+| `PTab<c>` (72 lists of 510) | 21–24 s | 1.1 GB |
+| `PCaps` | 4 s | 0.44 GB |
+| `PCell<c>` (24 cells) | 80–164 s | 2.9 GB |
+| `P` (row, full imports) | 61 s | 7.6 GB |
+
+That is 8 files in 12.5 minutes serial, with `row` proved. Only the row module carries
+the 7 GB import floor. The cell files fit three at a time under 10 GB.
