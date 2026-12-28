@@ -12,7 +12,8 @@ Definitions. `vcost S`: the step bound of a visit, `6 + 62 + 43` at a tip and
 
 Statement (`visit`). For the HT3 blocks at `b` (`HT3.Matched.Blocks im b`), every `S` with
 `Wf S` and `S.nodes.Nodup` satisfies `Visit im (TopCombine.loc b 141) T S (vcost S)`: from seek at
-frame `S.top` the machine simulates `nextP T S st` and leaves `VisitOut`.
+frame `S.top` the machine simulates `nextP T S st` and leaves `VisitOut`, with a `Fair` cost
+(at most 4 cycles a step plus 130 a hash block, and at most one block a step).
 -/
 
 namespace Alias29.U2752.Top.Mem
@@ -116,6 +117,9 @@ theorem writes24 {j c : Nat} (hj : j < 824) :
   · have := congrArg BitVec.toNat e; rw [f, addr_nat' hj] at this; omega
   · omega
 
+theorem fair_cost {a b c d : Nat} (h1 : b ≤ 4 * a + 130 * c) (h2 : c ≤ a) :
+    Fair ⟨a, b, c, d⟩ := ⟨h1, h2⟩
+
 variable {im : Image} {b : Word}
 
 /-! ### A tip -/
@@ -137,11 +141,12 @@ theorem visit_tip (c : HT3.Matched.Blocks im b) (T : Leaves) {j : Nat} (w : Wf (
     have run := tip_step c T hj hj' pc p4 ctx.root ctx.mode ctx.ports node len
       (ctx.statics j (by omega) hj') (ctx.statics (j / 2) (by omega) (by omega))
       (ctx.leaves j hj hj') ctx.tree
-    refine (SimRun.bind run (P₂ := fun _ _ _ t r _ => VisitOut (TopCombine.loc b 141)
-        T (.tip j) (.tip es) E s t r) (m₂ := 0) ?_).conseq (by unfold vcost; omega) ?_
+    refine (SimRun.bind run (P₂ := fun _ _ _ t r c => VisitOut (TopCombine.loc b 141)
+        T (.tip j) (.tip es) E s t r ∧ Fair c) (m₂ := 0) ?_).conseq (by unfold vcost; omega) ?_
     · rintro t e c₁ ⟨tpc, ins, -⟩ -
       refine (SimRun.of_steps_val _ (Steps.refl t)).conseq le_rfl ?_
-      rintro u r cost ⟨hu, hr, -⟩ -
+      rintro u r cost ⟨hu, hr, rfl⟩ -
+      refine ⟨?_, fair_zero⟩
       rw [hu, hr]
       have tw' : ∀ p, ¬ Touch (.tip j) p → ¬ Writes j 5 p := fun p hp hw =>
         hp (writes_touch (List.mem_singleton_self j) (by rw [cap_tip hj]) hw)
@@ -154,15 +159,19 @@ theorem visit_tip (c : HT3.Matched.Blocks im b) (T : Leaves) {j : Nat} (w : Wf (
       show _ = twinWord (!decide ((es ++ [e]).map Ent.v).Nodup || E)
       rw [List.map_append, List.map_cons, List.map_nil]
       exact tw_snoc _ _ E
-    · rintro t r cost ⟨u, e, c₁, c₂, -, -, h, -, -⟩ -
-      exact h
+    · rintro t r cost ⟨u, e, c₁, c₂, ⟨-, -, kk, -, ce⟩, -, ⟨h, f2⟩, -, e2⟩ -
+      refine ⟨h, ?_⟩
+      rw [e2, ce]
+      exact (Fair.add (Fair.add (fair_cost (by omega) (by omega))
+        (Fair.add (fair_cost (by omega) (by omega)) (fair_cost (by omega) (by omega)))) f2)
   · rw [if_neg len]
     have nb := node.bound
     obtain ⟨u, run, upc, u4, k⟩ := seek_full c.scan pc (by omega) hj' p4 ctx.root
       (ctx.statics j (by omega) hj') node.finish (by omega)
       (by rw [Uniform2752.Top.cap, if_neg (by omega)]; omega)
     refine (SimRun.of_steps_val _ run).conseq (by unfold vcost; omega) ?_
-    rintro t r cost ⟨hu, hr, -⟩ -
+    rintro t r cost ⟨hu, hr, rfl⟩ -
+    refine ⟨?_, fair_steps run⟩
     rw [hu, hr]
     have m := getMem_of_mem k.mem
     have regs : RegsPreserved visitRegs s u :=
@@ -213,10 +222,10 @@ theorem visit_join (c : HT3.Matched.Blocks im b) (T : Leaves) {j : Nat} {l r : S
       ⟨pc, p4, ctx, rl, rr, cur, by rw [tw]; exact tw_join _ _ _ _,
         Or.inr ⟨hj, es.length, node.finish, len⟩⟩
     have fr := fill_run c.scan k vl vr a (f := l.cap + r.cap) (by unfold room; dsimp only; omega)
-    refine (SimRun.bind fr (P₂ := fun _ _ _ t y _ => VisitOut (TopCombine.loc b 141) T
-        (.join j l r) (.join es lst rst ss q) E s t y) (m₂ := 43 + (7 * capAt j + 8)) ?_).conseq
+    refine (SimRun.bind fr (P₂ := fun _ _ _ t y c => VisitOut (TopCombine.loc b 141) T
+        (.join j l r) (.join es lst rst ss q) E s t y ∧ Fair c) (m₂ := 43 + (7 * capAt j + 8)) ?_).conseq
       (by omega) ?_
-    · intro t y c₁ h _
+    · rintro t y c₁ ⟨h, -⟩ _
       obtain ⟨yb, x⟩ := y
       have memT (p : Word) (hp : ¬ Touch (.join j l r) p) : t.getMem p = s.getMem p :=
         h.mem p (fun h' => hp (touch_sub (Or.inl h'))) (fun h' => hp (touch_sub (Or.inr (Or.inl h'))))
@@ -240,7 +249,8 @@ theorem visit_join (c : HT3.Matched.Blocks im b) (T : Leaves) {j : Nat} {l r : S
         split
         · rename_i heq _; simp at heq
         · refine (SimRun.of_steps_val _ (Steps.refl t)).conseq (Nat.zero_le _) ?_
-          rintro u y cost ⟨hu, hy, -⟩ -
+          rintro u y cost ⟨hu, hy, rfl⟩ -
+          refine ⟨?_, fair_zero⟩
           rw [hu, hy]
           exact ⟨h.ctx, h.regs, memT, ⟨nodeT, h.left, h.right, curT⟩,
             by rw [h.twins]; exact (tw_join _ _ _ _).symm, by simp [St.es],
@@ -270,11 +280,13 @@ theorem visit_join (c : HT3.Matched.Blocks im b) (T : Leaves) {j : Nat} {l r : S
             (by rw [eY]; exact nY.small _ (List.getElem_mem p2))
             (by rw [eX]; exact (nX.slots p.1 p1).lo) (by rw [eX]; exact (nX.slots p.1 p1).hi)
             (by rw [eY]; exact (nY.slots p.2 p2).lo) (by rw [eY]; exact (nY.slots p.2 p2).hi)
-          refine (SimRun.bind run (P₂ := fun _ _ _ t y _ => VisitOut (TopCombine.loc b 141) T
-              (.join j l r) (.join es lst rst ss q) E s t y) (m₂ := 0) ?_).conseq (by omega) ?_
+          refine (SimRun.bind run (P₂ := fun _ _ _ t y c => VisitOut (TopCombine.loc b 141) T
+              (.join j l r) (.join es lst rst ss q) E s t y ∧ Fair c) (m₂ := 0) ?_).conseq
+            (by omega) ?_
           · rintro u e c₂ ⟨upc, ins, -⟩ -
             refine (SimRun.of_steps_val _ (Steps.refl u)).conseq le_rfl ?_
-            rintro v y cost ⟨hv, hy, -⟩ -
+            rintro v y cost ⟨hv, hy, rfl⟩ -
+            refine ⟨?_, fair_zero⟩
             rw [hv, hy]
             have nw : ∀ p, ¬ Touch (.join j l r) p → ¬ Writes j (capAt j) p := fun p hp hw =>
               hp (writes_touch List.mem_cons_self (by rw [cj]) hw)
@@ -294,17 +306,20 @@ theorem visit_join (c : HT3.Matched.Blocks im b) (T : Leaves) {j : Nat} {l r : S
             show _ = twinWord (!decide ((es ++ [e]).map Ent.v).Nodup || x.l.twins || x.r.twins || E)
             rw [List.map_append, List.map_cons, List.map_nil]
             exact tw_snoc3 _ _ _ _ _
-          · rintro u y cost ⟨v, e, c₂, c₃, -, -, hh, -, -⟩ -
-            exact hh
+          · rintro u y cost ⟨v, e, c₂, c₃, ⟨-, -, kk, -, ce⟩, -, ⟨hh, f3⟩, -, e3⟩ -
+            refine ⟨hh, ?_⟩
+            rw [e3, ce]
+            exact Fair.add (fair_cost (by omega) (by omega)) f3
         · rename_i hno
           exact (hno p q' rfl hq).elim
-    · rintro u y cost ⟨t, a', c₁, c₂, -, -, hh, -, -⟩ -
-      exact hh
+    · rintro u y cost ⟨t, a', c₁, c₂, ⟨-, f1⟩, -, ⟨hh, f2⟩, -, e⟩ -
+      exact ⟨hh, by rw [e]; exact f1.add f2⟩
   · rw [if_neg len]
     obtain ⟨u, run, upc, u4, kp⟩ := seek_full c.scan pc hj (by omega) p4 ctx.root
       (ctx.statics j (by omega) (by omega)) node.finish (by omega) (by unfold capAt at len; omega)
     refine (SimRun.of_steps_val _ run).conseq (by omega) ?_
-    rintro t y cost ⟨hu, hy, -⟩ -
+    rintro t y cost ⟨hu, hy, rfl⟩ -
+    refine ⟨?_, fair_steps run⟩
     rw [hu, hy]
     have m := getMem_of_mem kp.mem
     have regs : RegsPreserved visitRegs s u :=

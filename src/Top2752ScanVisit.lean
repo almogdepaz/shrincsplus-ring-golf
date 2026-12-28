@@ -104,6 +104,26 @@ theorem Ctx.keep24 {m m' : MachineState} {T : Leaves} {P : Nat} (hP : P < 824) (
 
 variable {im : Image} {base : Word}
 
+/-- The cost of a run: at most 4 cycles a step plus 130 per hash block, and at most one block a
+step. -/
+def Fair (c : ExecCost) : Prop := c.cycles ≤ 4 * c.steps + 130 * c.blocks ∧ c.blocks ≤ c.steps
+
+theorem Fair.add {a b : ExecCost} (ha : Fair a) (hb : Fair b) : Fair (a.add b) := by
+  unfold Fair at *; simp only [ExecCost.add]; omega
+
+theorem cycles_le {s t : MachineState} {k cyc : Nat} (h : Steps im s k cyc t) : cyc ≤ 4 * k := by
+  induction h with
+  | refl => exact le_rfl
+  | @step _ _ _ i _ _ _ _ _ ih =>
+    have : instructionCycles i ≤ 4 := by unfold instructionCycles; split <;> omega
+    omega
+
+theorem fair_zero : Fair ⟨0, 0, 0, 0⟩ := ⟨Nat.zero_le _, le_rfl⟩
+
+theorem fair_steps {s t : MachineState} {k cyc : Nat} (h : Steps im s k cyc t) :
+    Fair ⟨k, cyc, 0, 0⟩ := by
+  have := cycles_le h; unfold Fair; dsimp only; omega
+
 structure VisitOut (base : Word) (T : Leaves) (S : Shape) (st : St) (E : Bool)
     (s t : MachineState) (r : Bool × St) : Prop where
   ctx : Ctx t T
@@ -118,7 +138,7 @@ structure VisitOut (base : Word) (T : Leaves) (S : Shape) (st : St) (E : Bool)
 def Visit (im : Image) (base : Word) (T : Leaves) (S : Shape) (V : Nat) : Prop :=
   ∀ (s : MachineState) (st : St) (E : Bool), s.pc = base → s.getReg .x4 = addr S.top →
     Ctx s T → Rep s S st → s.getReg .x26 = twinWord (st.twins || E) →
-    SimRun im s (nextP T S st) V (fun t r _ => VisitOut base T S st E s t r)
+    SimRun im s (nextP T S st) V (fun t r c => VisitOut base T S st E s t r ∧ Fair c)
 
 /-- Frame `P` can be extended: the root, or a join below its cap. -/
 def Open (m : MachineState) (P : Nat) : Prop :=

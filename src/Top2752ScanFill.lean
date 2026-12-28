@@ -86,7 +86,7 @@ def IdleClaim (im : Image) (base : Word) (T : Leaves) (P : Nat) (sl sr : Shape) 
   ∀ (s : MachineState) (x : Half) (E : Bool), At base T P sl sr E s x → curOf s P = 0 →
     room sl sr x ≤ f →
     SimRun im s (fillP P (nextP T sl) (nextP T sr) (f + 1) x) ((f + 2) * U)
-      (fun t y _ => FillOut base T P sl sr E s t y)
+      (fun t y c => FillOut base T P sl sr E s t y ∧ Fair c)
 
 /-- From `resume` after the drawing child grew: the scan, then either the hit or the next
 draw. -/
@@ -101,7 +101,7 @@ theorem draw_cont (c : CodeAt im base TopSeek.code) {T : Leaves} {P : Nat} {sl s
     (hq : x.q = newP P x.l.es x.r.es (stepOf t P)) (hr : room sl sr x + 1 ≤ f) :
     SimRun im t (fillP P (nextP T sl) (nextP T sr) f x)
       (21 + 4 * (sl.cap + sr.cap) + (f + 1) * fillUnit sl sr V)
-      (fun w y _ => FillOut base T P sl sr E t w y) := by
+      (fun w y c => FillOut base T P sl sr E t w y ∧ Fair c) := by
   obtain ⟨f', rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩
   have klo := k.lo
   have khi := k.hi
@@ -149,18 +149,18 @@ theorem draw_cont (c : CodeAt im base TopSeek.code) {T : Leaves} {P : Nat} {sl s
           omega)) o⟩
     have rest := ih f' rfl w x E a cuu (by omega)
     refine (SimRun.steps_then run rest).conseq (by rw [e2]; omega) ?_
-    rintro u y cost ⟨c', h, -, -⟩ -
-    exact FillOut.trans regsW (fun p _ _ hp => memW p hp) h
+    rintro u y cost ⟨c', ⟨h, fc⟩, -, e⟩ -
+    exact ⟨FillOut.trans regsW (fun p _ _ hp => memW p hp) h, by rw [e]; exact (fair_steps run).add fc⟩
   · -- a hit: the loop returns
     rw [fillP_step, if_pos (by rw [qe]; rfl)]
     refine (SimRun.steps_then run (SimRun.of_steps_val (true, x) (Steps.refl w))).conseq
       (by rw [e2]; omega) ?_
-    rintro u y cost ⟨c', ⟨rfl, rfl, -⟩, -, -⟩ -
-    refine ⟨ctxW, regsW, fun p _ _ hp => memW p hp, rlW, rrW, x26.trans tw,
+    rintro u y cost ⟨c', ⟨rfl, rfl, e1⟩, -, e⟩ -
+    refine ⟨⟨ctxW, regsW, fun p _ _ hp => memW p hp, rlW, rrW, x26.trans tw,
       fun _ => ⟨p, q', qe, upc, w4, u17, u18, p1, p2,
         ⟨lenL, lenR, Or.inr ⟨(stepOf t P), partnerIdx (stepOf t P) p + 1, st, by rw [stu]; unfold stepOf half; rw [m1], pi, ?_,
           by rw [q'e, hq]⟩⟩⟩,
-      fun h => by simp at h⟩
+      fun h => by simp at h⟩, by rw [e, e1]; exact (fair_steps run).add (fair_zero)⟩
     have f2 := big (2 * P) (by have := k.hi; omega)
     have f3 := big (partnerFrame P (stepOf t P)) (by have := k.hi; unfold partnerFrame; split <;> omega)
     rw [← k.tl, cap_top sl k.wl] at f2
@@ -212,9 +212,9 @@ theorem idle_step (c : CodeAt im base TopSeek.code) {T : Leaves} {P : Nat} {sl s
     have run := vl u1 x.l (x.r.twins || E) pc1 (by rw [u14, k.tl]) ctx1
       (Rep.congr sl x.l (fun p _ => m1 p) a.left) (by rw [x26_1, a.twins, tw_l])
     refine (SimRun.steps_then run01 (SimRun.bind run
-      (P₂ := fun _ _ _ w y _ => FillOut base T P sl sr E s w y)
+      (P₂ := fun _ _ _ w y c => FillOut base T P sl sr E s w y ∧ Fair c)
       (m₂ := 21 + 4 * (sl.cap + sr.cap) + (f + 1) * U) ?_)).conseq (by omega) ?_
-    · intro t y c₁ h _
+    · rintro t y c₁ ⟨h, -⟩ _
       obtain ⟨stT, cuT, aT⟩ := keepP k.wl k.dl h.mem
       have regsT : RegsPreserved visitRegs s t := regs1.trans h.regs (fun _ h => h) (fun _ h => h)
       have memT : ∀ p, ¬ Touch sl p → ¬ Touch sr p → p ≠ frameAt P 24 → t.getMem p = s.getMem p :=
@@ -232,26 +232,27 @@ theorem idle_step (c : CodeAt im base TopSeek.code) {T : Leaves} {P : Nat} {sl s
           (by rw [h.twins, tw_l]) (open_keep aT a.room) (by rw [stT])
           (by dsimp only; omega) (by dsimp only; omega) (by rw [stT])
           (by unfold room at hr ⊢; dsimp only; omega)).conseq le_rfl ?_
-        intro w z _ hz _
-        exact FillOut.trans regsT memT hz
+        rintro w z _ ⟨hz, fz⟩ _
+        exact ⟨FillOut.trans regsT memT hz, fz⟩
       · have hy' : y.1 = false := Bool.eq_false_iff.mpr hy
         rw [if_neg hy]
         rw [if_neg hy] at len
         refine (SimRun.of_steps_val _ (Steps.refl t)).conseq (Nat.zero_le _) ?_
-        rintro w z cost ⟨rfl, rfl, -⟩ -
+        rintro w z cost ⟨rfl, rfl, rfl⟩ -
+        refine ⟨?_, fair_zero⟩
         exact ⟨h.ctx, regsT, memT, h.rep, rrT, by rw [h.twins, tw_l], fun h' => by simp at h',
           fun _ => ⟨h.fail hy', ⟨by dsimp only; rw [len]; exact lenL, lenR, Or.inl ⟨cuT, q0, stT⟩⟩⟩⟩
-    · rintro w y cost ⟨c', ⟨t, a', c₁, c₂, -, -, h3, -, -⟩, -, -⟩ -
-      exact h3
+    · rintro w y cost ⟨c', ⟨t, a', c₁, c₂, ⟨-, f1⟩, -, ⟨h3, f2⟩, -, e2⟩, -, e1⟩ -
+      exact ⟨h3, by rw [e1, e2]; exact (fair_steps run01).add (f1.add f2)⟩
   · rw [if_neg ev]
     have od : x.s % 2 = 1 := by omega
     rw [od] at u14
     have run := vr u1 x.r (x.l.twins || E) pc1 (by rw [u14, k.tr]) ctx1
       (Rep.congr sr x.r (fun p _ => m1 p) a.right) (by rw [x26_1, a.twins, tw_r])
     refine (SimRun.steps_then run01 (SimRun.bind run
-      (P₂ := fun _ _ _ w y _ => FillOut base T P sl sr E s w y)
+      (P₂ := fun _ _ _ w y c => FillOut base T P sl sr E s w y ∧ Fair c)
       (m₂ := 21 + 4 * (sl.cap + sr.cap) + (f + 1) * U) ?_)).conseq (by omega) ?_
-    · intro t y c₁ h _
+    · rintro t y c₁ ⟨h, -⟩ _
       obtain ⟨stT, cuT, aT⟩ := keepP k.wr k.dr h.mem
       have regsT : RegsPreserved visitRegs s t := regs1.trans h.regs (fun _ h => h) (fun _ h => h)
       have memT : ∀ p, ¬ Touch sl p → ¬ Touch sr p → p ≠ frameAt P 24 → t.getMem p = s.getMem p :=
@@ -269,17 +270,18 @@ theorem idle_step (c : CodeAt im base TopSeek.code) {T : Leaves} {P : Nat} {sl s
           (by rw [h.twins, tw_r]) (open_keep aT a.room) (by rw [stT])
           (by dsimp only; omega) (by dsimp only; omega) (by rw [stT])
           (by unfold room at hr ⊢; dsimp only; omega)).conseq le_rfl ?_
-        intro w z _ hz _
-        exact FillOut.trans regsT memT hz
+        rintro w z _ ⟨hz, fz⟩ _
+        exact ⟨FillOut.trans regsT memT hz, fz⟩
       · have hy' : y.1 = false := Bool.eq_false_iff.mpr hy
         rw [if_neg hy]
         rw [if_neg hy] at len
         refine (SimRun.of_steps_val _ (Steps.refl t)).conseq (Nat.zero_le _) ?_
-        rintro w z cost ⟨rfl, rfl, -⟩ -
+        rintro w z cost ⟨rfl, rfl, rfl⟩ -
+        refine ⟨?_, fair_zero⟩
         exact ⟨h.ctx, regsT, memT, rlT, h.rep, by rw [h.twins, tw_r], fun h' => by simp at h',
           fun _ => ⟨h.fail hy', ⟨lenL, by dsimp only; rw [len]; exact lenR, Or.inl ⟨cuT, q0, stT⟩⟩⟩⟩
-    · rintro w y cost ⟨c', ⟨t, a', c₁, c₂, -, -, h3, -, -⟩, -, -⟩ -
-      exact h3
+    · rintro w y cost ⟨c', ⟨t, a', c₁, c₂, ⟨-, f1⟩, -, ⟨h3, f2⟩, -, e2⟩, -, e1⟩ -
+      exact ⟨h3, by rw [e1, e2]; exact (fair_steps run01).add (f1.add f2)⟩
 
 theorem idle_fill (c : CodeAt im base TopSeek.code) {T : Leaves} {P : Nat} {sl sr : Shape} {V : Nat}
     (k : Kids P sl sr) (vl : Visit im base T sl V) (vr : Visit im base T sr V) :
@@ -295,7 +297,7 @@ theorem fill_run (c : CodeAt im base TopSeek.code) {T : Leaves} {P : Nat} {sl sr
     (k : Kids P sl sr) (vl : Visit im base T sl V) (vr : Visit im base T sr V) {f : Nat}
     {s : MachineState} {x : Half} {E : Bool} (a : At base T P sl sr E s x) (hr : room sl sr x ≤ f) :
     SimRun im s (fillP P (nextP T sl) (nextP T sr) (f + 1) x) ((f + 3) * fillUnit sl sr V)
-      (fun t y _ => FillOut base T P sl sr E s t y) := by
+      (fun t y c => FillOut base T P sl sr E s t y ∧ Fair c) := by
   have eU : (f + 3) * fillUnit sl sr V = (f + 2) * fillUnit sl sr V + fillUnit sl sr V := by ring
   have hU : fillUnit sl sr V = 40 + 4 * (sl.cap + sr.cap) + V := rfl
   by_cases live : curOf s P = 0
@@ -303,15 +305,15 @@ theorem fill_run (c : CodeAt im base TopSeek.code) {T : Leaves} {P : Nat} {sl sr
   · obtain ⟨u, n, run, hn, res⟩ := live_step c k.lo k.hi k.wl k.wr k.tl k.tr k.dl k.dr a live
     rcases res with ⟨-, a', cu, regs, mem⟩ | ⟨qne, fo⟩
     · refine (SimRun.steps_then run (idle_fill c k vl vr f u x E a' cu hr)).conseq (by omega) ?_
-      rintro t y cost ⟨c', h, -, -⟩ -
-      exact FillOut.trans regs (fun p _ _ hp => mem p hp) h
+      rintro t y cost ⟨c', ⟨h, fc⟩, -, e⟩ -
+      exact ⟨FillOut.trans regs (fun p _ _ hp => mem p hp) h, by rw [e]; exact (fair_steps run).add fc⟩
     · rw [fillP_step, if_pos (by cases hq : x.q with
         | nil => exact absurd hq qne
         | cons _ _ => rfl)]
       refine (SimRun.steps_then run (SimRun.of_steps_val (true, x) (Steps.refl u))).conseq
         (by omega) ?_
-      rintro t y cost ⟨c', ⟨rfl, rfl, -⟩, -, -⟩ -
-      exact fo
+      rintro t y cost ⟨c', ⟨rfl, rfl, e1⟩, -, e⟩ -
+      exact ⟨fo, by rw [e, e1]; exact (fair_steps run).add (fair_zero)⟩
 
 #print axioms draw_cont
 #print axioms idle_fill
