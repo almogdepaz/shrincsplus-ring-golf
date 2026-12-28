@@ -2662,6 +2662,7 @@ globs = [
   "KeygenHandoffFrame",
   "KeygenHandoffGrandchild",
   "KeygenHandoffHeader256",
+  "KeygenHandoffHeader256AfterRight",
   "KeygenHandoffInitial",
   "KeygenHandoffLiveControl",
   "KeygenHandoffLiveInstalledHeap",
