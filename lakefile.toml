@@ -3829,6 +3829,8 @@ globs = [
   "Top2752ScanCalls",
   "Top2752ScanNode",
   "Top2752ScanOmega",
+  "Top2752ScanTape",
+  "Top2752ScanTapeCalls",
   "Top2752ScanValid",
   "TopAllowance",
   "TopAllowanceBound",
