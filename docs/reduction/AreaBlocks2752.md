@@ -29,10 +29,10 @@ So any bound that drops y fails:
 
 The μG figures bound the increase of the incomplete line by the sum over rows of
 tail × (worst ratio − 1). Here tail is the row's L > 8 area share
-([IncompletePackJoinRows.csv](../../data/IncompletePackJoinRows.csv), 0.0598 μG in all). The worst
+(`pack_join_incomp.csv`, 0.0598 μG in all). The worst
 ratio is taken over every root r ≤ q and every length of the row. The exact side is the model's own
 choice: the minimum over p of the chord over the nodes e = 4, 6, 8, times premium(p, 0) from the
-row's moments ([IncompleteStageMoments.csv](../../data/IncompleteStageMoments.csv)). Every rate row
+row's moments (`stage_moments.csv`). Both are generated files, not in git; [data/README.md](../../data/README.md#incomplete-area-blocks) lists them with their hashes. Every rate row
 is non-negative, so the ratio bounds every dot product the row takes.
 
 1. **Node 8.** [AreaLabelCap](../../src/Uniform2754IncompleteAreaLabelCap.lean) proves that

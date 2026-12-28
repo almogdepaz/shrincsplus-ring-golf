@@ -12,14 +12,22 @@ is taken over every root r <= q and every length L of the row, and the exact sid
 own choice: the minimum over p of the chord over the nodes (4, 6, 8), times premium(p, 0) from the
 row's moments (data/IncompleteStageMoments.csv), as in pack_join_incomp.py.  Every rate row is
 non-negative, so this bounds the dot products the row takes.
+
+The two inputs are generated data and are not in git; data/README.md ("Incomplete area blocks")
+gives their sha256 and the pipelines that produce them.  Pass their paths as
+    AreaBlocksCost.py STAGE_MOMENTS_CSV PACK_JOIN_INCOMP_CSV
+(default data/IncompleteStageMoments.csv and data/IncompletePackJoinRows.csv); both hashes are
+checked before use.
 """
-import csv, math, os, re, subprocess, sys, tempfile
+import csv, hashlib, math, os, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 NODES = ((0, 8), (40, 4), (120, 6), (200, 8))
 PRICES = (5, 7, 9, 11)
+SHA = {'moments': '0bdf543c440c440e1485f6d6cf88501e32a887d3af949f71717aa4e54373e75c',
+       'rows': '8ef3d7004da67dfaae9c9df69aeb7970fcb0a4177e47b794f6e2c50ecc15b7ac'}
 
 
 def gaps():
@@ -36,7 +44,17 @@ def model(binary, args):
     return {int(l.split()[0]): (float(l.split()[1]), float(l.split()[3])) for l in out.splitlines()}
 
 
+def checked(path, key):
+    digest = hashlib.sha256(open(path, 'rb').read()).hexdigest()
+    if digest != SHA[key]:
+        sys.exit(f'{path}: sha256 {digest}, expected {SHA[key]}')
+    return path
+
+
 def main():
+    args = sys.argv[1:]
+    moments = checked(args[0] if args else os.path.join(ROOT, 'data', 'IncompleteStageMoments.csv'), 'moments')
+    rowfile = checked(args[1] if len(args) > 1 else os.path.join(ROOT, 'data', 'IncompletePackJoinRows.csv'), 'rows')
     tmp = tempfile.mkdtemp()
     binary = os.path.join(tmp, 'area_blocks')
     subprocess.run(['clang++', '-std=c++17', '-O3', os.path.join(HERE, 'AreaBlocksModel.cpp'), '-o', binary],
@@ -78,9 +96,9 @@ def main():
 
     gap = gaps()
     tail = {(int(r['width']), int(r['q']), int(r['t'])): float(r['tail'])
-            for r in csv.DictReader(open(os.path.join(ROOT, 'data', 'IncompletePackJoinRows.csv')))}
+            for r in csv.DictReader(open(rowfile))}
     rows = []
-    for row in csv.DictReader(open(os.path.join(ROOT, 'data', 'IncompleteStageMoments.csv'))):
+    for row in csv.DictReader(open(moments)):
         u, q, t = int(row['width']), int(row['q']), int(row['t'])
         if not (4 <= q <= 28 and 2 <= t <= 28) or gap(q, t + 11) < 9:
             continue

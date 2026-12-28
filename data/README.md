@@ -287,3 +287,16 @@ is the integer encoding used by `Sparse.Index.rank` or `pairRank`, grouped
 by block and then by kept and pooled rows. The fourth column visits the
 same kept keys in groups ordered by x and y+z. The generated modules check
 the rate proposals in Lean. The manifest is a reproducibility check.
+
+## Incomplete area blocks
+
+[AreaBlocksCost.py](../docs/reduction/scripts/AreaBlocksCost.py), which prices the area bounds of
+[AreaBlocks2752](../docs/reduction/AreaBlocks2752.md), reads two generated files that are not in
+git. Pass their paths to the script; it checks both hashes before use.
+
+| File | sha256 | Produced by (private tree) |
+|---|---|---|
+| `stage_moments.csv`: stage moments A0…A28 per width, load q and date t | `0bdf543c440c440e1485f6d6cf88501e32a887d3af949f71717aa4e54373e75c` | `stage_replay.sh` (`stage_prefix.py` on the saved gap26, backward, shortlag and forced_age inputs of `STAGES.md`) |
+| `pack_join_incomp.csv`: D1 forecast rows, whose `tail` column is the L > 8 area share | `8ef3d7004da67dfaae9c9df69aeb7970fcb0a4177e47b794f6e2c50ecc15b7ac` | `pack_join_incomp.sh` (`pack_join_incomp.py` after the marks, end, short, edge and tilt passes, on the b = 28, 32 suffix tables) |
+
+Neither pipeline is a cheap port: each needs saved intermediate tables of its own.
