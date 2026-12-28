@@ -9032,6 +9032,7 @@ globs = [
   "Uniform2754ChainThreeRebookAudit",
   "Uniform2754ChainThreeRebookData",
   "Uniform2754ChainThreeReleaseSites",
+  "Uniform2754ChainThreeReleaseTrace",
   "Uniform2754ChainThreeRestart",
   "Uniform2754ChainThreeReturnFactor",
   "Uniform2754ChainThreeRowBridge",
