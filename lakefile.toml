@@ -2323,6 +2323,7 @@ globs = [
   "HT3LazyRightReturn",
   "HT3LazyRightRun",
   "HT3LazyRightSlot",
+  "HT3LazyRightSpare260",
   "HT3LazyRightStart32",
   "HT3LazyRightStartClean",
   "HT3LazyRightSurvives32",
