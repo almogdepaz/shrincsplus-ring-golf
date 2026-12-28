@@ -1,8 +1,8 @@
-# Five changes to the three-grid book
+# Six changes to the three-grid book
 
 Paper port specification. These snippets give definitions and interfaces, with the open namespaces of [Grid](../../src/Uniform2754ChainThreeGrid.lean), [Slots](../../src/Uniform2754ChainThreeSlots.lean) and [Opening](../../src/Uniform2754ChainThreeOpening.lean). They have not been typechecked. Use classical decidability. Write j : Fin 44, s : Fin 3, hj : j.val ≤ 27, g : Fin 3 ↪ Fin n, k : Fin 3, u : Fin 64, p : Atom n, lit : Fin (n+1) → Bool, i : Fin (n+1), T : Directions. Set b := alignedStart j. The inserted label is 0 and original label h is h.succ. Use the original owner, lit fixed point, atom grants and one Menu per (row,j,k,active proof,s) throughout.
 
-**Order of evaluation.** Choose the witness plan in §5 and projected histories in §3. Intersect the old guides with both predicates, then trim. Use §1 on marked roles, §2 on the near role, §3 on other cold labels. Tighten at b and apply §4 in the opening sum. Every fee and every covering inequality must use these same choices.
+**Order of evaluation.** Choose the witness plan in §5 and projected histories in §3. Intersect the old guides with both predicates, then trim. Use §1 on marked roles, §2 on the near role, §3 on other cold labels. Tighten at b and apply §4 in the opening sum. Carry the named B count from §6 into the first rolling step. Every fee and every covering inequality must use these same choices.
 
 ## 1. Marked resize
 
@@ -164,3 +164,25 @@ Use this local support in both membership and pricing.
 ```
 
 Here X is the single projected record at i. At fixed head use T=extend r. In the catalog and grid take the image of projected records once per label, filter by nonempty local support, then require outerOK on the product. Sum once per W outside that product. The rank factor uses schedule5. For direct service take none. Otherwise choose the least inner witness. The direct miss forces all ranked sends to fail, so the choices are unique on a successful physical draw. The original miss at j is still relaxed to a direct miss. The inserted carrier has no role in an original pass. A new choice of Menu depending on W would change the interface and is not part of the construction.
+
+## 6. Named B at the first transition
+
+Use the [second-word exclusion](ThreeGridSecond.md) only at aligned misses b=j.val+1. Keep the same Menu, including the same policy and BinBound supply, as before. In the [opening](../../src/Uniform2754ChainThreeOpening.lean) sum carry one more count alongside the census. For each initial lane assignment z at such a miss let l count the three named labels in B. Otherwise put l=0. In the fold start at zero and add one exactly for an assignment of B to a named label at an aligned miss. Leave options5, local fees and Colors.scale unchanged.
+
+With the [shape convention](../../src/Uniform2754HighLoadCarrierAccept.lean) the following is Lean-shaped notation for the count and first table.
+
+```lean
+def namedB (j : Fin 44) (g : Fin 3 ↪ Fin n) (z : Lanes (n+1)) : ℕ :=
+  if alignedStart j = j.val+1 then
+    (Finset.univ.filter fun a : Fin 3 => z (g a).succ = .b).card
+  else 0
+
+def firstPrice (l : ℕ) (B : Census → CarrierAccept.Shape → ℚ)
+    (p : Census) (σ : CarrierAccept.Shape) : ℚ :=
+  let w := CarrierAccept.unitOf σ
+  if l + w.early ≤ w.marks then B p σ else 0
+```
+
+For the terminal function of the fold, use the same rolled expression with `firstPrice l (W b)` in place of `W b` **only at b**. Equivalently precompute four continuations at the cut from the same suffix starting at b+4. A positive l still admits all shapes with enough late marks. This is a count test, so the upper can retain a late mark on a different label. It never asks the policy to predict the lane choice.
+
+**Cover argument.** Apply [restore](../../src/Uniform2754ChainRepairPhysicalBackward.lean) also to the tail to obtain honesty at b+4. For any named label counted by l, [advances](../../src/Uniform2754ChainRepairPhysicalPoolRule.lean) gives either a late operation or idle with next A, since b≤28. The second case contradicts §2 of Second on the assigned path. Distinct labels give distinct late marks, hence l≤marks−early. Impose this inequality on the first leg of the actual compatible witnesses before enlarging to abstract legs. The constraint is constant on each shape, so it survives stripping, grouping and the injection into bins. In the [supply argument](../../src/Uniform2754HighLoadCarrierSupply.lean) for this restricted first family, a rejected shape has an empty family and each accepted shape uses the original BinBound. All succeeding blocks use the original bound. Equivalently restrict the first sum of nonnegative contributions to the admitted shapes before applying the bound shape by shape. One cannot assume firstPrice satisfies the original unrestricted BinBound. No change to the physical path, rank law, assignment of roles or terminal table is needed.

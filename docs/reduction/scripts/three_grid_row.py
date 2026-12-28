@@ -37,7 +37,7 @@ def rates(w,F,b):
     return idle,max(0,key)
 
 
-def sample(st,w,F,t,f):
+def sample(st,w,F,t,f,q):
     lost = c(1<<t)+sum(2*c(w<<v)*c(1<<(t-v)) for v in range(F,f))
     blank = Q(max(0,(w<<t)//m-lost),(w-1)<<t)
     old = Q((1<<(t-f))//m,1<<(t-f))
@@ -51,16 +51,17 @@ def sample(st,w,F,t,f):
             for x,y in zip(z,v[1:]):
                 ways *= comb(x,y)
             key = (l,u-v[0],0,*(x-y for x,y in zip(z,v[1:])))
-            out[key] += p*Q(ways,comb(14,3))*blank**v[0]*old**(3-v[0])
+            out[key] += p*Q(ways,comb(q,3))*blank**v[0]*old**(3-v[0])
     return out
 
 
-def prefix(j,index):
+def prefix(j,index,row=10):
+    q = row+4
     w,F,t,b = 16<<index,7-index,j+1,4*(j//4+1)
     f = max(0,4*((t-13)//4))
     last = min(F+3,j)
     keep = 1-sum(Q(2*c(w<<v)*(m*c(w<<v)-(w<<v)),w<<v) for v in range(F,last+1))
-    n = 14 if f else 11
+    n = q if f else q-3
     if not f:
         marker = Q((w<<t)//m,w<<t)
         if F<=t<=F+3:
@@ -122,12 +123,12 @@ def prefix(j,index):
                     out[k,u-a+z[0],h+r,*z[1:],l+a+final-k-r] += y*x//S
         st = {g:Q(p,S) for g,p in out.items() if p}
         if d+4==f:
-            st = sample(st,w,F,t,f)
+            st = sample(st,w,F,t,f,q)
     result = Counter()
     idle,key = rates(w,F,b)
-    scale = P.rows.weight(10,index)*P.rows.unit_cap(index)*perm(14,3)*keep
+    scale = P.rows.weight(row,index)*P.rows.unit_cap(index)*perm(q,3)*keep
     for (l,u,h,*z),p in st.items():
-        assert l+u+h+sum(z)==12
+        assert l+u+h+sum(z)==q-2
         for a in range(u+1):
             weight = scale*p*Q(996,1000)**sum(z)*comb(u,a)*idle**(u-a)*key**a
             result[l,h,a] += weight
