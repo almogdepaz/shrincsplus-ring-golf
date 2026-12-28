@@ -134,17 +134,17 @@ def slot(H,b,d,n):
 
 
 @cache
-def marks(H,b,mask,n):
+def marks(H,b,mask,n,slotter=slot):
     if not mask:
         return ONE
     d = (mask&-mask).bit_length()-1
     out = Counter()
-    for key,p in slot(H,b,d,n).items():
-        add_product(out,{key:p},marks(H,b,mask^(1<<d),n+key[0]))
+    for key,p in slotter(H,b,d,n).items():
+        add_product(out,{key:p},marks(H,b,mask^(1<<d),n+key[0],slotter))
     return out
 
 
-def supply(H,b):
+def supply(H,b,slotter=slot):
     rows = defaultdict(Counter)
     name = "last" if b==32 else "second" if b==4 else "middle"
     for n in range(H+1):
@@ -153,7 +153,7 @@ def supply(H,b):
             for mask,rank in enumerate(ranks(name,k,a)):
                 for i,w in enumerate(rank):
                     if w:
-                        for (m,e,r),p in marks(H,b,mask,n).items():
+                        for (m,e,r),p in marks(H,b,mask,n,slotter).items():
                             rows[i][k,a,m,e,r] += w*p
     return rows
 

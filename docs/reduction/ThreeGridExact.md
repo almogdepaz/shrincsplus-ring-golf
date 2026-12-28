@@ -15,6 +15,8 @@ python3 -I -B docs/reduction/scripts/three_grid_pooled.py /tmp/three-grid-full.c
 
 The first two commands print H,b,K,A,B,C,D,numerator,denominator for every census of total at most H. The third covers all H from 5 through 15 and dates from 32 down through 4. It reads the wave caps from HEAD and the alphabet from the working tree, so use matching revisions. The final command applies the [pooled prefix upper](ThreeGridPooledPrices.md) and rounds outward. It prices the proposed changes to the book, which still require Lean work. The exact continuation alone does not establish a cap for the original prefix.
 
+The third command emits 432,432 lines including explicit zeros, without a header. With LF line endings its SHA-256 is `d5d001d8e5f18b42febfedd86c5e191d223a0142785e2ec504e0ae5d578bb167`.
+
 ## Policy and supply
 
 Take H=i+5, q=H, f=[waveAt](../../src/Uniform2754ChainThreeExternal.lean) i and g=H+1. For every choice of date, suffix demand, slot and assigned count the policy always returns none. The [stop wrapper](../../src/Uniform2754ChainRepairPhysicalStrategy.lean) still stops at quota zero. A row starts with n participants or already assigned labels and adds disjoint sets. Thus it spends at most H of its H+1 budget and never reaches the forced stop at budget zero. This gives a particularly simple enumeration of [schema](../../src/Uniform2754ChainRepairPhysicalSchema.lean).
