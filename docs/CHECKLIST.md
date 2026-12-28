@@ -163,6 +163,21 @@ Since the table below (dated 25 December), the math worker put on paper, unrefer
 * **T2:** a combined receipt at K = 5713 that passes both K-ledger tests (pool 20,663 ≤ 21,150, high 1,090 ≤ 1,150) even with the old F and E allowances. It is conditional arithmetic over the paper bounds, the per-cell proofs, F's repaired rate being installed and a combined Lean build; the window test is separate.
 * **T3:** item 12 (the Product comparison) complete on paper: guard and `QuietSurvivorLink`, quota and late pairs, the scalar root, the root, and the detailed steps. It needs the full radius tables (cells (7,16)–(11,32) are being regenerated) and the corrected `Pinned4P` clause (landed).
 
+### 28 December: where the math stands, item by item
+
+Paper math is written for every item below except where the last column says otherwise. "Checked" means a second, independent reading or replay agreed.
+
+| Item | Paper | Checked | Lean | Still open |
+|---|---|---|---|---|
+| Interior (Y + C + G) | [InteriorFold](reduction/Uniform2754WorkerThreeInteriorFold.md): conditional joint bound 2,135.45 μG against 2,500 (364.55 spare) | no | not started | the coverage, sieve, matching and guard assumptions: the largest open paper item |
+| Three-grid (`three`) | all 11 rows fit over 297 cells; row 10 has 18.5e9 ticks spare | four conditional pieces checked on paper; pilot cell (row 10, j 27) replayed independently from the notes alone, +0.0096% on the conservative side | 9 of 23 [plan](reduction/ThreeGridLeanPlan.md) rows on main (FirstUse, ReleaseSites, TargetAverage, Witness cover + silent, ReturnFactor, Quotient, ShortPrefix, CarrierSplit, ReleaseTrace) | the independent check of the Slots vectors and the re-booking transfers is running |
+| Warm (`retained`) | complete through the pooled fees ([WarmFee](reduction/WarmFee2752.md)) | no | chain on main through WarmFee, WarmRegion and WarmRegistry | measured: q28 to q23 pass, peak 5.52 GB against 8; menus project to about 2,413 CPU s of the 7,200 allocated ([WarmPieces](reduction/WarmPieces2752.md)) |
+| Late | direct bill 723,140,559 ticks, 469,194 spare | replay of all 1,221 opening terms | stack held for the final kernel checks | source 4.57 MB, forecast 2.53 thread-h before splits and setup |
+| D1 area | block lemma at D = 8, +9.246 μG ([AreaBlocks](reduction/AreaBlocks2752.md)) | yes: lemma and forecast PASS | block route proved (`areaBlockGenerated`) | kernel cost: 2.5 to 3 thread-h at D = 8 against about 1 allowed; mixed block sizes being priced |
+| Keygen scan moment | proved sample bound, 18.8 blocks spare ([KeygenScanMoment](reduction/KeygenScanMoment.md)) | no | scan-loop parts landing | the proof of the moment in Lean |
+| Player path | paper argument ([PlayerPath](reduction/Uniform2754WorkerThreePlayerPath.md)) | no | no | an independent reading |
+| Signer redesign | [FSOwnerRedesign](reduction/FSOwnerRedesign2752.md) | no | log run, sites, keys, append, history on main | the construction of the four rows (`RowsCover`) has no proof even for the installed signer; the composition "frame = Plan.frame" is open |
+
 ### 27 December: what moved
 
 - Verifier limits proved outright ([VerifierLayerRun.lean](../src/VerifierLayerRun.lean), [VerifierLimits2752.lean](../src/VerifierLimits2752.lean)): `Layers` for all four layers, from a reader's step-by-step plan with every segment, frame and budget seam already on `main`; the writer changed no statement. Certificate fields admission, verificationCycles, verificationCycleLimit and verificationCompressionLimit are now proved; termination is proved for verify and reduced for keygen and sign.
