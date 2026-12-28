@@ -2418,6 +2418,7 @@ globs = [
   "HT3RouteMarksState",
   "HT3RouteMarksTip",
   "HashCallPositive",
+  "HashSwap",
   "High",
   "HighBands",
   "HighBandsKeyed",
