@@ -2257,6 +2257,7 @@ globs = [
   "HT3LazyOutputSpace",
   "HT3LazyRight64Keep",
   "HT3LazyRightCallerClean",
+  "HT3LazyRightFound",
   "HT3LazyRightHit",
   "HT3LazyRightList",
   "HT3LazyRightModulus",
