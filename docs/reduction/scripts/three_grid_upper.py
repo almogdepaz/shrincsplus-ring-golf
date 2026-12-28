@@ -37,16 +37,73 @@ def geometry():
                         assert (z+(y<<g)-(delta<<r))%MOD >= 1<<r
 
 
+SCALE = 1<<210
+
+
+def untouched(t,w):
+    # Uniform bound for an owner that started off-axis and has no records.
+    return Q(((w<<t)+2048)//MOD,(w-1)<<t)
+
+
 @cache
-def prefixes(w,f):
-    if not f:
-        return [Q(math.comb(4,i)*(w-1)**(4-i),w**4) for i in range(5)]
-    v,lost = P.first(4,w)
-    assert not lost
-    for block in range(1,f//4):
-        v,lost = P.advance(4,v,block,w)
-        assert not lost
-    return [Q(x,P.SCALE) for x in v]
+def ratio(block,w):
+    return max((untouched(t,w)/P.fresh(t,w)
+                for t in range(max(0,4*block-1),4*block+5) if P.fresh(t,w)),default=Q(0))
+
+
+@cache
+def move(block,w,l,a):
+    # Remove the blank choice for the a activated labels. In each word
+    # take the rank mean first, then round these nonnegative weights up.
+    co,den,r = P.kernel(block,w)
+    values = [0]*(l+a+1)
+    for (c,d,x,y),mult in co.items():
+        poly = [mult]
+        for u,v in [(x,y)]*l+[(c-den,d)]*a:
+            poly = P.mul(poly+[0],u,v)
+        for i,m in enumerate(poly):
+            values[i] += m
+    assert min(values)>=0
+    return tuple(math.ceil(Q(v*SCALE,r*den**(l+a))) for v in values)
+
+
+@cache
+def initial(n,w):
+    return {(l,n-l,0):math.ceil(Q(math.comb(n,l)*(w-1)**(n-l)*SCALE,w**n))
+            for l in range(n+1)}
+
+
+def entries(n,w,block):
+    # State = live, untouched, recently exited. All remaining labels are
+    # eligible to return. Recent exits cannot serve in the next word.
+    for (l,u,z),p in states(n,w,block).items():
+        for i in range(u+1):
+            base = p*math.comb(u,i)*ratio(block,w)**i
+            for j in range(n-l-u-z+1):
+                yield l,u-i,i+j,base*math.comb(n-l-u-z,j)
+
+
+@cache
+def states(n,w,block):
+    if block==0:
+        return initial(n,w)
+    weights = Counter()
+    for l,u,a,p in entries(n,w,block-1):
+        weights[l,u,a] += p
+    out = Counter()
+    for (l,u,a),p in weights.items():
+        for surv,x in enumerate(move(block-1,w,l,a)):
+            if x and p:
+                out[surv,u,l+a-surv] += math.ceil(p*x/SCALE)
+    return out
+
+
+@cache
+def incoming(w,f):
+    mass = Counter()
+    for l,u,a,p in entries(4,w,f//4-1):
+        mass[l,a] += p/(SCALE*math.comb(4,l)*math.comb(4-l,a))
+    return mass
 
 
 def marker(w,h):
@@ -103,26 +160,38 @@ def columns(w,f,h):
 
 
 @cache
+def last(w,f,t,early):
+    hs = (0,t+1-int(early),t+1,t+1)
+    cols,dens = zip(*(columns(w,f,h) for h in hs))
+    blank = [int(gates(w,f,h)[0,0,0]*d) if h else 0 for d,h in zip(dens,hs)]
+    words = B.words(wordname(f-4))
+    counts = list(words.values())
+    prior = incoming(w,f)
+    den = math.lcm(*(x.denominator for x in prior.values()))
+    # Variables are live inputs and newly active inputs. The remaining term
+    # of each factor is the blank inactive record with its marker bound.
+    mul = [int(prior[l,a]*den) for l in range(5) for a in range(5)]
+    total = 0
+    for j,cc in enumerate(zip(*cols)):
+        poly = [0]*25
+        poly[0] = 1
+        for size,((c,d),b) in enumerate(zip(cc,blank)):
+            for l in range(size+1,-1,-1):
+                for a in range(size+1-l,-1,-1):
+                    m = 5*l+a
+                    poly[m] = (poly[m]*b+(poly[m-1]*(c-b) if a else 0)
+                               +(poly[m-5]*d if l else 0))
+        mask,i = divmod(j,len(words))
+        total += B.sign(mask)*counts[i]*sum(a*b for a,b in zip(poly,mul))
+    assert total>0
+    return Q(total,math.prod(dens)*den*sum(counts))
+
+
 def start(w,f,t,s):
     times = [t+int(s!=0),t+1,t+shapes.near(s)]
     if not f:
         return math.prod(marker(w,h) for h in times)/w
-    # Incoming masks of a given size are exchangeable in the record envelope.
-    prior = prefixes(w,f-4)
-    den = math.lcm(*(x.denominator*math.comb(4,i) for i,x in enumerate(prior)))
-    scale = [int(x*den/math.comb(4,i)) for i,x in enumerate(prior)]
-    cols,dens = zip(*(columns(w,f,h) for h in [0,*times]))
-    words = B.words(wordname(f-4))
-    counts = list(words.values())
-    total = 0
-    for j,cc in enumerate(zip(*cols)):
-        poly = [1]
-        for c,d in cc:
-            poly = P.mul(poly+[0],c,d)
-        mask,i = divmod(j,len(words))
-        total += B.sign(mask)*counts[i]*sum(a*b for a,b in zip(poly,scale))
-    assert total>0
-    return Q(total,math.prod(dens)*den*sum(words.values()))
+    return last(w,f,t,s!=2)
 
 
 def wordname(t):
@@ -177,7 +246,11 @@ def tails(j,g,e):
                                 break
                             tests.append(0 if visit else st)
                     else:
-                        out[st.bit_count()] += mult*prev*rank(b-4,tuple(tests))/(1<<lag)
+                        ordinary = lag+1 if exit0 else max(0,(a^y).bit_length()-1)
+                        inserted = max(0,(c^y).bit_length()-1)
+                        cuts = tuple(sorted((h for live,h in ((1,ordinary),(2,inserted))
+                                             if not st&live)))
+                        out[cuts] += mult*prev*rank(b-4,tuple(tests))/(1<<lag)
     return out
 
 
@@ -216,10 +289,11 @@ def coefficients(j,k):
             if not shapes.eligible_s(4,j,s,k,p):
                 continue
             cost = scale*shapes.cost_s(4,j,s,k,p)
-            for K,m in tails(j,g,e).items():
+            for cuts,m in tails(j,g,e).items():
+                K = 2-len(cuts)
                 vals = [lanes(far,lag),lanes(1,lag)]
                 vals.append([Q(1,2)]+[Q(1<<max(g-lag,0),2 if lag>g else 1)]*4)
-                vals += [[1]*5]*(2-K)
+                vals += [[1]+[Q(1,1<<h)]*4 for h in cuts]
                 for state,x in fold(vals).items():
                     out[(K,*state)] += cost*m*x*math.prod(math.factorial(c) for c in state)
     return out
