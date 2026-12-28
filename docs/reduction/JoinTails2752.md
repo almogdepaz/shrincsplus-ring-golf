@@ -235,3 +235,26 @@ For a tree chosen using its own replies, a visit-conditioned estimate
 requires a separate argument. In particular the prefix here is a
 projection of the original table, never the transcript of a successful
 or failed previous visit.
+
+## Lean plan
+
+1. Use `Query` and `query_word` to read the headers above. Enumerate the
+   two producer classes by a finite subtype. Combine the outside-table
+   restriction of [Pool.split](../../src/Uniform2752AnswerBits.lean) with
+   a new ordered word2/low equivalence. Prove the value identity using
+   `LeafAnswer.node_nat`, `PathMerge.parent_value` and `Clash.limb`.
+2. Define the completed packet streams recursively on the heap. Prove
+   the cursor-prefix, pointer-reuse and first-twin implications above.
+   These are new deterministic lemmas. `Trees.layout` and `valid_ht`
+   give shape and capacity facts only. Fill `JoinClash.split` with the
+   ordered split and `seen` with the padded packet streams.
+3. Replace the root by 28 restrictions of the same split and selector.
+   Prove pair coverage and the cardinality bounds, then apply
+   `NetworkClash.network_collision`. This supplies the probability
+   proof for the union, including full sites and the recovery pass.
+4. For HT0–2 instantiate `JoinTails.Reads.cover` with `Trees.sites`.
+   Supply `other` and `other_le` from step 3 and prove its `covers`
+   argument by the recovery induction and root rectangle count. The
+   constructor supplies the draws and remainder. Apply `Cover.loss_le`
+   for the resulting bound. HT3 uses step 3 separately and has its own
+   match law in `Uniform2752TopScan`.
