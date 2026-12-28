@@ -2437,6 +2437,7 @@ globs = [
   "HT3LiveSeekHeader",
   "HT3LiveSeekNonce",
   "HT3LiveSeekTriple",
+  "HT3LiveSlotSeekSpan",
   "HT3LiveTableFinish",
   "HT3LiveTableStart",
   "HT3LiveTipLeft",
