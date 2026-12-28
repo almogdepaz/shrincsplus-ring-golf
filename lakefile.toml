@@ -2290,6 +2290,7 @@ globs = [
   "HT3LazyFirstPreserves",
   "HT3LazyFirstSlot",
   "HT3LazyFoundLeftSlot",
+  "HT3LazyFoundRightSlot",
   "HT3LazyHitBlocks",
   "HT3LazyHitRun",
   "HT3LazyJoin130CallerClean",
