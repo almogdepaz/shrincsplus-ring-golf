@@ -2452,6 +2452,7 @@ globs = [
   "HT3LiveRightExitPairMemory",
   "HT3LiveRightExitSiblingAddress",
   "HT3LiveRightExitSiblingRead",
+  "HT3LiveRightExitStepRead",
   "HT3LiveRightLeftLabelRead",
   "HT3LiveRightPairMemory",
   "HT3LiveRightReturnParent",
