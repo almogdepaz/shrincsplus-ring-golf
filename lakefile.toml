@@ -3467,6 +3467,7 @@ globs = [
   "SignLogImage2752",
   "SignLogKeys2752",
   "SignLogRun2752",
+  "SignLogScan2752",
   "SignLogSites2752",
   "SignLogTransport2752",
   "SignLookupTable",
