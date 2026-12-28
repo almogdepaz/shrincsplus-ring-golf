@@ -3277,6 +3277,7 @@ globs = [
   "SignOwnerFirstTable",
   "SignOwnerFrameLoads",
   "SignOwnerFrameRows",
+  "SignOwnerFreshChildren",
   "SignOwnerFreshDispatchKeep",
   "SignOwnerFreshLength",
   "SignOwnerFunded",
