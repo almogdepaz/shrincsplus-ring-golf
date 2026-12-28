@@ -152,3 +152,69 @@ The maximum original part count per cash equality is 5,519,360.
 
 This leaves a concrete gate risk even after convolution. No measured
 pass of any whole-project gate follows from the identities.
+
+## 4. A smaller set of repeated calculations
+
+There are two further exact savings. The first reduces the number of
+thermal vectors to compute. The second removes repeated j,b loops from
+the hot contribution. Neither changes the fee convolution.
+
+### Thermal keys
+
+In the branch k+b ≤ cap and k+b+p ≤ q write
+
+    N = s+p,   h = j+b,   x = k−j−s,   L = q−N−h−x.
+
+Then k+b+p = N+h+x. For 0 ≤ l ≤ L,
+ThermalAccess.warmVector is exactly
+
+    combine (L−l) (x+l) (h−c) (code c).
+
+The subtraction h−c is truncated at zero. LoopCash.warmRead extracts
+digit y and multiplies by 2048^(min(c,h)+N). Beyond L it vanishes.
+The original rise ends at q−k−b = L+p, but riseAt adds only zero
+after L because the signal is then at most its initial value. Hence
+one can stop at L with identical rise and anchor, even at L=0 or if
+the initial value vanishes. No rounding is moved across a sum.
+
+The entire key domain is 0 ≤ N ≤ q and h+x ≤ min(cap,q−N).
+Necessity follows from h+x=k+b−s. Conversely take s=j=0, k=x,
+b=h and p=N. Thus for each c the 350,391,360 envelope uses in §3
+take only 118,220 distinct (q,N,h,x,y) positions, or 826,919 with
+l included. Similarly hotVector and its scale depend only on q,N,c,
+so there are only 4,131 (q,N,y) positions per c. Generate the rows
+one load at a time. The contractions against the different panels
+still cost work.
+
+### Sum the two hot coefficient arrays before using the fee
+
+For fixed q,k,j,v,n,c sum over 0 ≤ b ≤ min(25,q−k) with the indicated
+key n. Define T_j by summing U times the late Panel.bill sum of §2
+only for k+b > cap. Define R_j(p) by summing U times
+payout(q−k−b,3,p) times the pooled rightBill only for k+b+p ≤ q.
+Both arrays are independent of m and s. With other indices fixed put
+
+    Y_j = carriedRead(q,cap,income,Z₁,m,k,j) payout(q−k,3,p) T_j
+            + leftBill(q,discarded,m,k,j) R_j(p).
+
+The coefficient of H_c for this key and s is exactly
+Σ_{j≤k−s} (k−j)↓s Y_j. Compute all s by convolution. In
+
+    (Σ_j (k−j)! Y_j X^j) (Σ_{i=0}^k (k! / i!) X^i)
+
+the coefficient of degree k−s is k! times that sum. Indeed
+i = k−s−j, and each division is exact. Use the packing bound from
+§1 with k+1 terms. To handle all seven c in one product put Y_{j,c}
+at exponent 7j+c and the second factor at exponents 7i. Extract at
+7(k−s)+c and divide by k!. No other channel reaches that exponent.
+
+Across loads 12–28 this takes 507,600 late and 3,727,152 debt visits
+to b, counting a visit for the vector of seven channels. The key n
+is assigned directly from v and j+b. With all 30 keys allocated,
+there are 1,858,950 seven-channel products for the factorial transform
+over (q,m,k,p,v,n). These replace the hot part of the 583,561,680
+visits of §3. Retain the separate below-cap calculation. Test both
+the single-channel and seven-channel variants since the latter uses
+longer integers. The script compares the coefficient identity for
+all k through 28, checks every thermal key domain, and tests the
+rise tail on synthetic values.

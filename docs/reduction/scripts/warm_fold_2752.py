@@ -117,6 +117,71 @@ def check_rows():
     print("synthetic row guard cases", len(seen))
 
 
+def check_shift():
+    from math import factorial
+    rng = Random(2752)
+    for k in range(29):
+        labels = 7
+        data = [[rng.getrandbits(128) for _ in range(labels)] for j in range(k+1)]
+        fac = factorial(k)
+        a = [factorial(k-j)*x for j, row in enumerate(data) for x in row]
+        b = [fac//factorial(i) if t == 0 else 0 for i in range(k+1) for t in range(labels)]
+        bits = max(1, ((k+1)*max(a)*fac).bit_length())
+        product = pack(a, bits)*pack(b, bits)
+        for s in range(k+1):
+            for t in range(labels):
+                expected = sum(perm(k-j, s)*data[j][t] for j in range(k-s+1))
+                index = (k-s)*labels+t
+                assert product >> (index*bits) & ((1 << bits)-1) == fac*expected
+    print("falling factorial transforms", 29)
+
+
+def check_envelope():
+    # Compare the original six indices with the reduced keys, including
+    # the tail where riseAt receives zeros. Use distinct synthetic signals.
+    rng = Random(2752)
+    for q in range(12, 29):
+        cap = 7 + (q >= 17) + (q >= 24)
+        seen = set()
+        for k in range(cap+1):
+            for j in range(k+1):
+                for b in range(cap-k+1):
+                    for s in range(k-j+1):
+                        for p in range(q-k-b+1):
+                            n, h, x = s+p, j+b, k-j-s
+                            seen.add((n, h, x))
+                            assert q-k-b-p == q-n-h-x
+                            assert x+h <= cap
+        assert seen == {(n, h, x) for n in range(q+1) for h in range(cap+1)
+                        for x in range(cap+1) if x+h <= min(q-n, cap)}
+        for n, h, x in seen:
+            signal = [rng.getrandbits(128) for _ in range(q-n-h-x+1)]
+            def slope(values):
+                return max([0] + [(a-values[0])//((1 << i)-1)+1
+                                  for i, a in enumerate(values) if i and a > values[0]])
+            assert slope(signal) == slope(signal+[0]*n)
+    print("thermal key domains", 17)
+
+
+def reduced(q):
+    cap = 7 + (q >= 17) + (q >= 24)
+    out = Counter()
+    for k in range(q+1):
+        hi = min(25, q-k)
+        for j in range(k+1):
+            out["late"] += 16 * max(0, hi-max(0, cap-k+1)+1)
+            for p in range(q-k+1):
+                out["debt"] += 16 * (min(hi, q-k-p)+1)
+        out["transforms"] += 15 * 30 * (q-k+1)
+    for n in range(q+1):
+        out["hot_y"] += n+1
+        for h in range(min(q-n, cap)+1):
+            for x in range(min(cap, q-n)-h+1):
+                out["warm_y"] += n+1
+                out["warm_l_y"] += (n+1)*(q-n-h-x+1)
+    return out
+
+
 def work(q):
     cap = 7 + (q >= 17) + (q >= 24)
     out = Counter()
@@ -151,12 +216,17 @@ if __name__ == "__main__":
         raise RuntimeError("Enable assertions")
     check()
     check_rows()
+    check_shift()
+    check_envelope()
     total = Counter()
+    reduced_total = Counter()
     peak = (0, 0, 0)
     for load in range(12, 29):
         counts, current = work(load)
         total.update(counts)
+        reduced_total.update(reduced(load))
         peak = max(peak, current)
     print("loads 12 to 28", dict(total))
+    print("factored", dict(reduced_total))
     print("peak raw per mask, q, k", peak)
     print("load 28", dict(work(28)[0]))
