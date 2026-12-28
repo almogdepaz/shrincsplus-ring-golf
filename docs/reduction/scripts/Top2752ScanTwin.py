@@ -11,6 +11,28 @@ Encodings (Alias29TreePackets, Alias29TreeHash): a query is one block of eight l
 64-bit words: word 0 is packHdr0 (tag 0, kind, layer 3, idx1, idx2, step, hi mask), word 1 is 0,
 then the low 128 bits of each node. merkleNodeOf keeps the low 120 bits of the answer and adds
 (bits 128..191 mod 131) * 2^120.
+
+The recovery pass (src/Top2752Recovery.lean: flatten, tipsB, moreB, useB, pairsB, loneB,
+batchNode, batchDown, rootPick, recover, fullPass) is mirrored too. SHA-256 keys never reach it
+(about 2^-89), so `--image DIR --runner RV --weak B...` runs the image itself (code.bin and
+data.bin from generators/keygen_image_2752.py --out DIR) under a test oracle that keeps only the
+low B bits of the first 24 answer bytes of tip and join queries (not the final root call), and
+compares fullPass under the same oracle: every scan query and answer, then the final pair.
+RV is tools/rv-run.cpp built with this test-only change, inserted just before `if (logging)`
+in the HASH branch, plus a `--weak B` option that sets weakBits (default -1, off):
+
+      if (weakBits >= 0 && n == 64) {
+        Word w0 = le(&mem[src], 8);
+        unsigned b1 = (w0 >> 8) & 255, idx2 = (w0 >> 28) & 31;
+        if ((b1 == 0x31 || b1 == 0x32) && idx2 != 8)
+          for (int i = 0; i < 24; i++) {
+            int lo = 8 * i;
+            if (lo >= weakBits) answer[i] = 0;
+            else if (lo + 8 > weakBits) answer[i] &= Byte((1u << (weakBits - lo)) - 1);
+          }
+      }
+
+With B = 300 the log equals the stock runner's byte for byte.
 """
 from __future__ import annotations
 
@@ -162,11 +184,117 @@ def firstPass(T, ask):
                  shape_cap(ROOT[0]) + shape_cap(ROOT[1]), Half(init(ROOT[0]), init(ROOT[1]), 0, []))
     return decide1(h)
 
+
+# --- The recovery pass (src/Top2752Recovery.lean) -------------------------------------------
+class NodeB:
+    def __init__(self, es, s, q, done, use): self.es, self.s, self.q, self.done, self.use = es, s, q, done, use
+
+def emptyNode(): return NodeB([], 0, [], 0, [])
+
+def flatten(S, st, H):
+    if S[0] == 'tip' and isinstance(st, Tip):
+        H[S[1]] = NodeB(st.es, 0, [], 0, [])
+    elif S[0] == 'join' and isinstance(st, Join):
+        H[S[1]] = NodeB(st.es, st.s, st.q, 0, [])
+        flatten(S[2], st.l, H)
+        flatten(S[3], st.r, H)
+    return H
+
+def atE(es, i): return es[i][0] if i < len(es) else 0
+
+class Recovery(Machine):
+    def askB(self, j, le, re, p):
+        a = self.ask(joinQuery(j, atE(le, p[0]), atE(re, p[1])))
+        return (merkleNodeOf(a), p[0], p[1])
+
+    def tipsB(self, j, m, es):
+        for _ in range(m):
+            es = es + [self.tipP(j, len(es))]
+        return es
+
+    def moreB(self, j, n, le, re, X, Y, fuel, es, s, q):
+        while True:
+            if fuel == 0: return es
+            if n <= len(es): return es
+            if q:
+                es = es + [self.askB(j, le, re, q[0])]
+                q = q[1:]
+            elif s < len(X) + len(Y):
+                q = newP(j, X, Y, s)
+                s += 1
+            else:
+                return es
+            fuel -= 1
+
+    def useB(self, j, le, re, F, ps, es, out):
+        for p in ps:
+            i = next((i for i, e in enumerate(F) if e[1] == p[0] and e[2] == p[1]), None)
+            if i is not None:
+                out = out + [i]
+            else:
+                e = self.askB(j, le, re, p)
+                out = out + [len(es)]
+                es = es + [e]
+        return es, out
+
+    def batchNode(self, j, H):
+        h = H.get(j) or emptyNode()
+        if 412 <= j:
+            es = self.tipsB(j, max(0, 5 - len(h.es)), h.es)
+            H[j] = NodeB(es, h.s, h.q, len(es), loneB(es, list(range(len(es)))))
+            return H
+        L, R = H.get(2 * j) or emptyNode(), H.get(2 * j + 1) or emptyNode()
+        F = self.moreB(j, capAt(j), L.es, R.es, L.es[:L.done], R.es[:R.done],
+                       capAt(j) + L.done + R.done, h.es, h.s, h.q)
+        es, out = self.useB(j, L.es, R.es, F, pairsB(j, L.es, R.es, L.use, R.use, capAt(j)), F, [])
+        H[j] = NodeB(es, h.s, h.q, len(F), loneB(es, out))
+        return H
+
+def pairsB(j, le, re, L, R, take=None):
+    """pairsB, then List.take take (taken lazily)."""
+    out = []
+    for x in L:
+        for y in R:
+            if take is not None and len(out) >= take: return out
+            if agree(j, atE(le, x), atE(re, y)): out.append((x, y))
+    return out
+
+def loneB(es, out):
+    vs = [e[0] for e in es]
+    return [i for i in out if vs.count(atE(es, i)) == 1]
+
+def rootPick(H):
+    a, b = H.get(2) or emptyNode(), H.get(3) or emptyNode()
+    ps = pairsB(1, a.es, b.es, a.use, b.use, 1)
+    return (atE(a.es, ps[0][0]), atE(b.es, ps[0][1])) if ps else None
+
+def recover(T, ask, x):
+    H = flatten(ROOT[1], x.r, flatten(ROOT[0], x.l, {}))
+    m = Recovery(T, ask)
+    for j in range(823, 1, -1):
+        H = m.batchNode(j, H)
+    return rootPick(H)
+
+def fullPass(T, ask):
+    o = firstPass(T, ask)
+    if o[0] == 'picked': return ('picked', (o[1], o[2]))
+    return ('recovered', recover(T, ask, o[1]))
+
 # --- Comparison ----------------------------------------------------------------------------
+def weaken(q, a, bits):
+    """The test oracle of rv-run-weak: on tip and join queries (not the final root call), keep
+    only the low `bits` bits of the answer's first 24 bytes."""
+    if bits is None: return a
+    w0 = int.from_bytes(q[:8], 'little')
+    if ((w0 >> 8) & 255) in (0x31, 0x32) and ((w0 >> 28) & 31) != 8:
+        x = int.from_bytes(a[:24], 'little') % 2**bits
+        a = x.to_bytes(24, 'little') + a[24:]
+    return a
+
 class Log:
-    def __init__(self): self.calls = []
+    def __init__(self, bits=None): self.calls, self.bits = [], bits
     def __call__(self, q):
-        a = sha256(q).digest()
+        a = weaken(q, sha256(q).digest(), self.bits)
         self.calls.append((q, a))
         return a
 
@@ -207,10 +335,48 @@ def compare(sk):
             'tool_scan_calls': len(scan_calls), 'same_calls': same, 'first_diff': first_diff,
             'pair_matches': pair_ok}
 
+def compare_image(sk, bits, runner, img):
+    """Run the image under the weakened oracle and compare it with fullPass."""
+    import json, subprocess, tempfile
+    with tempfile.TemporaryDirectory() as d:
+        log = Path(d) / 'hashes'
+        res = json.loads(subprocess.check_output(
+            [runner, 'keygen', str(Path(img) / 'code.bin'), str(Path(img) / 'data.bin'),
+             '--secret', sk.hex(), '--hash-log', str(log)] + ([] if bits is None else ['--weak', str(bits)])))
+        lines = [ln.split() for ln in log.read_text().splitlines()]
+    calls = [(bytes.fromhex(x[4]), bytes.fromhex(x[5])) for x in lines]
+    tail = 3 if res['reason'] == 'success' else 0
+    image_scan = calls[380723:len(calls) - tail]
+    T = list(K.endpoints(K.Oracle(), sk))
+    twin = Log(bits)
+    kind, pair = fullPass(T, twin)
+    first_diff = next((i for i, (a, b) in enumerate(zip(twin.calls, image_scan)) if a != b),
+                      None if len(twin.calls) == len(image_scan) else min(len(twin.calls), len(image_scan)))
+    final = calls[len(calls) - 3][0] if tail else None
+    want = pair if pair is not None else (0, 0)
+    q = (want[0] & K.MASK).to_bytes(16, 'little') + (want[1] & K.MASK).to_bytes(16, 'little')
+    return {'image': res['reason'], 'twin': kind, 'recovered_pair': pair is not None,
+            'twin_calls': len(twin.calls), 'image_scan_calls': len(image_scan),
+            'same_calls': twin.calls == image_scan, 'first_diff': first_diff,
+            'final_pair_matches': None if final is None else final[16:48] == q}
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--keys', type=int, default=20)
+    ap.add_argument('--image', help='directory with code.bin and data.bin (generators/keygen_image_2752.py --out)')
+    ap.add_argument('--runner', help='rv-run built with the --weak test oracle')
+    ap.add_argument('--weak', type=int, nargs='*', default=[], help='answer bits for the image comparison')
     a = ap.parse_args()
+    if a.image:
+        bad = 0
+        for bits in a.weak or [None]:
+            for k in range(a.keys):
+                sk = random.Random(1000 + k).randbytes(32)
+                r = compare_image(sk, bits, a.runner, a.image)
+                bad += not (r['same_calls'] and r['final_pair_matches'] in (True, None))
+                print('weak', bits, 'key', k, r, flush=True)
+        print('all match' if bad == 0 else f'{bad} runs differ')
+        return
     keys = [('test', K.TEST_KEY)] + [(k, random.Random(1000 + k).randbytes(32)) for k in range(a.keys)]
     bad = 0
     for name, sk in keys:
