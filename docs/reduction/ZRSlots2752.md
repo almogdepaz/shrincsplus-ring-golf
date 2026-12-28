@@ -1,6 +1,6 @@
 # `ZR`, the slot weights and the acceptance of the 2,752 strict sheet
 
-**Status: written on 28 Dec 2026 against `main` at `2597655749`. It covers three inputs that
+**Status: written on 28 Dec 2026 against `main` at `2597655749`, corrected at `08b8773309`: sections 2 and 3 now point to `Uniform2752DigestStep`. It covers three inputs that
 `Uniform2752.ChildRepair.strict2752` ([Uniform2752StrictSheet.lean](../../src/Uniform2752StrictSheet.lean)) takes
 from 2,753/2,754 modules: `zr := Alt131.ZR`, `wt := Uniform2754.Signing.wt`, `z1 z3 := Alt131.Z1 Z3`, and
 `acc := acc2752`. It says what each asks of the 2,752 image and where the Lean is. Nothing new is
@@ -17,7 +17,7 @@ call, `rate BUDGET_SIGN = 2^(16/BUDGET_SIGN)`:
 It depends only on `BUDGET_SIGN = 3744996`, which the 2,752 candidate keeps
 ([Uniform2752PriceTables.lean](../../src/Uniform2752PriceTables.lean) `budgetSign`). It asks nothing of the image.
 
-## 2. Slot weights `wt`, `Z1`, `Z3`: proved for the Alias29 digest
+## 2. Slot weights `wt`, `Z1`, `Z3`: proved for the Alias29 and 2,752 digests
 
 `wt i = npos i * numer i / (29 * Z)` ([Uniform2754Signing.lean](../../src/Uniform2754Signing.lean):43) is the share of
 accepted digests whose owner has width class `i` (16, 32, 64). Here:
@@ -39,38 +39,32 @@ leaf counts and deep/shallow split, and the same per-position multiplicity. The 
 tips of which 960 deep, and 412 of which 312 deep
 ([CandidateWire2752.md](CandidateWire2752.md):61,
 [SearchWindow2752.md](SearchWindow2752.md):93-94). The weights are independent of K: K enters only
-`acceptance` (section 3). So `wt` carries over unchanged **if** the 2,752 digest decoder is the Alias29
-one. This page did not check the decoder in the 2,752 signer image.
+`acceptance` (section 3).
 
-**Where the Lean would come from:** an instance of `width_law` for the 2,752 digest. If the 2,752 image
-uses `Alias29.U2754.Digest` as it is, the existing theorem applies once the image's decode is shown to
-be that `pick`. If the layout changes, rerun `width_mass` (a `decide +kernel` over the 3 classes) on the
-new `rawMass`.
+**Where the Lean comes from:** `Uniform2752.DigestStep.width_law` is the instance for the 2,752 digest
+(`Uniform2752.Digest`, same `Place` and `rawMass`), and it is proved. What is left is the image side:
+the signer's decode must be `Uniform2752.Digest.pick`.
 
-## 3. `acceptance` at K = 5713: restated in the sheet, open in the census
+## 3. `acceptance` at K = 5713: proved
 
-The sheet uses `acc2752 = 2^RAW * base * 255^12 * (Q2 * 5713) / 2^256`, the 2,754 formula
-(`Signing.acceptance`, with 4379) at K = 5713. On `main`, the probability law
-`Uniform2754.Calls.Digest.law` ([Uniform2754CallsDraw.lean](../../src/Uniform2754CallsDraw.lean):84,
-`pr (selected mark P) = Signing.acceptance * mass P / denom`) is proved for 4379 only. The K-dependence
-is in the mark range and `copies` of `Uniform2754DrawLayout` (`Signing.owner_fees`:
-`4379 = 29 * 151 ∧ 4379 * 98791 ≤ 432609216`).
+The sheet uses `acc2752 = 2^RAW * base * 255^12 * (Q2 * 5713) / 2^256`. **This is proved: it equals
+the 2,752 digest's acceptance, `Uniform2752.DigestStep.acc_eq`.** (An earlier version of this page said
+the law was open at K = 5713. That was wrong: the 2,752 draw was already on `main`.)
 
-**What it asks:** a 2,752 `law` with 5713. 5713 = 29 * 197, so `denom = 29 * Z` still divides evenly.
-The 2,754 mark range 98791 does not fit at K = 5713 (`5713 * 98791 = 564,392,983 > 432,609,216`). The
-candidate's range is T = 75723, with `K * T = 432,605,499 ≤ 432,609,216`
-([Uniform2752FinalPPoint2752.lean](../../src/Uniform2752FinalPPoint2752.lean):7,
-[CandidateWire2752.md](CandidateWire2752.md):5). `acc2752` keeps Alt131's `Q2` and `RAW`. Whether those
-match the 2,752 layout with T = 75723 is not checked here; that check belongs to the restated `law`.
-
-**Where the Lean would come from:** a 2,752 copy of `Uniform2754DrawLayout` and
-`Uniform2754CallsDraw.law` with the 2,752 mark range, giving `acceptance = acc2752`. Then `width_law`
-follows unchanged from `width_mass`.
+* [Uniform2752DigestLayout.lean](../../src/Uniform2752DigestLayout.lean) uses K = 5713 and the mark
+  range T = 75723, with `K * T = 432,605,499 ≤ 12896 * 33546` (`dimensions`). The 2,754 range 98791 would
+  not fit at 5713.
+* [Uniform2752DigestCensus.lean](../../src/Uniform2752DigestCensus.lean): `law` gives
+  `pr (selected mark P) = chance (mass P)`, `accepted` gives `acceptance`, and `acceptance_eq` gives the
+  closed form with 5713.
+* [Uniform2752DigestStep.lean](../../src/Uniform2752DigestStep.lean): `acc_eq` (above); `width_law` (the
+  slot weights of section 2, now for the 2,752 digest); and `Plan.law`, the sheet's frame law
+  `strict2752.Law`. See [DigestStep2752.md](DigestStep2752.md).
 
 ## Summary
 
 | input | value in `strict2752` | status | asks of the 2,752 image |
 |---|---|---|---|
 | `zr` | `Alt131.ZR` | proved (`rate_le`) | nothing |
-| `wt`, `z1`, `z3` | `Signing.wt`, `Alt131.Z1 Z3` | proved for the Alias29 digest (`width_law`) | the digest decodes to the Alias29 `Place` and `rawMass` |
-| `acc` | `acc2752` (K = 5713) | the formula is restated; the law is not | a 2,752 draw layout and `law` at K = 5713 |
+| `wt`, `z1`, `z3` | `Signing.wt`, `Alt131.Z1 Z3` | proved for the 2,752 digest (`DigestStep.width_law`) | the signer follows `Uniform2752.Digest.pick` (DigestStep2752.md, 3b) |
+| `acc` | `acc2752` (K = 5713) | proved (`DigestStep.acc_eq`, from `Uniform2752DigestCensus`) | the same |
