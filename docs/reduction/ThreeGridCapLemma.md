@@ -111,3 +111,45 @@ For a fixed target rank and subset of dates to miss, let a+bz and c+dz enumerate
 Apply inclusion-exclusion and the target average to get the transition. The record weights already upper-bound path masses before imposing rank tests. Coefficients after the signed sum are nonnegative. Carry counts through nine, booking the whole mass of higher counts against success on all subsequent prefix tests. This discarded mass stays below 0.001% of each displayed prefix bound. Round every output mass upward to multiples of 2^−150.
 
 For a marker at T after a prefix ending at site D use min(p(T−D),1/512). To see the second bound, a recorded exit or live boundary at site u ≤ D ≤ 24 is at least g+1 steps before a marker of generation g. At distance d=T−u ≤ 8 its relative site has absolute representative at most 3·2^d−1. The [oriented marker](../../src/Alias29ContactsFrontier.lean) has distance at least 1024−2^(g+1)+1, strictly larger. At longer distances use p(d). For an untouched different owner the initial count bound suffices. The first bound follows by exposing all paths through D. This also works on histories discarded earlier. Markers use distinct labels, and the same reasoning applies to [the extra marker](../../src/Alias29PinReuse.lean).
+
+## Extending the suffix back to date 36
+
+Run `python3 -I -B docs/reduction/scripts/three_grid_suffix.py`. Keep the prefix through date 23. The next table gives gaps in bits using dates 40–43, then 36–43, then the smaller of those two **per shape**. The last column is the share of the 36–43 estimate with exactly one helper aligned at site 44. The script also prints the shares with zero and at least two.
+
+| Row | Cell | From 40 | From 36 | Best | One aligned |
+|---|---|---:|---:|---:|---:|
+|0|25,0|37.79|36.43|36.43|80.20%|
+|0|25,1|37.87|36.50|36.50|80.20%|
+|0|24,1|34.08|31.81|31.81|87.61%|
+|0|24,2|27.18|24.91|24.91|87.61%|
+|0|27,2|37.97|37.51|37.50|82.18%|
+|12|25,0|39.14|38.98|38.87|75.71%|
+|12|25,1|39.28|39.12|39.00|75.71%|
+|12|24,1|47.41|43.12|43.09|81.73%|
+|12|24,2|47.51|43.23|43.19|81.73%|
+|12|27,2|40.45|41.16|40.45|78.33%|
+|24|25,0|40.28|40.85|40.16|72.94%|
+|24|25,1|40.45|41.02|40.33|72.94%|
+|24|24,1|52.54|46.45|46.42|79.21%|
+|24|24,2|52.67|46.58|46.55|79.21%|
+|24|27,2|42.28|43.47|42.28|74.73%|
+
+**Stall.** At (27,2) the last two rows gain nothing. At (25,0) and (25,1) the last row gains only 0.12 bit. The principal term has a single aligned helper. Conditioning every label through L allows this helper to have followed the target since site 36 with conditional upper mass 1/16 at L=29 or 1/8 at L=30. The other helpers get free rank comparisons and need only one ray per Joined test. This combination loses much of the benefit of adding dates. The estimates leave dates 24–35 and restart constraints open.
+
+### How the second calculation works
+
+Fix paths through L as above. Separate helpers whose site at 44 touches the target from the rest. Each of the seven touching offsets gets mass p(44−L), padding if necessary. The other class gets weight one with no guard hits. Sum the same guard polynomial with a variable marking aligned helpers. For subset hit counts h,a as above, use the single-helper polynomial
+
+    1 + p(44−L) · (6 − (h−a)/1020 + z · (1−a/1020)).
+
+Extract the coefficient of z^m after powering and summing. This positive split can overcount paths. It permits using unconditional upper bounds on events for the remaining n+1−m labels, since all nonaligned touching helpers can be ignored for ordinary coverage.
+
+To justify that last step, use the same outward ray as before. The script checks all 256 target prefixes by translating site 36 to zero. For a send into ray node x at depth e ≤ 44, enumerate the descendants at 44 of x±1. Contact forces equality at 44 and the send must be the initial ranked edge with the helper taking the target child. Subsequent turns to 44 must then match by uniqueness of the short binary expansion. For e=45 or 46 the descendants of a sent node must all lie between −3 and 6 relative to four times the target site at 44 for contact. The ray fails this condition, also excluding a visit at 46.
+
+Grant all m aligned helpers ranked comparisons starting from the earliest matching run among them. For 36 ≤ t < 44 the probability that this start is at most t under the padded law is bounded by
+
+    min(1, m · p(t−L) / (2^(44−t) · p(44−L))).
+
+Indeed each such label needs the target site at t and the prescribed turns thereafter. Give padding no earlier hits. The terminal ranks and directions are independent of these runs. Use differences of this upper cumulative distribution, completing it at 44, since earlier starts can only increase coverage. Compute the distribution of missed digits in each block by inverting the subset absence probabilities for m independent ranks. Add all dates before the granted start to the missed set.
+
+For the residual helpers let H(U) bound the probability one helper hits every date in U, dropping rank comparisons. Enumerate the earliest ray send, which specifies a site at depth d, a turn, and a choice of subsequent turns. Charge p(d−L)/2^(46−d) per continuation, recording all later hits on that same trajectory. A final visit alone costs p(46−L). Sum over masks containing U and maximize over target prefixes. To cover a nonempty missed set S with r helpers, choose a pivot date in S and a label covering it. Sum r·H(U)·Cover(r−1,S∖U) over U contained in S containing that pivot. This union bound allows every assignment to witnesses. Take the minimum with one and all immediate subset bounds. The code rounds upward on a 2^−100 grid.
