@@ -11792,6 +11792,8 @@ globs = [
   "Uniform2754IncompleteAnchor",
   "Uniform2754IncompleteAreaArcs",
   "Uniform2754IncompleteAreaBonus",
+  "Uniform2754IncompleteAreaFee",
+  "Uniform2754IncompleteAreaGenerated",
   "Uniform2754IncompleteAreaLayer",
   "Uniform2754IncompleteAreaWidth",
   "Uniform2754IncompleteAssembly",
