@@ -5458,6 +5458,7 @@ globs = [
   "Uniform2752TopCaps",
   "Uniform2752TopCombine",
   "Uniform2752TopExit",
+  "Uniform2752TopInputs",
   "Uniform2752TopKey",
   "Uniform2752TopLocal",
   "Uniform2752TopNode",
