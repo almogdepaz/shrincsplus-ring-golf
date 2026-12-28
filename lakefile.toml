@@ -3976,6 +3976,7 @@ globs = [
   "Top2752ScanHave",
   "Top2752ScanInputs",
   "Top2752ScanInsert",
+  "Top2752ScanNext",
   "Top2752ScanNode",
   "Top2752ScanOmega",
   "Top2752ScanPackets",
