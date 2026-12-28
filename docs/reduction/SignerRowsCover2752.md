@@ -55,8 +55,8 @@ disjoint. Let `Rest` be the complement of their union in `Q`. Set
     B₁ = R₁(α₁ p) → W,                  B₀ = R₀(p) → W,
 
 and let `e` split a function along this partition of `Q` (`Equiv.sumArrowEquivProdArrow`, four
-times). `Rest` is carried in `B₃` as an extra coordinate that no stage reads (Lemma A). It changes
-no stage mean, because the stage laws are expectations and an ignored independent factor
+times). `Rest` is carried in `B₃` as an extra coordinate whose redraw no stage reads (Lemma A). As
+sets `C ⊆ Rest`, but `C` is locked, so its cells are read from `x`. It changes no stage mean, because the stage laws are expectations and an ignored independent factor
 integrates out.
 
 **Stage functions.** Define `d₃ ok₃ … d₀ ok₀` by running the image's paid path from the `Paying`
@@ -76,7 +76,8 @@ call queries `C`, which is locked, or `R_{k'}(α_{k'} p)` for some `k' ≥ k`, s
 `x(q)` if `q` is locked and `ω(q)` otherwise. Either way the answer is determined by `x` and `ω`
 on the listed regions. So the whole prefix of the attempt through stage `k` is too. In particular
 `d₃, ok₃` depend on `b₃` only, `d₂, ok₂` on `b₃ b₂`, and so on, which is the `Visit4` shape. The
-`Rest` coordinate is never read: it is outside every region the attempt queries, and outside `C`.
+redraw on `Rest` is never read. As sets `C ⊆ Rest`, but `C` is locked, so every read of a cell of
+`C` returns `x` and not `ω`. The other cells of `Rest` lie outside every region the attempt queries.
 
 ## 4. Lemma B (which rows are fresh)
 
@@ -106,12 +107,26 @@ are never refreshed.
 
 *For a shared digest at stratum `i` and `k > i`, `okₖ = true` and `dₖ ≤ hard k` on every block.*
 
-Take `q` from Lemma B(ii). By (I4), HT stage `k ≥ 1` is a function of its address `αₖ`, of `C`, and
-of the oracle on its region and on the regions of the HT stages above it. All of these agree with
-`q`'s run: same addresses, locked equal values, and, by induction from `k = 3` down, the same
-upstream outputs. So the run is `q`'s successful run: it succeeds with the same debit, and that
-debit is at most the stage cap `hard k`. The owner is never replayed, since `i < 3` and stage 0 is
-always in the fresh tail.
+Take `q` from Lemma B(ii). By (I4), the *search* of HT stage `k ≥ 1` is a function of four things:
+its address `αₖ`, `C`, the oracle on its own region and the regions above it, and its incoming
+carry. The search here means its choices, its success flag and its result. The incoming carry of
+stage `k` is the carry out of stage `k+1`. That carry is fixed by `αₖ`, since the stage above reads
+the lower marked leaf, whose position is part of `αₖ`. So for `k > i`, by induction from `k = 3`
+down, the incoming carry and the search agree with `q`'s run, and stage `k` succeeds as `q`'s did.
+
+The whole run does **not** agree in general. A replayed stage reads the lower marked leaf
+(`generators/ht3_image_2752.py`, the leaf and mark reads; `generators/sign_image_2752.py`,
+`reveal` and `path`). So its machine state at exit, the mark buffers it writes, and, at the lowest
+replayed stage `k = i+1`, the carry it passes down depend on `α_{k−1}(p)`, which need not equal
+`α_{k−1}(q)`. Probes on the redesign image confirm this. Changing the leaf in the same HT0, HT1 or
+HT2 tree gave the same ordered call counts (13,369, 11,101 and 13,369), the same 12 triples per
+first group, and different mark buffers. Lemma C needs only `okₖ = true` and `dₖ ≤ hard k`. The
+debit bound is the stage cap (I6) applied to `p`'s own run, not equality with `q`'s debit. The
+owner is never replayed, since `i < 3` and stage 0 is always in the fresh tail.
+
+In Lean (`SignRowsReplay2752`, `ReplayFacts`) the hypothesis is accordingly split. `ok3`, `ok2`
+and `ok1` say the flag of stage `k` is fixed by `αₖ` and the incoming carry. `carry3` and `carry2`
+say the carry out of stage `k` is fixed by `α_{k−1}`. Whole stage programs are never equated.
 
 ## 6. Image facts used, and where the construction can fail
 
@@ -129,8 +144,11 @@ always in the fresh tail.
   `Rₖ(α) ∩ C = ∅`. This is the header argument of [Owner coupling §1](FSOwnerCoupling2752.md)
   (`fresh_positions`, `upper_unique`, the Ring trace low bytes).
 * **(I4) Address determinism of the HT stages.** "Higher choices at a fixed address still agree
-  across launches" ([Redesign](FSOwnerRedesign2752.md), *Exact log*, item 1). An HT stage reads no
-  digest field other than its address.
+  across launches" ([Redesign](FSOwnerRedesign2752.md), *Exact log*, item 1). An HT stage's search
+  reads no digest field other than its address. Its exit work also reads the lower marked leaf,
+  that is `α_{k−1}`: the marks, `path`, `reveal`, and the carry it passes down. So (I4) is two
+  statements: the success flag is fixed by `αₖ` and the incoming carry, and the carry out is fixed
+  by `α_{k−1}`. See §5.
 * **(I5) One answer per call.** The machine is deterministic between HASH calls (`Steps`), and each
   call is one single-block query (`Call.one`).
 * **(I6) Charge.** `dₖ` is the stage's charged work. The caps give `hard k`. This is (a)'s
