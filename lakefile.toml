@@ -2427,6 +2427,7 @@ globs = [
   "HT3LiveEvenSiblingSpan",
   "HT3LiveExitFinishWord",
   "HT3LiveExitRegs",
+  "HT3LiveExitSeekPC",
   "HT3LiveExitSlot",
   "HT3LiveExitStart",
   "HT3LiveFreshSavedKeep",
