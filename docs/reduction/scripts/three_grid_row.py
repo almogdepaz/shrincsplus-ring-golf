@@ -55,7 +55,12 @@ def sample(st,w,F,t,f,q):
     return out
 
 
-def prefix(j,index,row=10):
+def delayed(u,z):
+    for a in range(u+1):
+        yield a,u+z[0]-a,z[1],z[2],comb(u,a)
+
+
+def prefix(j,index,row=10,entries=delayed):
     q = row+4
     w,F,t,b = 16<<index,7-index,j+1,4*(j//4+1)
     f = max(0,4*((t-13)//4))
@@ -116,11 +121,11 @@ def prefix(j,index,row=10):
         mat = matrix(d,tuple(triples(d)),1<<(j-d) if final else 0)
         out = Counter()
         for (l,u,h,*z),p in st.items():
-            for a in range(u+1):
-                y = floor(p*comb(u,a)*S)
+            for a,ready,old,recent,ways in entries(u,z):
+                y = p.numerator*ways*S//p.denominator
                 for k,r,x in mat[l,a]:
                     assert k+r<=l+a+final
-                    out[k,u-a+z[0],h+r,*z[1:],l+a+final-k-r] += y*x//S
+                    out[k,ready,h+r,old,recent,z[3],l+a+final-k-r] += y*x//S
         st = {g:Q(p,S) for g,p in out.items() if p}
         if d+4==f:
             st = sample(st,w,F,t,f,q)
