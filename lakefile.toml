@@ -2418,6 +2418,7 @@ globs = [
   "HT3LiveRowLimit",
   "HT3LiveTableFinish",
   "HT3LiveTableStart",
+  "HT3LiveTipLeft",
   "HT3LiveTipSlot",
   "HT3LiveTipStart",
   "HT3LoopCost2752",
