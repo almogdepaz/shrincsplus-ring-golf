@@ -2441,6 +2441,7 @@ globs = [
   "HT3LiveOpenFinish",
   "HT3LiveRightExitFrame",
   "HT3LiveRightSavedMode",
+  "HT3LiveRightSourceParent",
   "HT3LiveRowLeft",
   "HT3LiveRowLimit",
   "HT3LiveRowNonroot",
