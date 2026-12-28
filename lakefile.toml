@@ -2451,6 +2451,7 @@ globs = [
   "HT3LiveOpenEndBound",
   "HT3LiveOpenFinish",
   "HT3LivePairHashSeg",
+  "HT3LivePairScanSeg",
   "HT3LiveRightDrawLabel",
   "HT3LiveRightEmptySteps",
   "HT3LiveRightEntryLabel",
