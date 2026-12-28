@@ -416,3 +416,282 @@ sides of the R interval by raising to 3744996, all six invoices,
 the bias and missed allowances, the four shares and the 26 retry
 ceilings. The lower bounds on remaining share in units of 10⁻¹⁸
 are 76962290, 5282258, 206793 and 799 in layer order.
+
+## 8. What has to survive a failed visit
+
+There are two different coverage questions. In
+[ImageLiveInstance](../../src/Uniform2752ImageLiveInstance.lean)
+membership in footQ follows from the run itself. This is enough
+for replay on footQ. To average a *subsequent* visit one also
+needs an upper bound on what was locked. In the older
+Uniform2754ChainServiceNewPaid.lean, retained uses runSame on
+the older runner. [Failure scope §2](Uniform2754WorkerThreeFailureScope.md)
+uses witnesses from signs which eventually succeed. Here we need
+every completed retry, even in a sign with no later success.
+
+### A lock for the installed order
+
+Use the unbounded-by-time visit (still subject to all search
+counters), from a selected place through its first exit. Separate
+external time truncation. Fix the loaded inputs and use the
+packet definitions and initialization of
+[Signer visit](Uniform2754WorkerThreeSignerVisit.md),
+[Upper inputs](Uniform2754WorkerThreeUpperInputs.md) and
+[Lower inputs](Uniform2754WorkerThreeLowerInputs.md). For the
+mathematical oracle program, take the digest and nonce as arguments.
+Keep the tag-3 query in the caller. Extend out-of-range or inconsistent
+decoded inputs by a pure exit before any query. In particular this
+convention cannot remove any selected input. For the full footprint
+use typed packet constructors on *every* continuation, including
+ones which could not arise with a consistent table.
+
+Use physical packet coordinates. Include in G the coefficient
+installation, key event and fixed HT3 cells, group and chain
+headers at all relevant addresses, and the deeper ring rows
+(through row 2 inclusive). Include the secret-derived starts if
+queried. These are whole classes, independent of how far a search
+goes. Hold the seed separately. The deeper cells determine the
+bases. If using normalized coordinates, apply the blockwise
+permutation of [Changing the base §2](Uniform2754WorkerThreeRebase.md)
+at this fixed exterior. No unknown base has to be recovered from
+a selected opening. By [Failure scope §3](Uniform2754WorkerThreeFailureScope.md)
+and [Physical menu §2.1](Uniform2754WorkerThreePhysicalMenu.md)
+the following blocks are disjoint from G and each other at
+distinct row/address pairs. Include every legal operand and
+nonce, independent of acceptance or caching.
+
+| Block | Address | Contents |
+|---|---|---|
+| J₃ | d | HT2 tips and joins, layer 3 draws |
+| J₂ | c+512d | HT1 tips and joins, layer 2 draws |
+| J₁ | b+1024(c+512d) | HT0 tips and joins, layer 1 draws |
+| J₀ | p=a+512(b+1024(c+512d)) | both bottom ring rows, owner tips and joins, layer 0 draws |
+
+At p let F(p,t) be G and the union of the addressed Jᵢ for
+3≥i≥t, with t=3,2,1,0 in visit order. If first and owner
+failures have a single history code, use t=0 for both. This
+enlargement only locks an extra block at that same place.
+
+**Coverage proof.** Begin at path(3). It reads retained data.
+At launch i>0 the shift drops exactly the lower digits of p
+for the tree number. Leaf setup uses G. Appending a tip consumes
+one or both calls at this tree, and appending a nonroot match
+uses its own node at this tree. A comparison, pointer reuse,
+suspension or restart changes no address field. A root match
+issues the two ordered children at draw layer i with that same
+address. This proves the claim by induction over the next
+append or callback, including a losing comparison, a rejected
+offer, completion and filtering. A zero exits before path or
+reveal. A one allows both, using the selected arrays and marks,
+then starts the next row. Thus the induction only advances to
+the next block after success. For the owner, the fixed deeper
+rows use G. A cache miss issues quarter or half requests down
+to degree zero in J₀, a hit follows an initialized pointer, and
+the owner pair, joins and offers stay in J₀. The reset of the
+active flags prevents a hit from importing an old pointer.
+Opening, reveal and packing use retained data. Restoring the
+digest packet, marking the history and debiting a slot issue no
+new query. This exhausts the calls up to either exit in
+[the signer](../../generators/sign_image_2752.py). The argument
+does not inspect a subsequent visit or require full first lists.
+
+In particular the typed visit has no tag-3 packet even on an
+arbitrary branch, giving the window condition. If the digest
+read is included, the sole possible index is i of §2. The same
+separation gives key_sep for a key event using only G. Apply §2
+with these sets on matched live entries. Scratch bytes need not
+agree if each is written before use. The initialization and
+live-memory facts are obligations of the image refinement. One
+cannot infer a whole-footprint theorem for an unspecified
+OracleComp merely from runs on consistent hashes.
+
+### Which locked rows can matter again?
+
+Use [excludes and used](../../src/Uniform2752DigestRates.lean).
+For a selected unused suffix (b,c,d), neither J₁ nor J₀ has
+been locked. A locked J₃ at d cannot come from a third failure
+since that would block selection. Every witness for it therefore
+passed that search. Similarly a locked J₂ at (c,d) was passed,
+and its J₃ is also locked. At each such row the higher path at
+the same suffix fixes the incoming carry. Changing the marked
+lower leaf only changes which marks are saved. By the comparison
+induction of [Upper inputs §6](Uniform2754WorkerThreeUpperInputs.md)
+the initialized cursors, comparisons, saved counters and callbacks
+give the same selected pair, even across a restart. For this
+application all replies used by that induction agree by coverage.
+Only the carry for the *next* row may change with its chosen leaf.
+Hence a completed replay contributes zero to the failure indicator.
+Truncation supplies no retry witness.
+
+Now expose the unlocked rows in order. Conditional on the
+earlier blocks and the digest, whether a row is reached and
+its incoming carry are fixed. Integrate its first-failure
+indicator by §3 on its fresh block, and use zero if unreached
+or replayed. The sum gives §6 without requiring fresh replies
+at a replay. A used suffix is already paid in §7.
+
+### Terminal exits
+
+This proves retention for a continuing zero. In the installed
+generator PAD starts at zero at *each* launch. On matched
+refusal 14, offer returns four, and attached or owners jumps
+to reject. There is no successor history for this case. The
+local union in §3 covers this outcome too, but iterating that
+union as if every four consumed one slot would undercount
+terminal failure. In particular, if at each ready prefix the
+conditional weighted mass of this extra terminal event is at
+most u times prefix mass, add at most
+
+    u · Σ_{j=0}^{25} r^j / (1−s)^(j+1)
+
+to the skip/retry endpoint. Indeed before this exit there are
+j retries separated and followed by j+1 runs of skips. Sum
+their geometric bounds, dropping the total fuel constraint.
+The joint local bound r suffices for u as a coarse estimate
+when both kinds of failure have the cover above. A tighter u
+needs its own calculation, including used suffixes. An image
+that routes four to local failure instead can use the slot
+argument if its history rules match. See the separate proposal
+in [Longer searches](FSOwnerRedesign2752.md). A terminal exit
+also needs its own representation in the machine interface.
+
+## 9. From a physical search to a fresh receipt
+
+The comparison is local to a reached fresh search. Condition
+as in §8, before exposing its block. Count ordinary hash calls,
+separating fixed setup from variable work. External interruption
+can only shorten a simulated episode. Use the entry, storage
+and counter invariants of the signer notes. This comparison
+does not prove those instruction-level invariants.
+
+**Owner.** [Owner coupling §§2–5](FSOwnerCoupling2752.md) already
+gives the needed joint law at the installed limits. Its first
+component supplies the tape for §4. Take E to be flawed. On its
+complement each demanded quarter or half cache record costs eight
+calls on first use and none on reuse, ordinary appends cost one,
+and the root debit is one per offer. The cursor proof there gives
+second=0 and W≤ideal.work≤needed, including a refusal stop.
+[Owner count](FSOwnerCount2752.md) supplies the unconditional
+cap with completion. Thus §4 applies even though the owner
+carry was read from an earlier path. No independent draw of
+that carry is required.
+
+**HT first lists.** The older Uniform2754ChainServiceSaltMachineNewRows.lean
+uses cover, with realCost from Uniform2754ChainServiceSaltMachineNewPaid.lean.
+For the installed bands use the following construction. Let H
+be completion of the *virtual* first lists without shortage or
+a repeated retained label within a list. Couple to independent
+raw replies in the order of [Local rows §§2–3](Uniform2754WorkerThreeLocalRows.md).
+At a double tip the second address still has the nonce. At a
+join distinct ordered index pairs have distinct packets up to
+the first repeat in a child. Different sites use separate
+headers. Thus each next cell up to the first obstruction is
+fresh. Fill unused independent slots even after stopping, and
+complete the physical table independently on unread cells.
+This gives both marginals by induction on the exposed prefix.
+By the repeat and shortage counts there, Pr[¬H]≤L_l, so even
+one cover suffices in (2). On H all m root draw addresses are
+distinct and outside the lists. Assign a separate independent
+draw array there. On the failed coupling branch dummy draw
+slots suffice. No post-stop independence of physical calls
+is used.
+
+For a join v with child cap n let Cᵥ(s) count matches among
+the first ⌈s/2⌉ left and ⌊s/2⌋ right entries. Put
+
+    Uᵥ(t) = min({s ∈ [0,2n] : Cᵥ(s) ≥ t} ∪ {2n}),
+    Dᵥ(t) = s + D_left(⌈s/2⌉) + D_right(⌊s/2⌋),  s=Uᵥ(t),
+    D_tip(t) = (wt−1)t,  wt=1,2,2 for HT0, HT1, HT2.
+
+Use the same formulas on arbitrary independent arrays, including
+ones with insufficient matches. They are nondecreasing in t.
+On H the actual cumulative demand t at each join is supplied.
+By [Local rows §4](Uniform2754WorkerThreeLocalRows.md) the
+left read opens comparisons with previous right entries, then
+the right read compares with all available left entries.
+Suspension saves the unfinished comparison cursor. Thus, summed
+over all resumes, the t-th output is delivered after exactly
+Uᵥ(t) child reads. A second output from the same read does not
+advance s. At t=0 no child runs. No further read occurs on
+delivery of the last requested output, even at the last pair
+of the square. Induct from the tips. Each child output costs
+one append call already counted in s, plus its descendants'
+work or the extra tip call. This gives D, with the root itself
+issuing only callbacks. Off shortage and repeats no completion
+is entered and x26 cannot undo an acceptance.
+
+Let j be the first strict acceptance index capped at m, using
+m also on no acceptance. A refusal stop only shortens the
+physical prefix. Each callback costs one hash, and path and
+reveal issue none. Consequently on H the variable debit is
+at most j+D_root(j). Off H the two-list argument in
+[Completion and cost](FSOwnerPrefix2752.md) applies with the
+*installed* caps. Charge at most two full lists per nonroot
+internal site, a single completed nonce list per tip, and m
+draws across both phases since offer credit is never refilled.
+[SignerTree](../../src/Uniform2752SignerTree.lean) gives 186716,
+200064 and 198032 with single tips. Add 0, 992·3 and 512·8 for
+the extra calls. This yields precisely the hard column of §5
+and even leaves its extra unit unused.
+
+### Averaging the receipt
+
+Drop the H indicator on the independent arrays by nonnegativity.
+The receipt now uses only the residues for matching and the
+independent acceptance trials. No demand depends on the numerical
+value of the label returned by that demand except through the
+parent's comparisons. Charge each pair of child lists as one
+group. Each slot enters one group only. The match uses the low
+120 bits modulo the parent modulus, with modulus one at a
+double tip. Apply the §5 projection bound to the complete arrays
+using [the widths](../../src/Uniform2752LowClashCounts.lean).
+This costs at most b^g. In particular the projection is made
+before restricting to any stopped scan.
+
+Under uniform residues, for fixed demand t the parent scan
+depends only on its own group. Conditional on s, the child
+groups below it are independent with their original laws.
+Thus the expectation of R^D is bounded recursively by
+[Salt.step and Levels](../../src/Uniform2752SaltQuote.lean),
+starting with the displayed tip formula. Indeed U is reach
+since U(t)>s iff C(s)<t for s<2n. This also proves the
+recursion on arrays that would be short. Use
+[Cert.sound](../../src/Uniform2752ChildRepairTree.lean) and the
+shape equalities for the two actual children. At the root
+this bounds the conditional moment for s reads by
+
+    f(s) = R^s (A[⌈s/2⌉]/S) (D[⌊s/2⌋]/S),
+
+where A,D are the monotone child tables. This bound is
+nondecreasing through 2n.
+
+Extend the trials to the first strict hit T without capping,
+independently of the lists. Increasing j to T increases the
+majorant, using saturated U even for T>m. Put q=(1−x)R<1
+and η=1−q. Weighting Pr[T=t] by R^t gives Rx/η times the
+geometric law η q^(t−1) on positive t. For this latter law
+the survival probability through s<2n reads is
+
+    P(s) = E[q^C_root(s)].
+
+Set P(s)=0 for s≥2n. It decreases weakly, starts
+at one, and is bounded for positive right count by
+[sv_le](../../src/Alias29PortGeo.lean) with y=η and the root
+modulus for s<2n, and trivially thereafter.
+Indeed the two prefixes are independent uniform residue
+vectors. Expanding f(U) as f(0) plus its successive increments
+up to U gives
+
+    (Rx/η) (f(0) + Σ_{s<2n} P(s) (f(s+1)−f(s))).
+
+This is exactly the left side of checkBill_ok in §5. Hence the
+paid part costs at most b^g J/S, as required.
+
+**Scope.** Replayed successful upper searches may cost their
+full debit at a fixed history. Use the deterministic cap there.
+The conditional estimates here price fresh episodes, including
+the work before a miss. They supply no change of execution order
+or unconditional whole-sign moment. [Owner order §5](FSOwnerOrder2752.md)
+gives the obstruction for the installed order, and
+[the physical map](FSOwnerPhysicalMap2752.md) treats a proposal
+with different limits and routing.
