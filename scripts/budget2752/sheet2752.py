@@ -94,8 +94,9 @@ Data:
 Open inputs (docs/reduction/FSReserve2752.md, docs/reduction/ZRSlots2752.md):
 * the FS reserve 96, which bounds the extra calls per visit (open until the 2,752 signer image's
   count is known; the sheet closes up to 435);
-* the slot weights `wt` (`Uniform2754.Signing.wt`), proved for the Alias29 digest (`width_law`), and
-  the acceptance law at `K = 5713`. `ZR` is proved (`Alias29.Signing.rate_le`).
+* the per-attempt charges `Plan.Budget` of `Uniform2752DigestStep` and the signer's agreement with
+  the digest layout. `acc`, `wt` and `ZR` are proved: `Uniform2752.DigestStep.acc_eq` and
+  `width_law`, and `Alias29.Signing.rate_le`.
 -/
 set_option autoImplicit false
 
