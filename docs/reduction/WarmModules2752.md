@@ -1,7 +1,7 @@
 # Generated direct schedules at 2,752
 
 The [manifest](WarmModules2752.csv) lists 29 modules importing
-[WarmLaneKernel2752](../../src/WarmLaneKernel2752.lean). It gives
+WarmLaneKernel2752.lean on bramcohen/w9-warm-masks. It gives
 the number of check declarations and slices, the slot counts
 and SHA-256 of each generated source. The [generator](scripts/warm_modules_2752.py)
 recreates them from the [lane schedule](WarmLanes2752.md).
@@ -9,9 +9,11 @@ From the repository root run
 
     python3 -I -B docs/reduction/scripts/warm_modules_2752.py
 
-This compares all 29 sources and the manifest. Use `--only 4`
-for the largest module by batch count. Add `--write` only to
-regenerate. The common kernel is hand-written. The 29 generated
+This reconstructs all 29 calibration sources in memory and
+compares their hashes and dimensions with the manifest.
+It needs no generated Lean files on disk. Use `--only 4`
+to print the largest module by batch count.
+The common kernel is hand-written. The 29 generated
 modules plus the kernel occupy 512392 source bytes.
 
 Each module exposes `evaluate (w : Words)`. The `check0` through

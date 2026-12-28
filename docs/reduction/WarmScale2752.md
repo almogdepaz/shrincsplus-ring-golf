@@ -21,9 +21,37 @@ their own representations. In particular s=4 is just one of
 fourteen values at k=13, and below the cap the two schedule
 branches must be retained.
 
+## Compact proposal for the 61965 high-load components
+
+Target 1500956 additional Lean source bytes, 2.68 thread-hours
+and 10.94 GB peak before overhead under the assumptions below.
+The 2 MB goal leaves 499044 bytes for overruns and other warm
+files. Existing shared dependencies are counted once in the
+whole tree. These figures are a design budget. In particular
+the 50 microsecond residual cost is unmeasured.
+
+1. Read the main Cube16B8.data once per (j,b,h) in the
+   [dual calculation](WarmShared2752.md). Immediately reduce
+   the amount columns to the seven channels. Form the late sums
+   and debt maxima in the order of the [bridge](WarmRowBridge2752.md).
+   Reuse the n+j≤28 grid. Use main’s Cube16B7 for the two left
+   bills and preserve the schedule envelope through its last rise.
+2. Build the [menu bank](WarmMenuShare2752.md) by load from
+   the main policy inputs, sharing residuals within a pass.
+   Form the early suffix and rear products once per distinct key.
+   Keep the front and dual series in Lean as functions of a
+   slice. Pass packed words directly to a batch, without printing
+   any input, intermediate fee or weight table.
+3. Group by k and share the count-independent lanes in module q.
+   Use one checked scalar per batch and prove the reduction to
+   loadVia generically. A closed definition referenced by several
+   different proofs need not be cached by the kernel. Measure
+   repeated evaluation with separately closed checks, and
+   combine reductions that would otherwise regenerate the bank.
+
 ## Source
 
-The selected development at 66b602d908 adds 7582186 Lean bytes.
+The selected development on bramcohen/w9-warm-masks adds 7582186 Lean bytes.
 Repeating that payload on the high loads would cost 437.56 GiB.
 Even repeating only the measured 104.31 user seconds for the
 final WarmAll calculation gives 1795 user hours at constant
@@ -89,12 +117,15 @@ below-cap envelope, transfers, repeated reductions and proofs.
 |---:|---:|
 | 25 | 1.96 |
 | 50 | 2.68 |
+| 60 | 2.97 |
 | 100 | 4.13 |
 | 200 | 7.04 |
 | 500 | 15.74 |
 
-A four thread-hour allocation allows 95.4 additional microseconds
-per slot. Even ten thread-hours allow only 302.1. Measure a
+The three thread-hour warm target allows 60.96 additional
+microseconds per slot. A 50 microsecond working estimate leaves
+about 19 minutes of headroom. The four thread-hour sensitivity
+would allow 95.4 additional microseconds per slot. Even ten thread-hours allow only 302.1. Measure a
 real below-cap batch and a high-degree batch with every input
 generated before relying on either figure. Wall time depends
 on scheduling and the other builds.

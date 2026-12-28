@@ -4,9 +4,11 @@ The reference is main at c1e19cca. The AnySmall, AnyShare,
 AnyPrice, AnyGenerated, LoopPay, LoopCash and Panel sources
 with prefix Uniform2754ChainWarmProofTraceLagHorner agree
 with 1ecf9bd5. The following is a paper identification.
-[The Lean consumer](WarmConsumer2752.md) starts after the
+The Lean consumer on bramcohen/w9-warm-masks in WarmConsumer2752.lean starts after the
 identification, at the guarded fee sum with the stored pooled
-rear digits, quote words and hot inputs.
+rear digits, quote words and hot inputs. All pilot file names
+below refer to that branch. The [production route](WarmScale2752.md)
+uses main’s cube directly and shares the price calculation.
 
 ## Exact boundary
 
@@ -52,26 +54,26 @@ the first term.
 Multiply by the fee. Its class depends on v and j+b, so keep
 these fixed while summing y then p. Fold p! times 2048^(24−p)
 into the fee. Its product with H gives the inner sum of
-[the contraction](WarmWeights2752.md). Use n=15 or n=15−b
+the contraction in WarmWeights2752.lean. Use n=15 or n=15−b
 respectively. Bring j outside, followed by b, v and i. This
-is precisely the payment order of [WarmAll2752](WarmAll2752.md).
+is precisely the payment order of WarmAll2752.lean.
 All rearrangements are distributivity over finite natural sums.
 
 ## Remaining Lean identifications
 
 * Relate the first menu and pooled rear digits to AnyShare.shared.
-  Use [the first-key calculation](WarmLedger2752.md) and the
-  [eligible sets and attaining witnesses](WarmPool2752.md).
+  Use the first-key calculation in WarmLedger2752.md and the
+  eligible sets and attaining witnesses in WarmPool2752.md.
   With a≤p the two expressions p−a+4+r and 4+p−a+r agree.
   Relate the factorial ratios to choose and descFactorial.
   The consumer proves the guarded-to-triangular fee exchange.
 * Prove that the amount from Cube16B8.data is bounded by the
-  corresponding [quote](WarmMasks2752.md), or instantiate the
+  corresponding quote in WarmMasks2752.md, or instantiate the
   ledger with that same cube. WarmCore.last certifies coverage
   of a target. Coverage by two words alone gives no ordering
   between their amounts.
 * Identify the payout and hot readers, including the starting
-  [moment numerators](WarmDualInput2752.md). Here c+4+p≤25,
+  moment numerators in WarmDualInput2752.md. Here c+4+p≤25,
   so the truncated exponent 28−(28−(c+4+p)) equals c+4+p.
   Then formalize the finite-sum argument above. Upper bounds
   on nonnegative inputs suffice by monotonicity of sums,

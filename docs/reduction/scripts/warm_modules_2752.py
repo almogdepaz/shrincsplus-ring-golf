@@ -5,7 +5,6 @@ from pathlib import Path
 import sys
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[2]
 sys.path.insert(0, str(HERE))
 from warm_lanes_2752 import tiles
 
@@ -97,25 +96,18 @@ def module(k,rows):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--only",type=int,choices=range(29))
-    parser.add_argument("--write",action="store_true")
     args = parser.parse_args()
     manifest = ["module,batches,slices,fee_slots,dot_slots,sha256"]
     for k,rows in enumerate(schedule()):
         if args.only is not None and k!=args.only:
             continue
         name,source,count = module(k,rows)
-        path = ROOT / "src" / (name+".lean")
-        if args.write:
-            path.write_text(source)
-        assert path.read_text()==source
         fees = sum(r[6]*sum(r[-1]) for r in rows)
         dots = sum(r[5]*r[6] for r in rows)
         manifest.append(f"{name},{count},{len(rows)},{fees},{dots},"+sha256(source.encode()).hexdigest())
     if args.only is None:
         path = HERE.parent / "WarmModules2752.csv"
         data = "\n".join(manifest)+"\n"
-        if args.write:
-            path.write_text(data)
         assert path.read_text()==data
     print("\n".join(manifest))
 

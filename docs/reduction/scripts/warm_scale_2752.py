@@ -2,7 +2,9 @@
 from pathlib import Path
 import re
 
-SRC = Path(__file__).resolve().parents[3] / "src"
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from warm_modules_2752 import schedule, module
 
 
 def counts(lo):
@@ -23,13 +25,14 @@ def main():
     assert (cash, count) == (5355, 61965)
     print("replicated GiB and user h", count * 7582186 / 2**30, count * 104.31 / 3600)
 
-    files = sorted(SRC.glob("WarmLaneK*At2752.lean"))
-    assert len(files) == 29
-    body = "".join(p.read_text() for p in files)
+    data = [module(k, rows)[1] for k, rows in enumerate(schedule())]
+    assert len(data) == 29
+    body = "".join(data)
+    assert len(body.encode()) == 510808
     literals = re.findall("0x[0-9a-f]+", body)
     assert len(literals) == 614
     fixed = len(body.encode()) - sum(map(len, literals))
-    kernel = (SRC / "WarmLaneKernel2752.lean").stat().st_size
+    kernel = 1584  # measured in WarmTiming2752
     print("skeleton with kernel and 36-byte bounds", fixed + kernel + len(literals) * 36)
     print("hex dual field bytes", 104496100 * 44)
 
@@ -38,10 +41,10 @@ def main():
     print("amount positions", large, sample)
     base = 0.358 + (17 * (140.90+16.42) + large/sample * 104.31) / 3600
     print("proxy hours before residual work", base)
-    for us in (25, 50, 100, 200, 500):
+    for us in (25, 50, 60, 100, 200, 500):
         print(us, "microseconds per output slot, total hours", base + us * 104496100 / 3.6e9)
-    print("residual microseconds at 4 and 10 hours",
-          *((h-base)*3.6e9/104496100 for h in (4, 10)))
+    print("residual microseconds at 3, 4 and 10 hours",
+          *((h-base)*3.6e9/104496100 for h in (3, 4, 10)))
 
 
 if __name__ == "__main__":
