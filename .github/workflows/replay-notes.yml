@@ -1,0 +1,59 @@
+name: Replay changed checks and sample new note formats
+
+on:
+  push:
+    branches: [almogdepaz/note-replay-refresh]
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    if: github.repository == 'almogdepaz/shrincsplus-ring-golf'
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [worker, outer, pairs, slots, reserved, pilot, policy, warmA, warmB, checks, fold, aligned, restricted, restart, roll]
+    runs-on: ubuntu-latest
+    timeout-minutes: 140
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Some checks read source files at earlier published revisions.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Verify changed scripts or collect new printed lines for comparison
+        env:
+          GROUP: ${{ matrix.group }}
+        run: |
+          python3 -I -B - <<'PY'
+          import os, sys, tempfile
+          sys.path.insert(0, "tools")
+          import replay_notes as r
+          tests = {"worker":["Uniform2754WorkerThreeBytes","Uniform2754WorkerThreeInterior","Uniform2754WorkerThreeMachineReader","Uniform2754WorkerThreeSelection","Uniform2754WorkerThreeSignerSlots"],"outer":["three_grid_outer","three_grid_idle_rebate"],"pairs":["three_grid_pairs","three_grid_row","three_grid_j11","three_grid_exact","three_grid_handoff"],"slots":["three_grid_slots","three_grid_screen","three_grid_second"],"reserved":["three_grid_reserved","three_grid_return","three_grid_return_rate"],"pilot":["three_grid_slot_pilot","three_grid_pilot","three_grid_early"],"policy":["three_grid_stopping"]}
+          samples = {"warmA":["warm_pieces_2752","warm_modules_2752","warm_source_2752","warm_shift_2752","warm_consumer_2752","warm_quotes_2752","warm_policy_2752","warm_caps_2752","warm_interfaces_2752","warm_all_2752","warm_all_fee_2752","warm_dual_check_2752","warm_front_check_2752","warm_masks_2752","warm_menu_fields_2752","warm_weights_2752"],"warmB":["warm_scale_2752","warm_normal_2752","warm_linked_2752","warm_prune_counts_2752","warm_read_2752","warm_production_2752","warm_growth_2752","warm_trim_budget_2752","warm_trim_2752","warm_pool_2752","warm_book_2752","warm_dual_input_2752","warm_interval_2752","warm_menu_2752","warm_rear_check_2752"],"checks":["AreaBlocksLemma","Uniform2754WorkerThreeAllocation","Uniform2754WorkerThreeFirstUse","Uniform2754WorkerThreeInteriorFoldCheck","Uniform2754WorkerThreeRestarts","Uniform2754WorkerThreeUnitReturn","three_grid_pair_review","three_grid_rebooking"],"fold":["Uniform2754WorkerThreeInteriorFold --width 16 --load 21 --trace"],"aligned":["three_grid_aligned 8 0","three_grid_restarts"],"restricted":["three_grid_restricted 7 11"],"restart":["three_grid_restart_screen 6"],"roll":["three_grid_roll 29 4"]}
+          group = os.environ["GROUP"]
+          if group in tests:
+              sys.argv[1:] = tests[group]
+              sys.exit(r.main())
+          print("New scripts: format sampling only, not a verification verdict")
+          failed = False
+          for command in samples[group]:
+              name, *args = command.split()
+              with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+                  code, wall, peak, timeout = r.measure([sys.executable,"-I","-B",r.SCRIPTS/(name+".py"),*args],3600,out,err)
+                  failed |= bool(code or timeout)
+                  print("sample", name, code, round(wall,2), peak, timeout, flush=True)
+                  for label, f in (("stdout",out), ("stderr",err)):
+                      n = f.seek(0,2)
+                      f.seek(0)
+                      if n:
+                          print(label, n, repr(f.read(8192)))
+                          if n>8192:
+                              f.seek(max(n-4096,8192))
+                              print("tail", repr(f.read(4096)))
+          sys.exit(int(failed))
+          PY
