@@ -116,12 +116,13 @@ def triples(d):
                 yield kind,1 << r,test,(x if UPPER else x*idle,x/512 if d+r>=24 else 0,0)
 
 
-def atoms(d):
+def atoms(d,miss=None):
     paths = list(triples(d))
     den = math.lcm(*(x.denominator for *_,v in paths for x in v))
     words = B.words(M.U.wordname(d))
     radix = sum(words.values())
-    miss = 8 if d==24 else 0
+    if miss is None:
+        miss = 8 if d==24 else 0
     counts = Counter()
     for subset in B.subsets(15^miss):
         a = Counter()
@@ -140,8 +141,8 @@ def atoms(d):
 
 
 @cache
-def matrix(d):
-    r,den,data = atoms(d)
+def matrix(d,miss=None):
+    r,den,data = atoms(d,miss)
     limit = 14 if d<12 else 11
     worker.stdin.write(f"{limit} {len(data)}\n")
     for v in data:
