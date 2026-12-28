@@ -12,9 +12,9 @@ import strict2752 as st
 
 BUDGET = 3744996
 # Low0 / Low1 / Low2: root fees on the tables of Uniform2752LowTables{0,1,2} (emit2752.py, no offsets).
-# Top (fee 3) 14271: the design model's top fee at K = 5713 (design2752b CK_n992_s435_m9_14_K5713).
+# Top (fee 3) 14475: the least fee on the top tree's tables (Uniform2752TopTablesRoot.fee, fee_least).
 # Owners 31132 / 34612 / 45472: src/Uniform2752PriceTables.lean.
-FEES = [46327, 52775, 47325, 14271, 31132, 34612, 45472]
+FEES = [46327, 52775, 47325, 14475, 31132, 34612, 45472]
 SR = [11921100467, 11974504509, 11976707271, 11963683173]   # Uniform2752.Bridge.strict.SR
 Q = [3502, 20989, 3424, 21809]                              # Uniform2752.Bridge.strict.Q
 BITS = [19, 23, 28, 34]                                     # Alt131.B
@@ -84,17 +84,18 @@ Data:
 * `ws`: the sixteen strict charge rows `a` of `scripts/budget2752/strict2752.py`, each with its upper
   witness `(b, c, d, e)` of `rowOK`. They use the 2,752 trees (hard `186716, 203040, 202128, 82234`),
   the FS rows with reserve 96, and the fees: Low0/1/2 `{f0}, {f1}, {f2}` (root fees on the tables of
-  `Uniform2752LowTables0/1/2`), top `{f3}` (the design model's top fee at `K = 5713`, not yet
-  proved), owners `{f4}, {f5}, {f6}` (`Uniform2752PriceTables`).
+  `Uniform2752LowTables0/1/2`, proved least by their `Root` modules), top `{f3}` (proved least on
+  the top tree's tables, `Uniform2752TopTablesRoot`), owners `{f4}, {f5}, {f6}` (`Uniform2752PriceTables`).
 * `acc`: `Uniform2754.Signing.acceptance` with `K = 5713` in place of `4379` (as
   `Uniform2754.Calls.DigestP.acceptance` at `K = 5713`, `Uniform2752ComparisonBills`).
 * `sr`, `q`: `Uniform2752.Bridge.strict`. `bits`, `z1`, `z3`, `zr`: `Alt131` (`B`, `Z1`, `Z3`, `ZR`).
 * `U`: the upper levels of the step, rounded up at `10^-6`.
 
-Two assumptions remain:
+Open inputs (docs/reduction/FSReserve2752.md, docs/reduction/ZRSlots2752.md):
 * the FS reserve 96, which bounds the extra calls per visit (open until the 2,752 signer image's
-  count is known);
-* `ZR` and the slot weights `wt` (`Uniform2754.Signing.wt`), kept from 2,753.
+  count is known; the sheet closes up to 435);
+* the slot weights `wt` (`Uniform2754.Signing.wt`), proved for the Alias29 digest (`width_law`), and
+  the acceptance law at `K = 5713`. `ZR` is proved (`Alias29.Signing.rate_le`).
 -/
 set_option autoImplicit false
 

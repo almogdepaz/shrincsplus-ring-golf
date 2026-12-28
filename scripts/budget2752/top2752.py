@@ -1,7 +1,7 @@
 """The 2,752 top tree: child tables (as emit2752.py, no offsets), the root bill `rt` and the top fee.
 
 usage: python3 -I -B top2752.py OUT_PREFIX
-Shape, from the design model (private design branch, trade2755 uniform2753_top.py `test`/`build3`,
+Shape, from the design model's uniform2753_top.py (private; `test`/`build3`,
 run with the K = 5713 candidate): moduli `MODS`, caps `CAPS`, short width `SHORT`, leaf width
 `LEAF`, leaf weight 1 (one leaf call). Depth d has `a = 8 - d`. A node is a leaf at `a < 0`, or at
 `a = 0` with `2j >= 312`. A depth-7 node with `4j >= 312` is short (modulus 1, cap `SHORT`). A depth-6

@@ -21,8 +21,8 @@ of moment per call (`scripts/budget2752/sheet2752.py`, reserve varied):
 
 | top fee | moment at 96 | spare | largest reserve that closes |
 |---|---|---|---|
-| 14271 (design model, in `strict2752`) | 65430.60 | 105.40 | 638 (65535.81) |
-| 14475 (proved, `Uniform2752TopTablesRoot`) | 65470.14 | 65.86 | 435 (65535.97) |
+| 14271 (design model) | 65430.60 | 105.40 | 638 (65535.81) |
+| 14475 (proved, `Uniform2752TopTablesRoot`; in `strict2752`) | 65470.14 | 65.86 | 435 (65535.97) |
 
 ## 2. What it asks of the 2,752 signer image
 

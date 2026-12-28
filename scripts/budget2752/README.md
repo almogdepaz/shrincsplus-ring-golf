@@ -48,12 +48,14 @@ The three tree tables are proved, and the sheet built on them passes its check.
   `Table` of the root's children; `shape_eq` ties them to `Uniform2752.Trees.ht{0,1,2}`. The fees
   above are the root bills on these exact tables: +11 / +14 / +11 against PriceTables, from
   keeping 32 lines.
-* Sheet: `sheet2752.py OUT` (run here) writes the sheet with K = 5713, the fees above, top fee
-  14271 (design model, not yet proved) and owners from PriceTables. Moment 65,430.6013, spare
-  105.4 calls of moment. `first_row`: the first row leaves 3,350,002 of BUDGET_SIGN 3,744,996.
-  BUDGET_SIGN and the 6 / 512 of the step are unchanged at 2,752.
-* Still assumed: the FS reserve 96 (it bounds the extra calls per visit; open until the 2,752 signer
-  image's count is known), and ZR with the slot weights from 2,753. See
+* Sheet: `sheet2752.py OUT` (run here) writes the sheet with K = 5713, the fees above, the proved
+  top fee 14475 and owners from PriceTables. Moment 65,470.1424, spare 65.86 of moment.
+  `first_row`: the first row leaves 3,349,798 of BUDGET_SIGN 3,744,996. BUDGET_SIGN and the 6 / 512
+  of the step are unchanged at 2,752. (With the design model's top fee 14271 the moment was
+  65,430.60, spare 105.4.)
+* Still open: the FS reserve 96 (it bounds the extra calls per visit; open until the 2,752 signer
+  image's count is known; the sheet closes up to 435), and the acceptance law at K = 5713 (the
+  slot weights hold for the Alias29 digest; ZR is proved). See
   [FSReserve2752.md](../../docs/reduction/FSReserve2752.md) and [ZRSlots2752.md](../../docs/reduction/ZRSlots2752.md).
 
 ### Root bills and the top fee
@@ -70,9 +72,8 @@ The three tree tables are proved, and the sheet built on them passes its check.
   and leaf weight 1. The child tables use main's `Cert` with no offsets. The root `rt zn 19 7183 A B R`
   (`Alias29.SearchCost.rt`, the 2,754 top's check in `Alias29Cost3`) has least `R = 19254617499178551616`.
   `fee`: `(R + 1) 10^10 <= pwL za 16 14475 * 10^10`, and `fee_least` says 14474 fails.
-* **Proved top fee 14475**, against 14271 in the design model (+204). With it the sheet's moment
-  is 65470.14, which still closes with 65.86 spare. The sheet module still has 14271; regenerate it with
-  `FEES[3] = 14475` in `sheet2752.py` to make it agree. `lev` cells instead of linear tables at the
+* **Proved top fee 14475**, against 14271 in the design model (+204). The sheet uses it: moment
+  65,470.14, which closes with 65.86 spare. `lev` cells instead of linear tables at the
   power-of-two nodes price worse (14741). There is no `Uniform2752.Trees.ht3` on main, so the top
   modules have no `shape_eq`.
 

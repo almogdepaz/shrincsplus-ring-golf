@@ -17,7 +17,9 @@ K = 5713, T = 75723, `"sign": 3`). Its 16 charge rows, put through `strict2752.p
 | FS64 + hard3 | +96 | +0.00 | reserve |
 
 Total 65,246.74, spare 289.3. Unchanged: the top row (fee 3 = 14271 at K = 5713), 154, the HT0/HT2
-failure rows (hard 186716 / 202128), and the sibling rows.
+failure rows (hard 186716 / 202128), and the sibling rows. (Later: the top fee proved on the top
+tree's tables is 14475, +204. The landed sheet, which has no offsets, uses it: moment 65,470.14,
+spare 65.86. See README.md.)
 
 The FS reserve is a hypothesis of the call accounting, not just margin. In private
 Uniform2754Calls.lean:52-60 (`Visit.padded`, `Visit.repeat_le`), `success_le`, `stage_le`,
