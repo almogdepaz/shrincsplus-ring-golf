@@ -351,3 +351,11 @@ prefixes across the widths. It checks the three strict row margins,
 the local pair-order example and the exponent comparison. These
 are arithmetic and layout checks. The control and cache invariants
 and the good-tape argument are on paper.
+
+## 7. Open input
+
+For every fresh history and selected width, couple the physical
+owner run to a uniform expanded tape so that outside the flawed
+event of probability at most Shortage.bill w.owners, its work W
+is at most needed on the projected tape and its failure indicator
+is bounded by the strict request's modeled failure indicator.
