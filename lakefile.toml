@@ -2449,6 +2449,7 @@ globs = [
   "HT3LiveRightExitOtherSpan",
   "HT3LiveRightExitSiblingAddress",
   "HT3LiveRightExitSiblingRead",
+  "HT3LiveRightLeftLabelRead",
   "HT3LiveRightPairMemory",
   "HT3LiveRightReturnParent",
   "HT3LiveRightSavedMode",
