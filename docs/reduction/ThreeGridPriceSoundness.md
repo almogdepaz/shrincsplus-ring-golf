@@ -1,5 +1,7 @@
 # Does the replay price dominate the three-grid charge?
 
+**Update.** Section 8 disproves the sufficient coefficientwise prefix test of section 4 on all 15 pilot cells. The weaker comparison after evaluating a fixed continuation remains open.
+
 **Stage 1.** The contraction has a positive counting interpretation. Two comparisons are still needed to conclude that its output bounds the Lean grid. One must price **all grid histories** by the prefix input rows, including discarded mass. One must also show that the transfer prices a **single admissible Menu** for each cell and first shape. An upper bound on the smaller physical event alone proves neither comparison.
 
 Labels below distinguish **proved** (Lean), **paper** (an identity or implication given here), **numerical** (a check on stored inputs), and **open** (a missing inequality). Private replay references refer to branch `bramcohen/shrincs-golf` by filename. All displayed coefficients are to be interpreted over the rationals.
@@ -87,7 +89,7 @@ Here (U−f)ᵈ_fall means the falling factorial of length d. An ordered assignm
 
 ## 7. Which prices actually entered the ledger?
 
-**Numerical, exact on the published decimal strings.** Run `python3 -I -B docs/reduction/scripts/three_grid_prices.py DIR` with the private CSV directory as DIR. The script reads the stored rows without rebuilding tables. It checks the route and charge against Uniform2754ChainWholeThree.csv for all 2,025 triples (q,w,j), unpacks the 48-bit fields of tripleWord and checks the row totals against tripleTicks.
+**Numerical, exact on the published decimal strings.** Run `python3 -I -B docs/reduction/scripts/three_grid_prices.py DIR` with the private CSV directory as DIR. The private CSV arguments are supplied together by directory. It must contain Uniform2754ChainCompactWindowLedgerFiveCellsD.csv, Uniform2754ChainCompactWindowLedgerThreeGain.csv, Uniform2754ChainDirectFix.csv and Uniform2754ChainWholeThree.csv. The script reads the stored rows without rebuilding tables. It checks the route and charge against Uniform2754ChainWholeThree.csv for all 2,025 triples (q,w,j), unpacks the 48-bit fields of tripleWord and checks the row totals against tripleTicks.
 
 | Route | Keys | Cells | Stored sum, μG (rounded) | Booked ticks of 2⁻³² μG |
 |---|---|---:|---:|---:|
@@ -108,3 +110,83 @@ where A=1+z, X=x+y, W=x at t=26 and X otherwise, and L indicates zero lag. This 
 For **newDirect** use Uniform2754ChainDirectFix.csv, column quarter. Uniform2754ChainDirectFixInner.py joins the partial and aligned inputs at tier q+1 with the refined transfer, applies the width-load weight and 1025/1024. Uniform2754ChainDirectFixJoin.py selects the 1,500 keys. Use section 5 with all admitted restart indices and the extra grant. Do not add the overlapping plain, partial or mixed columns.
 
 For every priorDirect key the booking in ticks equals ⌈2³²·price⌉. For every newDirect key it equals 4096·⌈2²⁰·price⌉. All inactive prices and bookings vanish. Therefore the positive excess of these **stored** charges is zero in each row before pruning, leaving the full reserve (minimum 11,489 ticks in row zero). This closes the route and rounding audit. It leaves the two replay inequalities and the omission proof above, plus the enclosure of the actual coefficients used in both routes.
+
+## 8. A separating prefix coefficient on both routes
+
+**Paper counterexample.** Treat T₂₈(K,A,B,C,D) as the unscaled continuation variable in closing, so its grid coefficient includes Colors.scale. In every pilot cell put H=q+1 and take
+
+    K = 1+[j=27],   A = H−K−2,   B=C=D=0.
+
+The join coefficient is **zero**. The grid coefficient is **strictly positive**. Consequently a proof for arbitrary nonnegative continuation tables fails even after averaging over heads and pooling first shapes, restart choices and labels. This does not compare the two dot products at the actual rolled table.
+
+### Join support
+
+**Paper.** In section 5, zero B,C,D forces i=j=l=0 in the stop polynomial and excludes each extra reuse. Thus f=A and K+A≤H−3−ε. Our index has K+A=H−2. This argument applies to both the cubic and quarter inputs, independently of the values stored in P or the rank tables.
+
+### A positive grid family
+
+**Proved identities.** [contractedEq](../../src/Uniform2754ChainThreeGrid.lean), [allEq](../../src/Uniform2754ChainThreeContract.lean) and [foldEq](../../src/Uniform2754ChainThreeOpening.lean) undo the signed columns. The resulting terms count accepted rank tuples and multiply nonnegative label fees. Cold labels have all five options A,B,C,D,none. In [assign](../../src/Uniform2754ChainThreeAssign.lean), the near endpoint passes through [Journey.atCut](../../src/Uniform2754ChainThreeCut.lean). Its cold account is ordinary fresh. Thus it can contribute to A even though the stop polynomial has no such monomial.
+
+**Paper construction.** Use s=2 and (e,extra)=(0,none), eligible with fraction one. Set t=j+1 and b=28. Keep target bit j equal to zero and, if t<b, bit t equal to zero. This has head share α=1/2 if t=b and 1/4 otherwise. All target owners are allowed. Work in relative sites, subtracting the target site at the indicated date, modulo 2049.
+
+1. Pick one of the q−3 ordinary labels outside the three roles. Follow the target through b and take the centered lane. The inserted label follows through t and takes the required one at t. It is centered if t=b and otherwise stays cold through b by taking subsequent zero turns. In the latter case give it lane A.
+2. At t choose differences 514,513,513 for far, middle, near. Relative to twice the target's site at t the marker sites at t+1 must be 1028,1027,1026. Indeed [markedSite](../../src/Uniform2754ChainThreePins.lean) gives 2+1−(1024+v) modulo 2049 for v=0,1,2 in this reflected frame. Take turns 0,1,0 respectively. On the next edge take 1 for the near label as required. Take all other remaining turns through b zero. All three are cold at b. Give far and middle the idle lane and near lane A. Conditions beyond b restrict the supporting seed suffix even though the trace ends at b.
+3. Put each of the q−4 remaining labels in A with relative site 64 at b. No such label supplies a visit, send or child pair at j. Indeed its difference at t equals (64+x−y)/2^(b−t) modulo 2049 for suffix integers x,y below 2^(b−t). The script checks all these differences and the three marker differences against the sibling at 1 and its children 2,3. The selected centered label sends at j without visiting or providing a pair.
+4. For the [schedule](../../src/Uniform2754ChainThreeSlots.lean), require the selected label's digits to be at least the target's at all dates below b except j, and strictly less at j. Its sends pass every earlier and restarted test, and the original test at j fails. Other ranks are free. In each of the first six blocks equal digit sum forces equality of the whole word. In block six count ordered rank pairs satisfying these four comparisons. Call the product of the seven rank probabilities Rⱼ. It is positive using the actual multiplicities in [Alias29Alphabet](../../src/Alias29Alphabet.lean).
+
+### Lower bound in the grid normalization
+
+**Paper.** Fix the target and the selected label. Normalize each label's debit by w·2⁴⁶. This follows from scalar by cancelling 64/w owner copies per helper, averaging the 64 target owner codes and cancelling the rank counts including [Leftovers](../../src/Uniform2754ChainRepairPhysicalProductRanks.lean). The rank fraction Rⱼ remains. The idle debit uses actual cardinality. For a nonempty fresh or resized centered set the normalized active debit is peak/(w·2ᵇ), by [Tight](../../src/Uniform2754ChainThreeTight.lean), [Idle.debit](../../src/Uniform2754CompleteIdleBins.lean) and [Density.debit](../../src/Uniform2754CompleteDebit.lean).
+
+Put N=w·2ᵇ, m=⌊w·2ᵗ/2049⌋. Every specified site at t has at least m prefixes by reducing the unrolled interval. For each label the retained seeds all have one fixed site at b. Fix a common admissible suffix per label for active lanes. Partitioning these seeds by trace, the sum of the fiber maxima is at least the size of that fixed [key](../../src/Uniform2754CompleteDensity.lean) across the traces. This counts distinct seeds even if several have the same trace. For idle lanes allow every suffix after the last imposed bit. Hence the following lower bounds multiply.
+
+| Label | Normalized contribution |
+|---|---:|
+| Selected and inserted, each | 1/N |
+| Far and middle, each | m/(w·2^max(b,t+1)) |
+| Near | m/N |
+| Each other ordinary label | ⌊N/2049⌋/N |
+
+The selected label is distinguished by its hot flag among the ordinary nonroles, so the q−3 choices are disjoint. Multiply the product by weight·unitCap·(q)₃·(q−3)·α·Rⱼ·A!·(w·2^(t+1)·2). The factorial comes from Colors.scale and the last factor is the grant cost.
+
+**Exact arithmetic check.** Run `python3 -I -B docs/reduction/scripts/three_grid_separator.py --exact` for the rational lower bounds on grid coefficient minus join coefficient. The script uses the alphabet directly because the comparison precedes the continuation. Without the flag it prints log₂ of each positive lower bound, rounded for display. These are coefficients per unit of T₂₈, not excess charges over the booking.
+
+| Row | (25,0) | (25,1) | (24,1) | (24,2) | (27,2) |
+|---|---:|---:|---:|---:|---:|
+|0|4.683|1.425|−2.577|−8.711|1.282|
+|12|−80.966|−82.564|−86.566|−92.532|−85.347|
+|24|−171.287|−171.224|−175.226|−181.025|−174.732|
+
+**Open.** A fixed-table argument could use relations among different continuation entries. Alternatively a different book could retain label-specific restrictions on early use. Neither follows from the independent-coefficient test.
+
+## 9. Size after charging the continuation
+
+**The coefficient alone has different units from tripleCell.** Write L for the lower bound in section 8 and B for tripleCell. The witness would suffice to prove an overrun at a fixed table T if T₂₈(K,A,0,0,0) > B/L. This test has no dependence on any other census entry. There is no such lower bound just from nonnegativity.
+
+**Paper, for the replay polynomial.** One explicit nonnegative part of the continuation can be evaluated without the complete transfer. Retain only ordinary words with no holes, no marker assignments or reuse, and K centers all following through 44. At date 28 take the free sibling-visit alternative for each fresh role in any of the four slots, yielding 4·(1/2)=2 per role before the factorial. No such role survives. In later words take no fresh roles. Let Dᵣ(K) be the probability that K independent helper ranks collectively dominate each digit of the target in word law r, and G(K) the exact guard probability with K aligned helpers. The restricted value is
+
+    T₀ = (2^A/A!) · 16^(−4K) · D_middle(K) · D_last(K)^3 · G(K).
+
+For D use inclusion-exclusion on the four digits, powering the one-helper avoidance probability to K. For G use only the aligned column in the guard polynomial and its Kth power. The unrefined and refined rank populations agree here since the deficiency mask is empty. The term uses the constant branch of the marker product and zero reassignments in both transfers. Thus L·T₀ is a lower bound for this grid family **evaluated on the positive replay continuation**. A lower bound on arbitrary Lean Menus would additionally require showing they include this branch. An upper comparison from Lean to replay cannot be reversed.
+
+**Exact arithmetic check.** The separator script prints L, B/L, T₀ and L·T₀/B in log₂ units, or as fractions with `--exact`. The following entries are log₂(L·T₀/B). The largest ratio is about 2^−13.884. This partial continuation does not establish any overrun. It also cannot certify that the full table fits.
+
+| Row | (25,0) | (25,1) | (24,1) | (24,2) | (27,2) |
+|---|---:|---:|---:|---:|---:|
+|0|−32.889|−31.882|−39.796|−45.931|−13.884|
+|12|−164.080|−162.863|−165.868|−164.887|−144.243|
+|24|−290.809|−289.581|−293.605|−292.610|−270.620|
+
+For row zero the log₂ thresholds B/L in that order are −24.331, −25.338, −17.423, −11.289, −32.282. In particular the positive log₂ coefficient at (25,0) is **not** a 4.683-bit booking excess.
+
+## 10. Physical contact versus the opening sum
+
+**Proved interface.** [Lane.honest](../../src/Uniform2754ChainRepairPhysicalPoolView.lean) requires A to imply [near](../../src/Uniform2754ChainRepairPhysicalNear.lean). This means an actual Used step during the word or a current Visit with now. [restore](../../src/Uniform2754ChainRepairPhysicalBackward.lean) gives this implication for physical backward lanes. In contrast, Opening.options checks only centrality. A positive Idle.debit is a price and does not establish contact.
+
+**Paper, j=24,25.** In this witness the near marker at t+1 has relative site 1026 since turn t is zero. Its forced outward bit gives difference 3 or 4 at t+2. At 28 the difference is therefore in 3…9. Through the next four steps neither child nor send can meet the target's child pair. A now visit at slot u with positive grade g has u+g+2≤4 and actual generation g or g+1. Grade zero uses generation zero. All those candidate sites are excluded by doubling the difference interval and testing the oriented marker positions. The script checks the entire range of future turns. Thus **the physical contribution to this A assignment is zero** at these dates. In particular it is not necessary to pay this witness in a tighter physical opening.
+
+**Paper, j=27.** Here site 28 precedes the forced outward edge. A genuine near contact can occur. With target site zero at 28, take target turns 1,0 at 28,29. The three marker sites at 29 are 1028,1027,1026. Their pairs at 30 cover 4,5,6,7, so the failed sibling at 27 is Joined. The near label takes 1 at 29, visits 4 and sends to 3, precisely the target sibling. Its site before that send differs from the target's 1. This is Used. A following center can fail rank at 29 and pass the other three tests in that word, with the near rank supplying the missing digit. Subsequent centered matches and an equal terminal word suffice. Far and middle need no suffix appointment. This establishes possible local use, without asserting that every label assignment in the expanded grid is physically necessary. In particular a common-child substitution that has already carried this contact must avoid paying it twice. One cannot infer a universal ban on near A from the marker name.
+
+**A separate spurious term at every date.** In the same prefix exchange the A and idle choices of near and far. The coefficient stays positive because the far account has positive grade-one returned tariff and the near seed count is positive. Far and middle are actual grade-one Visits in block 24. The theorem absentVisit rules out near at 28 for either. This second lane assignment has zero physical mass even at 27.
+
+**Paper interface repair.** Reject A only with a proof that every supported seed for that label lacks near contact, including all permitted shifts. In [afterDraw](../../src/Uniform2754ChainRepairPhysicalAdmission.lean) retain the honesty conclusion currently discarded by `obtain ⟨ok,_⟩ := restore …`. Transport it through the starting-lane projection. Thread the resulting restriction through the admitted tags. In [evaluateIdle](../../src/Uniform2754CompleteIdleBins.lean) the fiber argument only uses membership of taggedStart for tags actually in V. Replace the full startSet premise by this membership and use the filtered set in idleRolling, idleRate and the quotient bound. Only then filter Opening.options in the book. Dropping terms solely in the final arithmetic would leave the existing price theorem unusable. A separate common-child argument or fixed-continuation comparison remains necessary for the real case.
