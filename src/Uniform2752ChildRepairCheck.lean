@@ -15,8 +15,9 @@ tangent offset, run on the points of the child grid. Parametric: no tables.
   `LineOK S l k m C (cost z A B)` (`Uniform2752ChildOffsets`), the hypothesis of `envelopeK`/`linear`.
 * `approvedOff m k q ls`: every line of `ls` has positive scale and passes `checkOff` from point `2`;
   `approvedOff_sound` gives both facts for every index, in the form `linear` takes.
-* `Line.checkPl` is the check without offset (the private `Line.check`); `checkOff_zero`: at
-  `k = 0` the offset check is `checkPl`.
+* `Line.checkPl` is the check without offset; `checkOff_zero`: at `k = 0` the offset check is
+  `checkPl`. (Its clauses are copied from the private 2,753 `Line.check`; that module is not on
+  main, so no equation between the two is proved here.)
 `S` is `Alias29.SearchCost.S` throughout. Namespace `Uniform2752.Reuse`.
 -/
 set_option autoImplicit false
