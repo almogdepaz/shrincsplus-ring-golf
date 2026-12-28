@@ -5,10 +5,10 @@ import Uniform2754IncompleteAreaWidePack
 The area sides on a window of stops.
 
 `Win.Area` is one window: `k` stops from `s0`, `t` lanes, each lane with its own coefficients
-`I l` and `E l`.  Its distance bank `bank j` holds, at digit `d·t+l`, the area units of lane `l` at
+`I l` and `E l` and its own first level `m l`.  Its distance bank `bank j` holds, at digit `d·t+l`, the area units of lane `l` at
 distance `d` for level `j`.  At the endpoint `e` the window reads the slice of the bank whose digit
-for stop `y` sits at distance `y - e` (zero below the endpoint), multiplies it digitwise into the
-row with the plane product, and rounds `c₁·v + c₂·v·U` up by `2^shift`, where `c₁` and `c₂` round
+for stop `y` sits at distance `y - e` (zero below the endpoint), masks the row to the lanes active at the
+level of `e` (`m l ≤ j`), multiplies it digitwise into the row with the plane product, and rounds `c₁·v + c₂·v·U` up by `2^shift`, where `c₁` and `c₂` round
 the basic price `a₁/a₂` and `a₁/(a₂·Q)` up.  The bank is stored less a per-level offset
 `base0 j`, so the plane product runs over the few bits of `U - base0 j` and the offset is one scalar
 multiplication.  `Grid` collects the checks that keep every digit in
@@ -25,7 +25,7 @@ structure Area where
   s0 : ℕ
   L : ℕ
   h : ℕ
-  m : ℕ
+  m : ℕ → ℕ
   p : ℕ
   Q : ℕ
   I : ℕ → ℕ → ℕ → ℕ
@@ -71,6 +71,27 @@ def deltaAt (j : ℕ) : ℕ :=
 theorem deltaAtEq {j : ℕ} (hj : j ≤ 10) : b.deltaAt j = b.delta j := by
   interval_cases j <;> rfl
 
+/-- All ones in the digits of the lanes active at level `j`, zero in the others. -/
+def mask (j : ℕ) := vec b.w b.size (fun i => if b.m (i % b.t) ≤ j then 2^b.w - 1 else 0)
+
+/-- `mask`, selected by a literal match as `deltaAt` is. -/
+def maskAt (j : ℕ) : ℕ :=
+  match j with
+  | 0 => b.mask 0
+  | 1 => b.mask 1
+  | 2 => b.mask 2
+  | 3 => b.mask 3
+  | 4 => b.mask 4
+  | 5 => b.mask 5
+  | 6 => b.mask 6
+  | 7 => b.mask 7
+  | 8 => b.mask 8
+  | 9 => b.mask 9
+  | _ => b.mask 10
+
+theorem maskAtEq {j : ℕ} (hj : j ≤ 10) : b.maskAt j = b.mask j := by
+  interval_cases j <;> rfl
+
 def slice (e j : ℕ) :=
   ((b.deltaAt j <<< (2048*b.t*b.w)) >>> ((b.s0+2048-e)*b.t*b.w)) % 2^(b.size*b.w)
 
@@ -81,11 +102,10 @@ def coef (e : ℕ) : ℕ × ℕ :=
   (upward (a.1*2^b.shift) a.2,upward (a.1*2^b.shift) (a.2*b.Q))
 
 def cost (e v : ℕ) :=
-  if b.m ≤ (decode e).1 then
-    roundUp b.w b.size (b.work+10) b.shift
-      ((b.coef e).1*v + (b.coef e).2*(b.base0 (decode e).1*v +
-        product b.w b.size b.work (b.slice e (decode e).1) v 0 b.len))
-  else 0
+  let u := v &&& b.maskAt (decode e).1
+  roundUp b.w b.size (b.work+10) b.shift
+    ((b.coef e).1*u + (b.coef e).2*(b.base0 (decode e).1*u +
+      product b.w b.size b.work (b.slice e (decode e).1) u 0 b.len))
 
 def seed (r : ℕ) :=
   if b.s0 ≤ r ∧ r < b.s0+b.k then (b.scale*ones b.w b.t) <<< ((r-b.s0)*b.t*b.w) else 0

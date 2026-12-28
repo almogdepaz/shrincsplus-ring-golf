@@ -3,8 +3,10 @@ import Uniform2754IncompleteAreaWideCounts
 import Uniform2754IncompleteAreaGenerated
 /-!
 The area sides on a window of stops: `areaSideLe` bounds `areaSide` for every lane `l < t` and
-stop `y` of the window `Win.Area` by the digit `(y-s0)·t+l` of the first output (if `m = 0`) or
-the second, given `Grid` and the one Boolean `check gap A B`.
+stop `y` of the window `Win.Area` by the digit `(y-s0)·t+l` of the first output (if `m l = 0`) or
+the second, given `Grid` and the one Boolean `check gap A B`.  The cost masks the input to the lanes
+active at the level of the endpoint (`maskDigit`), so lanes of one window may start at different
+levels.
 -/
 namespace Short2755.Primary.RootGame.Alias29.Reentry.Ordinary2754.Triple.Repair.Lag.Physical.Assembly
 open Finset Contacts Batch Cover Uniform2754.HighSource
@@ -151,6 +153,51 @@ theorem sliceAt (g : b.Grid) {j x e y l : ℕ} (hj : j ≤ 10) (hl : l < b.t)
     rw [mul_comm,Nat.mul_add_mod,Nat.mod_eq_of_lt hl]
   rw [q,r]
 
+theorem maskSmall (b : Area) (j i : ℕ) :
+    (if b.m (i % b.t) ≤ j then 2^b.w - 1 else 0) < 2^b.w := by
+  have : 0 < 2^b.w := by positivity
+  split <;> omega
+
+/-- The input masked to the lanes active at level `j`. -/
+theorem maskVec (g : b.Grid) {j z : ℕ} (hj : j ≤ 10) (lim : z < 2^(b.size*b.w)) :
+    z &&& b.maskAt j =
+      vec b.w b.size (fun i => if b.m (i % b.t) ≤ j then digit b.w i z else 0) := by
+  have hw : 0 < b.w := by have := g.room; omega
+  rw [Area.maskAtEq b hj,Area.mask]
+  conv_lhs => lhs; rw [←(vecDigit b.w b.size z).trans (Nat.mod_eq_of_lt lim)]
+  rw [_root_.Uniform2754.SideEval.Wide.band (f := fun i => digit b.w i z)
+    (hf := fun _ _ => Nat.mod_lt _ (by positivity)) (hg := fun i _ => maskSmall b j i)]
+  congr 1
+  funext i
+  split
+  · rw [Nat.and_two_pow_sub_one_eq_mod]
+    exact Nat.mod_eq_of_lt (Nat.mod_lt _ (show 0 < 2^b.w by positivity))
+  · exact Nat.and_zero _
+
+theorem maskDigit (g : b.Grid) {j z i : ℕ} (hj : j ≤ 10) (lim : z < 2^(b.size*b.w))
+    (hi : i < b.size) :
+    digit b.w i (z &&& b.maskAt j) = if b.m (i % b.t) ≤ j then digit b.w i z else 0 := by
+  rw [maskVec g hj lim,digitVec _ hi]
+  intro i _
+  split
+  · exact Nat.mod_lt _ (by positivity)
+  · positivity
+
+theorem maskFits (g : b.Grid) {e z : ℕ} (ok : b.fits e z = true) :
+    b.fits e (z &&& b.maskAt (decode e).1) = true := by
+  have hw : 0 < b.w := by have := g.room; omega
+  have hk : b.work ≤ b.w := by have := g.room; omega
+  unfold Area.fits at ok ⊢
+  obtain ⟨lim,bd⟩ := (guardIff hw hk).mp ok
+  refine (guardIff hw hk).mpr ⟨lt_of_le_of_lt Nat.and_le_left lim,?_⟩
+  have hj : (decode e).1 ≤ 10 := Nat.sub_le _ _
+  rw [maskVec g hj lim]
+  apply vecBelow hk
+  intro i _
+  split
+  · exact bd i
+  · positivity
+
 theorem valLt (g : b.Grid) {e z : ℕ} (he : 0 < e) (small : e < 2048)
     (ok : b.fits e z = true) {i : ℕ} (hi : i < b.size) :
     (b.coef e).1*digit b.w i z +
@@ -182,10 +229,12 @@ theorem valLt (g : b.Grid) {e z : ℕ} (he : 0 < e) (small : e < 2048)
   have p1 : 0 < 2^b.shift := by positivity
   omega
 
-/-- The digit of the window cost for the input `z`, at an active level. -/
+/-- The digit of the window cost before the mask, for the input `z`. -/
 theorem costDigit (g : b.Grid) {e z i : ℕ} (he : 0 < e) (small : e < 2048)
-    (ok : b.fits e z = true) (age : b.m ≤ (decode e).1) (hi : i < b.size) :
-    digit b.w i (b.cost e z) =
+    (ok : b.fits e z = true) (hi : i < b.size) :
+    digit b.w i (roundUp b.w b.size (b.work+10) b.shift
+      ((b.coef e).1*z + (b.coef e).2*(b.base0 (decode e).1*z +
+        product b.w b.size b.work (b.slice e (decode e).1) z 0 b.len))) =
       ((b.coef e).1*digit b.w i z + (b.coef e).2*(b.base0 (decode e).1*digit b.w i z +
         digit b.w i z*digit b.w i (b.slice e (decode e).1)) + (2^b.shift-1)) / 2^b.shift := by
   have hw : 0 < b.w := by have := g.room; omega
@@ -214,8 +263,7 @@ theorem costDigit (g : b.Grid) {e z i : ℕ} (he : 0 < e) (small : e < 2048)
     conv_lhs => arg 1; arg 2; rw [zv]
     conv_lhs => arg 2; arg 2; arg 1; arg 2; rw [zv]
     rw [times,times,plus,times,plus]
-  rw [Area.cost,if_pos age,prod,comb,
-    roundUpEq hw (by have := g.wide; omega) val]
+  rw [prod,comb,roundUpEq hw (by have := g.wide; omega) val]
   have big (i) (hi : i < b.size) :
       ((b.coef e).1*digit b.w i z + (b.coef e).2*(b.base0 (decode e).1*digit b.w i z +
         digit b.w i z*u i) + (2^b.shift-1)) / 2^b.shift < 2^b.w := by
@@ -225,32 +273,32 @@ theorem costDigit (g : b.Grid) {e z i : ℕ} (he : 0 < e) (small : e < 2048)
 
 theorem costBelow (g : b.Grid) {e z : ℕ} (he : 0 < e) (small : e < 2048)
     (ok : b.fits e z = true) : Below b.w (2^(b.work+10)) (b.cost e z) := by
-  by_cases age : b.m ≤ (decode e).1
-  · intro i
-    by_cases hi : i < b.size
-    · rw [costDigit g he small ok age hi,Nat.div_lt_iff_lt_mul (by positivity),←pow_add]
-      exact valLt g he small ok hi
-    · rw [Area.cost,if_pos age]
-      have hw : 0 < b.w := by have := g.room; omega
-      have lim : roundUp b.w b.size (b.work+10) b.shift
-          ((b.coef e).1*z + (b.coef e).2*(b.base0 (decode e).1*z +
-            product b.w b.size b.work (b.slice e (decode e).1) z 0 b.len)) < 2^(b.size*b.w) := by
-        unfold roundUp
-        refine lt_of_le_of_lt Nat.and_le_right ?_
-        have : Uniform2754.SideEval.Wide.ones b.w b.size * ((1 <<< (b.work+10))-1) =
-            vec b.w b.size (fun _ => (1 <<< (b.work+10))-1) := by
-          rw [Uniform2754.SideEval.Wide.onesEq b.w b.size hw,mul_comm,times]
-          simp
-        rw [this]
-        refine vecBound fun _ _ => ?_
-        rw [Nat.shiftLeft_eq,one_mul]
-        have : 2^(b.work+10) ≤ 2^b.w := Nat.pow_le_pow_right (by decide) (by have := g.room; omega)
-        have : 0 < 2^(b.work+10) := by positivity
-        omega
-      rw [digitHigh lim (by omega)]
-      positivity
-  rw [Area.cost,if_neg age]
-  exact _root_.Uniform2754.SideEval.Wide.Win.Area.belowZero (by positivity)
+  have ok' := maskFits g ok
+  unfold Area.cost
+  dsimp only
+  generalize z &&& b.maskAt (decode e).1 = u at ok' ⊢
+  intro i
+  by_cases hi : i < b.size
+  · rw [costDigit g he small ok' hi,Nat.div_lt_iff_lt_mul (by positivity),←pow_add]
+    exact valLt g he small ok' hi
+  have hw : 0 < b.w := by have := g.room; omega
+  have lim : roundUp b.w b.size (b.work+10) b.shift
+      ((b.coef e).1*u + (b.coef e).2*(b.base0 (decode e).1*u +
+        product b.w b.size b.work (b.slice e (decode e).1) u 0 b.len)) < 2^(b.size*b.w) := by
+    unfold roundUp
+    refine lt_of_le_of_lt Nat.and_le_right ?_
+    have : Uniform2754.SideEval.Wide.ones b.w b.size * ((1 <<< (b.work+10))-1) =
+        vec b.w b.size (fun _ => (1 <<< (b.work+10))-1) := by
+      rw [Uniform2754.SideEval.Wide.onesEq b.w b.size hw,mul_comm,times]
+      simp
+    rw [this]
+    refine vecBound fun _ _ => ?_
+    rw [Nat.shiftLeft_eq,one_mul]
+    have : 2^(b.work+10) ≤ 2^b.w := Nat.pow_le_pow_right (by decide) (by have := g.room; omega)
+    have : 0 < 2^(b.work+10) := by positivity
+    omega
+  rw [digitHigh lim (by omega)]
+  positivity
 
 /-- Rounding the price and the price per unit separately, then the sum up by `2^s`. -/
 theorem feeRound {a1 a2 Q U v z s : ℕ} (h2 : 0 < a2) (hQ : 0 < Q) (hv : v ≤ z) :
@@ -290,7 +338,7 @@ def areaLane (b : Area) (l y gap : ℕ) : _root_.Uniform2754.SideEval.Wide.Win.L
   U := 2^b.work
   cost := b.cost
   fits := b.fits
-  f := areaFee b.m b.L b.h b.p b.Q (b.I l) (b.E l) y
+  f := areaFee (b.m l) b.L b.h b.p b.Q (b.I l) (b.E l) y
 
 theorem seedSmall (g : b.Grid) (r : ℕ) :
     b.scale*Uniform2754.SideEval.Wide.ones b.w b.t < 2^(b.t*b.w) ∧ Below b.w (2^b.work) (b.scale*Uniform2754.SideEval.Wide.ones b.w b.t) := by
@@ -357,7 +405,14 @@ theorem laneValid (g : b.Grid) {l y : ℕ} (hl : l < b.t) (hy0 : b.s0 ≤ y) (hy
       have := Nat.mul_le_mul_right b.t (show y-b.s0+1 ≤ b.k by omega)
       rw [Nat.succ_mul] at this
       omega
-    rw [costDigit g pos small ok age hi]
+    have hk : b.work ≤ b.w := by have := g.room; omega
+    have lim := ((guardIff hw hk).mp ok).1
+    have md : ((y-b.s0)*b.t+l) % b.t = l := by
+      rw [mul_comm,Nat.mul_add_mod,Nat.mod_eq_of_lt hl]
+    unfold Area.cost
+    dsimp only
+    have hj : (decode e).1 ≤ 10 := Nat.sub_le _ _
+    rw [costDigit g pos small (maskFits g ok) hi,maskDigit g hj lim hi,md,if_pos age]
     have mix : b.base0 (decode e).1*digit b.w ((y-b.s0)*b.t+l) z +
         digit b.w ((y-b.s0)*b.t+l) z*digit b.w ((y-b.s0)*b.t+l) (b.slice e (decode e).1) =
         digit b.w ((y-b.s0)*b.t+l) z*(digit b.w ((y-b.s0)*b.t+l) (b.slice e (decode e).1) +
@@ -376,8 +431,8 @@ theorem laneValid (g : b.Grid) {l y : ℕ} (hl : l < b.t) (hy0 : b.s0 ≤ y) (hy
 
 theorem areaSideLe (g : b.Grid) {l y : ℕ} (hl : l < b.t) (hy0 : b.s0 ≤ y) (hy : y < b.s0+b.k)
     {gap A B : ℕ} (ok : b.check gap A B = true) :
-    areaSide b.m b.L b.h b.p b.Q (b.I l) (b.E l) gap y b.scale ≤
-      digit b.w ((y-b.s0)*b.t+l) (if b.m = 0 then A else B) := by
+    areaSide (b.m l) b.L b.h b.p b.Q (b.I l) (b.E l) gap y b.scale ≤
+      digit b.w ((y-b.s0)*b.t+l) (if b.m l = 0 then A else B) := by
   have v := laneValid g hl hy0 hy gap
   obtain ⟨flag,roots⟩ := checkSplit ok
   have done : (areaLane b l y gap).checked := by
