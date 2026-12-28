@@ -117,7 +117,12 @@ jobs:
 
       - name: Install elan and pinned toolchain
         run: |
-          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          set -o pipefail
+          for i in 1 2 3 4 5; do
+            curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o elan-init.sh && break
+            echo "elan-init download failed (try $i); retrying"; sleep $((i * 15))
+          done
+          sh elan-init.sh -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
       - name: Cache .lake packages and build cache
