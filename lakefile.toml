@@ -9643,6 +9643,7 @@ globs = [
   "Uniform2754FinalWindow",
   "Uniform2754FinalWitness",
   "Uniform2754Flags",
+  "Uniform2754GapLoadThreeZero",
   "Uniform2754Header",
   "Uniform2754HeaderAllowance",
   "Uniform2754HeaderForecast",
