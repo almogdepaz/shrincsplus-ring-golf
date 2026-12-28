@@ -2494,6 +2494,7 @@ globs = [
   "KeygenEntry2752",
   "KeygenEntryOther2752",
   "KeygenHandoffBranchFields",
+  "KeygenHandoffParentFields",
   "KeygenImage2752",
   "KeygenImageChecks",
   "KeygenInitialData",
