@@ -3444,6 +3444,7 @@ globs = [
   "SignLoadedVisits",
   "SignLogAgree2752",
   "SignLogImage2752",
+  "SignLogKeys2752",
   "SignLogRun2752",
   "SignLogSites2752",
   "SignLogTransport2752",
