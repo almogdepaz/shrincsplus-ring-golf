@@ -2288,6 +2288,7 @@ globs = [
   "HT3LazyRightList",
   "HT3LazyRightModulus",
   "HT3LazyRightNodeClean",
+  "HT3LazyRightReturn",
   "HT3LazyRightRun",
   "HT3LazyRightSlot",
   "HT3LazyRightStart32",
