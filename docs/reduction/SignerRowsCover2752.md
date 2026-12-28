@@ -136,8 +136,11 @@ always in the fresh tail.
 * **(I6) Charge.** `dₖ` is the stage's charged work. The caps give `hard k`. This is (a)'s
   business; (d) only needs `dₖ` to be a function of the blocks, which Lemma A gives.
 
-**Known risk to (I2): cross-region reads.** The 26 December finding on the old route was that a
-stage reads a carry leaf lying in the tree that the *next* stage searches. If that read survives in
+**Known risk to (I2): cross-region reads.** The 26 December finding on the old, bottom-up route
+was that a stage reads a carry leaf lying in the tree that the *next* stage searches. In the
+redesign's top-down order that carry comes from the stage above, which has already run, so the
+read lands in an earlier region. The risk that remains is a stage reading a cell of a *lower*
+region before that stage runs (see [SignerGiveUpCover2752](SignerGiveUpCover2752.md) §2). If such a read exists in
 the redesign image, then stage `k` reads a cell of `R_{k−1}(α_{k−1} p)`. Lemma A then fails for
 header-based blocks, because stage `k` would see part of `b_{k−1}`. There are two repairs, both
 keeping `Visit4`:
