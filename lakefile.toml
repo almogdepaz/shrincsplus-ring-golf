@@ -3208,6 +3208,7 @@ globs = [
   "SignLoadedVisits",
   "SignLookupTable",
   "SignLoopTermination",
+  "SignLowerBufferSymm",
   "SignLowerChildren",
   "SignLowerDivide",
   "SignLowerFrames",
