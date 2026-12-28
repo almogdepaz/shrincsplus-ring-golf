@@ -2425,6 +2425,7 @@ globs = [
   "HT3LiveRowNonroot",
   "HT3LiveSavedFrame",
   "HT3LiveSavedTree",
+  "HT3LiveSavedValue",
   "HT3LiveTableFinish",
   "HT3LiveTableStart",
   "HT3LiveTipLeft",
