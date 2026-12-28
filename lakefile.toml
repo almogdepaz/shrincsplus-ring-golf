@@ -20164,6 +20164,7 @@ globs = [
   "WarmRect2752",
   "WarmRectangle2752",
   "WarmRegion2752",
+  "WarmRegistry2752",
   "WarmRep2752",
   "WarmRepack2752",
   "WarmResidue2752",
