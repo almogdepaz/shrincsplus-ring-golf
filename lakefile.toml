@@ -2245,6 +2245,7 @@ globs = [
   "HT3LazyCross65Node",
   "HT3LazyCross65Start",
   "HT3LazyDown131LimitWord",
+  "HT3LazyDown131Node",
   "HT3LazyDown131Start",
   "HT3LazyDown261Cursor",
   "HT3LazyDown261Left",
