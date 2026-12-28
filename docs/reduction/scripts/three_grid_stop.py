@@ -73,7 +73,7 @@ def terminal(k,h):
     price = sum(comb(h,j)*x*quote(i,h-j,d)
                 for j in range(h+1) for d,row in enumerate(masks(k,j))
                 for i,x in enumerate(row) if x)
-    return max(0,price)/factorial(h)
+    return max(Q(0),price)/factorial(h)
 
 
 @cache
