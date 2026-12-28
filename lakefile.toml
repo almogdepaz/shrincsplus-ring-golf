@@ -3903,6 +3903,8 @@ globs = [
   "Uniform2752ChargedFeed",
   "Uniform2752ChargedNode",
   "Uniform2752ChildOffsets",
+  "Uniform2752ChildRepairCheck",
+  "Uniform2752ChildRepairNode",
   "Uniform2752Clash",
   "Uniform2752ColumnsCellData",
   "Uniform2752ColumnsScalarCell",
