@@ -3195,6 +3195,7 @@ globs = [
   "SignLowerSeek",
   "SignLowerStartup",
   "SignLowerTip",
+  "SignLowerTwoBufferWord",
   "SignLowerTwoSlotBound",
   "SignLowerTwoSource",
   "SignLowerWalk",
