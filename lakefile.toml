@@ -3163,6 +3163,7 @@ globs = [
   "SignCounts2752",
   "SignCyclesStrict",
   "SignDrawFacts",
+  "SignEarlierSourceCases",
   "SignEntry2752",
   "SignFirstScan",
   "SignGateBranch",
