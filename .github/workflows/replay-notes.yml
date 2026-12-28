@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: ["three_grid_aligned","three_grid_restart_screen","three_grid_restricted"]
+        group: ["warm_shift_2752","warm_pieces_2752","warm_interfaces_2752 warm_caps_2752 warm_policy_2752 warm_modules_2752 warm_scale_2752 warm_trim_2752 warm_trim_budget_2752","three_grid_pair_review three_grid_rebooking three_grid_restarts AreaBlocksLemma Uniform2754WorkerThreeFirstUse Uniform2754WorkerThreeRestarts Uniform2754WorkerThreeUnitReturn Uniform2754WorkerThreeInteriorFold Uniform2754WorkerThreeInteriorFoldCheck"]
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:

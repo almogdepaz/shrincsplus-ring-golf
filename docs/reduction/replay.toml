@@ -1,3 +1,36 @@
+[AreaBlocksCost]
+note = "AreaBlocks2752.md"
+missing = "generated IncompleteStageMoments.csv and IncompletePackJoinRows.csv"
+
+[AreaBlocksLemma]
+note = "AreaBlocks2752.md"
+lines = ["93932 block comparisons checked"]
+
+[Uniform2754WorkerThreeAllocation]
+note = "Uniform2754WorkerThreeAllocation.md"
+missing = "published comparison value for the default checker counts"
+
+[Uniform2754WorkerThreeFirstUse]
+note = "Uniform2754WorkerThreeFirstUse.md"
+lines = ["first-site comparisons 101040"]
+
+[Uniform2754WorkerThreeInteriorFold]
+note = "Uniform2754WorkerThreeInteriorFold.md"
+args = ["--width", "16", "--load", "21", "--trace"]
+lines = ["Selected µG 188191991/1048576"]
+
+[Uniform2754WorkerThreeInteriorFoldCheck]
+note = "Uniform2754WorkerThreeInteriorFold.md"
+lines = ["Mask fields 56640", "Tail coefficients 139177"]
+
+[Uniform2754WorkerThreeRestarts]
+note = "Uniform2754WorkerThreeRestarts.md"
+lines = ["extra delay cases 1342"]
+
+[Uniform2754WorkerThreeUnitReturn]
+note = "Uniform2754WorkerThreeUnitReturn.md"
+lines = ["release and target cases 1534", "return factors 112840"]
+
 [three_grid_aligned]
 note = "ThreeGridAligned.md"
 needs = ["GMP", "git"]
@@ -15,3 +48,124 @@ note = "ThreeGridRestricted.md"
 needs = ["GMP", "git"]
 report_inputs = [["7"]]
 lines = ["| 9 | 21.104963 | 6.3023718 | 5.6197961 | 11.922168 | 56.49 | 9 |", "| Sum | 1157.9264 | 171.43406 | 285.5019 | 456.93596 | 39.46 | 89 |"]
+
+[three_grid_pair_review]
+note = "ThreeGridPairReview.md"
+lines = ["20 3 4 5", "28 11 12 13"]
+
+[three_grid_rebooking]
+note = "ThreeGridRebooking.md"
+# The two date-11 charges agree for row 0 (Uniform2754WorkerThreeFirstUse.md).
+lines = ["0 30173 10020 10020 40193 40193"]
+
+[three_grid_restarts]
+note = "ThreeGridRestarts.md"
+needs = ["GMP", "git"]
+# The default prints individual cells, not the sums in the table.
+line_count = 8
+
+[three_grid_roll]
+note = "ThreeGridRoll.md"
+args = ["29", "4"]
+needs = ["c++", "git"]
+lines = ["29 32 4939 1.7729399916861726e-14", "29 4 272240 1.5556547472197294e-40"]
+
+[warm_all_2752]
+note = "WarmAll2752.md"
+missing = "pilot WarmQuoteJ0At2752.lean through WarmQuoteJ9At2752.lean"
+
+[warm_caps_2752]
+note = "WarmCaps2752.md"
+lines = ["3432 starts, 3003 invoice prefixes, 0 earlier minima"]
+
+[warm_consumer_2752]
+note = "WarmConsumer2752.md"
+missing = "pilot checkout including WarmBook2752.lean and WarmMasks2752.lean"
+
+[warm_interfaces_2752]
+note = "WarmTrim2752.md"
+lines = ["digits 1800", "lanes 926"]
+
+[warm_linked_2752]
+note = "WarmRegen2752.md"
+missing = "pilot checkout including WarmMenu2752.lean and WarmDualInput2752.lean"
+
+[warm_modules_2752]
+note = "WarmModules2752.md"
+# First and last rows of the linked WarmModules2752.csv.
+lines = ["WarmLaneK0At2752,15,91,22545030,1744590,eb0f82a896939a94a445505f9388d53b982de16e98400ff4f208918146ee7a9c", "WarmLaneK28At2752,10,70,7865610,815430,d38adc82b535ca0d99ced3078ed21f779bc30dde169bce6f85e42d9f0d1e93c0"]
+
+[warm_pieces_2752]
+note = "WarmPieces2752.md"
+args = ["--list", "28"]
+line_count = 75
+
+[warm_policy_2752]
+note = "WarmPolicy2752.md"
+lines = ["26 loads, 1091584 actions, 34059 bytes"]
+
+[warm_pool_2752]
+note = "WarmPool2752.md"
+missing = "published comparison value for the generated word or tag table"
+
+[warm_quotes_2752]
+note = "WarmRowBridge2752.md"
+missing = "pilot checkout including WarmQuoteJ0At2752.lean"
+
+[warm_read_2752]
+note = "WarmRowBridge2752.md"
+missing = "published comparison value for the printed digit counts"
+
+[warm_scale_2752]
+note = "WarmScale2752.md"
+lines = ["hex dual field bytes 4597828400", "amount positions 1506960 337280"]
+
+[warm_shift_2752]
+note = "WarmShift2752.md"
+args = ["--all"]
+lines = ["matched roots 104"]
+
+[warm_source_2752]
+note = "WarmSource2752.md"
+missing = "matching pilot WarmSource2752.lean for the generated source"
+
+[warm_trim_2752]
+note = "WarmTrim2752.md"
+lines = ["passes and states before and after grouping [111, 17154, 141, 19714]"]
+
+[warm_trim_budget_2752]
+note = "WarmTrim2752.md"
+lines = ["registry bytes 576775 with lane schedule 1029155"]
+
+[warm_all_fee_2752]
+uncited = true
+
+[warm_book_2752]
+uncited = true
+
+[warm_dual_check_2752]
+uncited = true
+
+[warm_dual_input_2752]
+uncited = true
+
+[warm_front_check_2752]
+uncited = true
+
+[warm_interval_2752]
+uncited = true
+
+[warm_masks_2752]
+uncited = true
+
+[warm_menu_2752]
+uncited = true
+
+[warm_menu_fields_2752]
+uncited = true
+
+[warm_rear_check_2752]
+uncited = true
+
+[warm_weights_2752]
+uncited = true
