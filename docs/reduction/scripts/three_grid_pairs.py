@@ -7,6 +7,7 @@ from math import ceil, comb, factorial, lcm, perm, prod
 from pathlib import Path
 import importlib.util
 import subprocess
+import sys
 import tempfile
 
 spec = importlib.util.spec_from_file_location('row', Path(__file__).with_name('three_grid_row.py'))
@@ -85,7 +86,7 @@ def marker(t, wide=False):
     return 4 if wide else 0
 
 
-def paths_at(d):
+def paths_at(d, silent=False):
     # Kinds 0,1,2 are live, ordinary arrival and selected silent arrival.
     # Output coordinates are idle, active, live and a special count
     # (new role at 16, active denied A at 24).
@@ -101,6 +102,12 @@ def paths_at(d):
         x = prim(v) / 2
         yield (1, v, 1 << i, 0, exit(v, x))
         yield (1, v, 0, 1 << i, exit(v, x, True))
+        if silent:
+            # Silent unit releases earn the same credit as visible visits.
+            yield (2, v, 0, 0, exit(v, x))
+            if v == 27:
+                yield (1, v, 0, 0, (0, 0, x, 0))
+            continue
         active = x * R.density(27 - v) if d >= 20 else 0
         active += hidden(v)
         if v == 19:
@@ -117,7 +124,7 @@ def paths_at(d):
             yield (kind, d + start - 1, 0 if end == 4 else 1 << end, test, (0, 0, x, 0) if end == 4 else exit(d + end, x))
 
 
-def atoms(d, extra):
+def atoms(d, extra, silent=False):
     name = H.M.U.wordname(d)
     words = B.words(name)
     r = sum(words.values())
@@ -126,7 +133,7 @@ def atoms(d, extra):
         miss = 8
     if extra and d == 24:
         miss |= 4
-    paths = list(paths_at(d))
+    paths = list(paths_at(d, silent))
     den = lcm(*(Q(x).denominator for *_, vec in paths for x in vec)) * A.denominator
     counts = defaultdict(lambda: [0] * 16)
     hit = [(n, B.hits(name, x)) for x, n in words.items()]
@@ -166,8 +173,8 @@ def atoms(d, extra):
     return (r, r * den, [(v, w) for v, w in counts.items() if any(w)])
 
 
-def mat(worker, d, extra):
-    r, den, data = atoms(d, extra)
+def mat(worker, d, extra, silent=False):
+    r, den, data = atoms(d, extra, silent)
     n = 14 if d < 20 else 11
     print(d, extra, len(data), flush=True)
     print(n, len(data), 3 if d == 16 else n if d == 24 else 0, file=worker.stdin)
@@ -246,7 +253,11 @@ def solve(extra, matrices):
                     st[e, l, u0, x0, y0, z, h] += (mult * v + 363) // 364
     scale = P.rows.weight(10, 0) * P.rows.unit_cap(0) * perm(14, 3) * Q(1, 2048 ** 3 * S ** 2)
     return scale * ans * (14 * hidden(16) * A * A if extra else 1)
+
+
 if __name__ == '__main__':
+    assert sys.argv[1:] in ([], ['--silent'])
+    silent = bool(sys.argv[1:])
     assert blank(28) == blank(29) == Q(1, 2048)
     for t in range(17, 21):
         for r in (1, 2):
@@ -262,13 +273,13 @@ if __name__ == '__main__':
         src = str(Path(__file__).with_suffix('.cpp'))
         subprocess.run(['c++', '-O3', '-std=c++17', '-isystem', '/opt/homebrew/include', '-L/opt/homebrew/lib', src, '-lgmpxx', '-lgmp', '-o', exe], check=True)
         with P.M.processor(exe) as worker:
-            matrices = {(d, x): mat(worker, d, x) for d in range(0, 28, 4) for x in ([False, True] if d in (12, 24) else [False])}
+            matrices = {(d, x): mat(worker, d, x, silent) for d in range(0, 28, 4) for x in ([False, True] if not silent and d in (12, 24) else [False])}
     # One center surviving the whole word has no selectable inner.
     for (d, extra), matrix in matrices.items():
         mask = 12 if d == 24 and extra else 8 if d == 24 or extra else 0
         exact = R.X.ranks(H.M.U.wordname(d), 1, 0)[mask][1]
         assert sum(w for e, k, x, g, w in matrix[0, 1, 0] if not e and k == 1) == ceil(S * exact)
     regular = solve(False, matrices)
-    double = solve(True, matrices)
+    double = 0 if silent else solve(True, matrices)
     print('regular', float(regular), 'two silent', float(double))
     print('total', ceil((regular + double) * 2 ** 32), float(regular + double))
