@@ -60,7 +60,9 @@ def delayed(u,z):
         yield a,u+z[0]-a,z[1],z[2],comb(u,a)
 
 
-def prefix(j,index,row=10,entries=delayed):
+def prefix(j,index,row=10,entries=delayed,ages=None):
+    if ages is not None:
+        assert (j,index,row)==(27,0,10) and ages in ('all','omit4')
     q = row+4
     w,F,t,b = 16<<index,7-index,j+1,4*(j//4+1)
     f = max(0,4*((t-13)//4))
@@ -89,7 +91,8 @@ def prefix(j,index,row=10,entries=delayed):
 
     def exit_at(v,x):
         r = b-v-1
-        return x,x/(512 if r<=3 else 1536) if r<=8 else 0,0
+        active = r <= (9 if ages else 8) and not (ages=='omit4' and r==4)
+        return x,x/(512 if r<=3 else 1536) if active else 0,0
 
     def triples(d):
         starts = [(0,0,Q(1))]+[(1,i,first(d+i-1)/2) for i in range(4)]
@@ -120,12 +123,14 @@ def prefix(j,index,row=10,entries=delayed):
         final = int(d+4==b)
         mat = matrix(d,tuple(triples(d)),1<<(j-d) if final else 0)
         out = Counter()
+        # In the pilot the three active counts fit in separate base-16 digits.
+        place = 16**((b-d-4)//4) if ages and d>=b-12 else 1
         for (l,u,h,*z),p in st.items():
             for a,ready,old,recent,ways in entries(u,z):
                 y = p.numerator*ways*S//p.denominator
                 for k,r,x in mat[l,a]:
                     assert k+r<=l+a+final
-                    out[k,ready,h+r,old,recent,z[3],l+a+final-k-r] += y*x//S
+                    out[k,ready,h+place*r,old,recent,z[3],l+a+final-k-r] += y*x//S
         st = {g:Q(p,S) for g,p in out.items() if p}
         if d+4==f:
             st = sample(st,w,F,t,f,q)
@@ -133,10 +138,15 @@ def prefix(j,index,row=10,entries=delayed):
     idle,key = rates(w,F,b)
     scale = P.rows.weight(row,index)*P.rows.unit_cap(index)*perm(q,3)*keep
     for (l,u,h,*z),p in st.items():
-        assert l+u+h+sum(z)==q-2
+        groups = (h%16,h//16%16,h//256) if ages else (h,)
+        assert l+u+sum(groups)+sum(z)==q-2
         for a in range(u+1):
             weight = scale*p*Q(996,1000)**sum(z)*comb(u,a)*idle**(u-a)*key**a
-            result[l,h,a] += weight
+            if ages:
+                for i in range(z[0]+1):
+                    result[l,*groups,a+i] += weight*comb(z[0],i)*Q(1,4096)**i
+            else:
+                result[l,h,a] += weight
     return result
 
 

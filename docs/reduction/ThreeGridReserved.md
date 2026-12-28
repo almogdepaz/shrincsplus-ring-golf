@@ -55,3 +55,5 @@ Append `--rates` to replace reservations by the [two cohort multipliers](ThreeGr
 Even zeroing both short return rates leaves this calculation above booking. Removing the old options is only a diagnostic. An unobserved helper can still be active in the continuation.
 
 The separate `--no-excess` diagnostic changes just the fours in the scheduling table to twos. This omits the excess needed for a singleton send followed by a possible gap-nine return. The difference between the two scheduled sums includes the cost of allowing that excess anywhere in the eligible word. Do not subtract the unscheduled (2,2) run from the scheduled upper to estimate this effect.
+
+The matched diagnostic gives 25905296527 ticks. The scheduled upper including the excess is higher by 112394829 ticks, about 0.026169 μG. See [Aging](ThreeGridAging.md) for the separate effect of retaining more mandatory lane charges in the directed comparison.
