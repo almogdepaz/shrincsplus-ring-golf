@@ -58,6 +58,25 @@ it across rows. Each row times the local dependencies first, then the root alone
 Compare dependency times **in the same order**, not as three cold builds. The
 summary excludes external setup and reports peak child RSS separately for each phase.
 
+The separate [reduction note replay](.github/workflows/replay-notes.yml) runs
+manually and on Wednesdays at 03:17 UTC. Use a fresh full checkout (some checks
+read historical Git objects), Python 3.11 or later and a POSIX host. From the root:
+
+```sh
+python3 -I -B tools/replay_notes.py --check   # inventory and citations only
+python3 -I -B tools/replay_notes.py three_grid_opening deep_middle_guard
+python3 -I -B tools/replay_notes.py           # all checks; can take hours
+```
+
+Each table in [replay.toml](docs/reduction/replay.toml) names a script without
+`.py`, its citing note and one or two complete stdout lines. Optional `args`
+can include `{out}` for a temporary directory. Missing prerequisites (including
+C++, GMP or Boost), unavailable inputs and helper modules are listed as skips.
+A nonzero exit, timeout (`--timeout`, default 1,800 seconds per script) or missing
+line fails the replay. The summary lists checks over ten minutes and mismatches.
+Peak resident set size (RSS) is the child high-water mark, not the sum across
+concurrent processes. Reproduction checks the published calculation, not its proof.
+
 CI checks the module list, imports, exclusions and Lean source files before
 running the Python tests and regenerating the D1 bundle. For quick feedback
 in a clean checkout, run `python3 tools/buildable.py --check-globs` followed by

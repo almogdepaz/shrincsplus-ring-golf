@@ -1,0 +1,333 @@
+# Each table names a Python script without .py. Match whole stdout lines.
+
+[three_grid_opening]
+note = "ThreeGridOpening.md"
+lines = ["Both orientations, both near generations and all cut offsets passed."]
+
+[three_grid_head]
+note = "ThreeGridCapLemma.md"
+lines = ["0 107.49 (25, 0)", "24 91.09 (25, 1)"]
+
+[three_grid_blocks]
+note = "ThreeGridCapLemma.md"
+lines = ["0 +69.61 +70.35 +68.50 +62.21 +70.32", "24 +62.47 +63.12 +76.20 +76.66 +64.54"]
+
+[three_grid_path]
+note = "ThreeGridCapLemma.md"
+lines = ["0 25 0 +81.95 +72.55 +62.21 +52.60 +47.80 +37.79", "24 27 2 +72.53 +64.25 +56.30 +49.41 +48.83 +42.28"]
+
+[three_grid_history]
+note = "ThreeGridCapLemma.md"
+lines = ["0 25 0 36.43 36.38 34.09", "24 25 0 40.16 40.15 38.96"]
+
+[three_grid_margin]
+note = "ThreeGridMargin.md"
+lines = ["0 7 0 9.536743164e-07 9.841394312e-07 3.046511478e-08", "0 19 0 1.304317266e-06 3.756275127e-06 2.451957862e-06"]
+
+[three_grid_idle]
+note = "ThreeGridIdle.md"
+lines = ["0 7.4221021e-05 0.00021217892 0.00040675137 0.00010453576", "12 3.331369 0 0.10040076 0"]
+
+[three_grid_prices]
+note = "ThreeGridPriceSoundness.md"
+missing = "private continuation CSVs"
+
+[deep_final]
+note = "DeepFinal.md"
+needs = ["Boost"]
+lines = ["45 114961936", "99a8bed1ddc2cc5e4c68e8559d7111d612ff74d9fea196ad3d2b2a80fde23c4a f7eae39c6c3c10473ff8d3d6f143600ae3a8ea93353756c679bf6b27c37b9a06 114961936 816 205"]
+
+[deep_final_tables]
+note = "DeepFinal.md"
+lines = ["Matched 45 direct rows and 1128 terminal entries", "Matched final generations through degree 45 at heights 2 to 9"]
+
+[deep_first_interval]
+note = "DeepFirstInterval.md"
+args = ["early"]
+lines = ["Totals Counter({16: 211675572, 32: 177127020, 64: 1690047}) cases 19584 slack (millionths) 8107 max interval (trillionths, up) 1"]
+
+[deep_joint_census]
+note = "DeepJointCensus.md"
+needs = ["Boost"]
+lines = ["Joint output 99a8bed1ddc2cc5e4c68e8559d7111d612ff74d9fea196ad3d2b2a80fde23c4a"]
+
+[deep_large_referee]
+note = "DeepLargeReferee.md"
+needs = ["Boost"]
+lines = ["Bill 520025277/1048576 margin to booking 67770417079/131072000"]
+
+[deep_large_work]
+note = "DeepLargeClosure.md"
+needs = ["Boost"]
+lines = ["11242397 375187 386936851"]
+
+[deep_middle_guard]
+note = "DeepMiddle.md"
+lines = ["Guard and exit additions agree. Cap tests 850 minimum slack 14"]
+
+[deep_sweep_forward]
+note = "DeepSweep.md"
+lines = ["Minimum margin (millionths of a tick) 20396", "Maximum rounding loss (ceiling in trillionths) 1"]
+
+[late_direct_closed]
+note = "LateDirectClosedForm.md"
+needs = ["GMP"]
+lines = ["Entries, max code, hex digits 2087544 28585 8350176", "High ticks 667405745"]
+
+[late_direct_probe]
+note = "LateDirectShared.md"
+needs = ["GMP"]
+args = ["{out}"]
+lines = ["a31739d23f69eb24e03e17617023f9a48729386aa3f37a40bd939666574c25e5  LateDirectOpeningData.lean", "3c783bb5f1c6dd6f721fc40d5e52ed1de7ca1d288dfefc20e14af97cadb1f9ab  LateDirectSampleData.lean"]
+
+[late_direct_referee]
+note = "LateDirectReferee.md"
+lines = ["age and pair-list cases 37700", "pooled degree and cut cases 48521"]
+
+[late_direct_shared]
+note = "LateDirectShared.md"
+needs = ["GMP"]
+lines = ["bits 7 hex digits 97223 ticks 656565225 worst (64, 20) slack ppm 871 failed []"]
+
+[Uniform2752LargeRowsReplay]
+note = "../CHECKLIST.md"
+needs = ["Boost"]
+lines = ["hm ticks 9286386", "hf ticks 114961936"]
+
+[Uniform2754WorkerThreeLarge]
+note = "Uniform2754WorkerThreeLarge.md"
+needs = ["Boost"]
+lines = ["Middle by width 5551413 3702880 32093", "D in µG 520025277/1048576 ticks 520025277"]
+
+[Uniform2754WorkerThreeEarlyArcs]
+note = "Uniform2754WorkerThreeInterior.md"
+helper = "Uniform2754WorkerThreeInteriorCheck"
+
+[Uniform2754WorkerThreeEarlyBlocks]
+note = "Uniform2754WorkerThreeInterior.md"
+helper = "Uniform2754WorkerThreeInterior"
+
+[Uniform2754WorkerThreeEarlyPrices]
+note = "Uniform2754WorkerThreeInterior.md"
+helper = "Uniform2754WorkerThreeInterior"
+
+[Uniform2754WorkerThreeEarlyRates]
+note = "Uniform2754WorkerThreeEarlySweep.md"
+helper = "Uniform2754WorkerThreeEarly"
+
+[Uniform2754WorkerThreeEarlySieve]
+note = "Uniform2754WorkerThreeInterior.md"
+helper = "Uniform2754WorkerThreeInterior"
+
+[Uniform2754WorkerThreeEarlySweep]
+note = "Uniform2754WorkerThreeEarlySweep.md"
+helper = "Uniform2754WorkerThreeEarly"
+
+[Uniform2754WorkerThreeEarlyWave]
+note = "Uniform2754WorkerThreeEarly.md"
+helper = "Uniform2754WorkerThreeEarlyCheck"
+
+[Uniform2754WorkerThreeEarlyWords]
+note = "Uniform2754WorkerThreeInterior.md"
+helper = "Uniform2754WorkerThreeInteriorCheck"
+
+[Uniform2754WorkerThreeInteriorPrices]
+note = "Uniform2754WorkerThreeInterior.md"
+helper = "Uniform2754WorkerThreeInterior"
+
+[Uniform2754WorkerThreeInteriorWords]
+note = "Uniform2754WorkerThreeInterior.md"
+helper = "Uniform2754WorkerThreeInteriorCheck"
+
+[Uniform2754WorkerThreeLateInvoices]
+note = "Uniform2754WorkerThreeLate.md"
+helper = "Uniform2754WorkerThreeLate"
+
+[Uniform2754WorkerThreeLatePlans]
+note = "Uniform2754WorkerThreeLateProjection.md"
+helper = "Uniform2754WorkerThreeLateProjection"
+
+[Uniform2754WorkerThreeLateRates]
+note = "Uniform2754WorkerThreeLate.md"
+helper = "Uniform2754WorkerThreeLate"
+
+[Uniform2754WorkerThreeLateSat]
+note = "Uniform2754WorkerThreeLate.md"
+helper = "Uniform2754WorkerThreeLate"
+
+[Uniform2754WorkerThreeLateTail]
+note = "Uniform2754WorkerThreeLate.md"
+helper = "Uniform2754WorkerThreeLate"
+
+[Uniform2754WorkerThreeLateTicks]
+note = "Uniform2754WorkerThreeLate.md"
+helper = "Uniform2754WorkerThreeLate"
+
+[Uniform2754WorkerThreeMenuGuide]
+note = "Uniform2754WorkerThreeMenu.md"
+helper = "Uniform2754WorkerThreeMenu"
+
+[Uniform2754WorkerThreeMenuRank]
+note = "Uniform2754WorkerThreeMenu.md"
+helper = "Uniform2754WorkerThreeMenu"
+
+[Uniform2754WorkerThreeMenuRows]
+note = "Uniform2754WorkerThreeMenu.md"
+helper = "Uniform2754WorkerThreeMenu"
+
+[Uniform2754WorkerThreeMomentsGuard]
+note = "Uniform2754WorkerThreeMoments.md"
+helper = "Uniform2754WorkerThreeMoments"
+
+[Uniform2754WorkerThreeMomentsRank]
+note = "Uniform2754WorkerThreeMoments.md"
+helper = "Uniform2754WorkerThreeMoments"
+
+[Uniform2754WorkerThreePathFactors]
+note = "Uniform2754WorkerThreeFactors.md"
+helper = "Uniform2754WorkerThreeFactors"
+
+[Uniform2754WorkerThreeProductColumns]
+note = "Uniform2754WorkerThreeProductBand.md"
+helper = "Uniform2754WorkerThreeProductGuard"
+
+[Uniform2754WorkerThreeProductEdges]
+note = "Uniform2754WorkerThreeRankStep.md"
+helper = "Uniform2754WorkerThreeRankStep"
+
+[Uniform2754WorkerThreeProductPage]
+note = "Uniform2754WorkerThreeProductBand.md"
+helper = "Uniform2754WorkerThreeProductBand"
+
+[Uniform2754WorkerThreeProductRadii]
+note = "Uniform2754WorkerThreeProductScalar.md"
+helper = "Uniform2754WorkerThreeProductScalar"
+
+[Uniform2754WorkerThreeProductSelection]
+note = "Uniform2754WorkerThreeProductBand.md"
+helper = "Uniform2754WorkerThreeProductBand"
+
+[Uniform2754WorkerThreeProductSignals]
+note = "Uniform2754WorkerThreeProductSteps.md"
+helper = "Uniform2754WorkerThreeProductEvents"
+
+[Uniform2754WorkerThreeSixEntry]
+note = "Uniform2754WorkerThreeSix.md"
+helper = "Uniform2754WorkerThreeSix"
+
+[Uniform2754WorkerThreeSixFlow]
+note = "Uniform2754WorkerThreeSix.md"
+helper = "Uniform2754WorkerThreeSix"
+
+[Uniform2754WorkerThreeSixInputs]
+note = "Uniform2754WorkerThreeWalkGuard.md"
+helper = "Uniform2754WorkerThreeWalkGuard"
+
+[Uniform2754WorkerThreeSixPrefix]
+note = "Uniform2754WorkerThreeWalkGuard.md"
+helper = "Uniform2754WorkerThreeWalkGuard"
+
+[Uniform2754WorkerThreeSixRank]
+note = "Uniform2754WorkerThreeWalkGuard.md"
+helper = "Uniform2754WorkerThreeWalkGuard"
+
+[Uniform2754WorkerThreeWalkFees]
+note = "Uniform2754WorkerThreeWalk.md"
+helper = "Uniform2754WorkerThreeWalk"
+
+[KeygenScanMoment]
+note = "KeygenScanMoment.md"
+lines = ["keys: 400", "slack blocks: 402.5"]
+
+[KeygenUsualCoupling]
+note = "KeygenUsual.md"
+lines = ["all equal"]
+
+[fs_owner_reserve]
+note = "FSOwnerCount2752.md"
+lines = ["Checked both image digests, 616 pairs, 1104 menu prefixes and all margins"]
+
+[warm_charge_2752]
+note = "WarmCharge2752.md"
+needs = ["git"]
+lines = ["terminal 103713903664 posted 1062628088447 retained 1062751088447"]
+
+[warm_inputs_2752]
+note = "WarmInputs2752.md"
+needs = ["git"]
+lines = ["indexed 6473 names in 416 modules", "terminal 103713903664 posted 1062628088447 retained 1062751088447"]
+
+[Uniform2754WorkerThreeWalk]
+note = "Uniform2754WorkerThreeWalk.md"
+lines = ["total in billionths of a micro-unit 36608571"]
+
+[Uniform2754WorkerThreeWalkSum]
+note = "Uniform2754WorkerThreeLastWalk.md"
+lines = ["terminal 103713903664 balance 13865002336"]
+
+[Uniform2754WorkerThreeHighWalk]
+note = "Uniform2754WorkerThreeHighWalk.md"
+args = ["13", "14", "15", "16", "17", "18", "19"]
+needs = ["c++"]
+lines = ["total in billionths of a micro-unit 29230677762"]
+
+[Uniform2754WorkerThreeLate]
+note = "Uniform2754WorkerThreeLate.md"
+needs = ["GMP"]
+lines = ["High 649482363 Direct 665816948", "With the quoted projection and incomplete bounds 1140215916 late ticks"]
+
+[Uniform2754WorkerThreeColumns]
+note = "Uniform2754WorkerThreeColumns.md"
+needs = ["git"]
+lines = ["SHA256, integer roots 63ff21ae4af2016f66c4673948e7cd0d8f1f02fc13e117410e13ab1ba8741dbf", "SHA256, unweighted 84 rows 5156214cb9d03ee1bd81d2598fe22d101051c8c452e0737b18d7f15debd92f9b"]
+
+[Uniform2754WorkerThreeEarly]
+note = "Uniform2754WorkerThreeEarly.md"
+lines = ["SHA256 of bounds 8fd4a57f5978504381c33a3a6f84b654cc9ff1c202e08a11fe270a67fcb3e1b5"]
+
+[Uniform2754WorkerThreeFactors]
+note = "Uniform2754WorkerThreeFactors.md"
+lines = ["Clipped counts 030bca5c3ec9dc052642315a510f9a7ed1b3ecdf6c08760d7c781c2d965ad05f"]
+
+[Uniform2754WorkerThreeGuard]
+note = "Uniform2754WorkerThreeGuard.md"
+needs = ["Boost"]
+lines = ["Joint transcript b673ee6605383767dde6cd7f45a6ade8b6b72dd3da80b4937b0164140b62be2d", "Detail 01d1bd9ebc3acc7ff0fa1e023c34080f233bbb98dcadc561bb9157a4dd9ee028"]
+
+[Uniform2754WorkerThreeInterior]
+note = "Uniform2754WorkerThreeInterior.md"
+lines = ["Rows 75 digest 7a6f13ef3f7824ffe7e6f628f1645623156b0cbb7c25f0bdc6020191d04d9c83", "Width 16 ticks 1655141945"]
+
+[Uniform2754WorkerThreeInteriorCheck]
+note = "Uniform2754WorkerThreeInterior.md"
+lines = ["Forward digest 2661596db86c1a0ce86df22bb2d81df0bec09aef42d59ae0b69c4c403cb55047"]
+
+[Uniform2754WorkerThreeMenu]
+note = "Uniform2754WorkerThreeMenu.md"
+lines = ["policy 91cdd4178a7d479b3e23f82e001cf4a7427d63ba2a8b875510c070f4d041d232", "prices 58abf43904f703fd1f544a3d7eeb02c6ce274ca65464a15554267c2abec368e4"]
+
+[Uniform2754WorkerThreeMixed]
+note = "Uniform2754WorkerThreeMixedRows.md"
+lines = ["sha256 a8324dd73aef79edb9276115ae91acebb601f88bf43b9c8b1d0f776118d8b16b"]
+
+[Uniform2754WorkerThreeMoments]
+note = "Uniform2754WorkerThreeMoments.md"
+args = ["--degree", "28"]
+lines = ["numerators 6b170d5164175f331b9fc41038517103742a2fb0ead1af811a825d69c8bcf286", "positive parts 671e4e17b019fc6ec81b3d97e949d9d8fb350e58b25542924e6d98ad10c90dae"]
+
+[Uniform2754WorkerThreeOpeningGrant]
+note = "Uniform2754WorkerThreeOpeningGrant.md"
+lines = ["ranks 31020 parent sites 251909 join cuts 59072", "guard words, cases, overlaps 165 326700 30 local coordinates 5152"]
+
+[Uniform2754WorkerThreeProductBand]
+note = "Uniform2754WorkerThreeProductBand.md"
+lines = ["Page records 1b0467867018d109d5d27cfbf9b6f712c0c702c240cecd588e02f54140b2c91e"]
+
+[Uniform2754WorkerThreeSix]
+note = "Uniform2754WorkerThreeSix.md"
+lines = ["SHA256 of prices 001e7fc234103585dfddc927c8ff4b0721315043cf7bcbd69ad81f1b15d0f7ab"]
+
+[Uniform2754WorkerThreeTargets]
+note = "Uniform2754WorkerThreeTargets.md"
+needs = ["git"]
+lines = ["sha256 --targets 21681331970c581e6595c0f157aac1cacf42b38984334700ad4b8206d4957316", "33 triples, 99 targets, unique d=2 for every direct cell"]

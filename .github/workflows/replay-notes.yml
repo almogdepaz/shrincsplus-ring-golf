@@ -1,0 +1,33 @@
+name: Replay reduction notes
+
+on:
+  push:
+    branches: [almogdepaz/note-replay-pilot]
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    if: github.repository == 'almogdepaz/shrincsplus-ring-golf'
+    strategy:
+      fail-fast: false
+      matrix:
+        family: [three_grid, deep, late]
+    runs-on: ubuntu-latest
+    timeout-minutes: 95
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Some checks read source files at earlier published revisions.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Check the runner against its fixtures
+        run: python3 -B -m unittest discover -s tools -p 'test_replay_notes.py' -v
+      - name: Check the priority scripts with draft expectations
+        run: |
+          python3 -I -B tools/replay_notes.py --timeout 660 \
+            $(python3 -c 'import tomllib; print(*(n for n in tomllib.load(open("docs/reduction/replay.toml","rb")) if n.startswith("${{ matrix.family }}_")))' )
