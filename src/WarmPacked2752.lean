@@ -61,7 +61,7 @@ theorem bill_eq (g : Layout) (f : Level) (p w : Nat) :
   cases hs : g.flipS <;> cases hi : g.flipH <;>
     simp [bill, mix, cell, factor, hs, hi, Nat.shiftLeft_eq, Nat.add_mul] <;> ac_rfl
 
-def packedPush (g : Layout) (x : Mode) (f : Level) (d w : Nat) :=
+def directPush (g : Layout) (x : Mode) (f : Level) (d w : Nat) :=
   if w = 0 then 0 else
   let k := bill g f x.pad w
   if x.fresh then
@@ -69,6 +69,98 @@ def packedPush (g : Layout) (x : Mode) (f : Level) (d w : Nat) :=
     let z := w >>> t
     k - ((bill g f x.pad z - bill g f 12 z) <<< t)
   else k
+
+def pair (flip : Bool) (s a b : Nat) :=
+  if flip then b + (a <<< s) else a + (b <<< s)
+
+def fixRow (w t a u : Nat) :=
+  w*a - (((w >>> t)*(a-u)) <<< t)
+
+def packedPush (g : Layout) (x : Mode) (f : Level) (d w : Nat) :=
+  if w = 0 then 0 else
+  let row := pair g.flipH g.bits
+  let a := row (max f.a (x.pad*f.b)) f.b
+  let c := row (max f.c (x.pad*f.e)) f.e
+  let u := if x.fresh then row (max f.a (12*f.b)) f.b else a
+  let v := if x.fresh then row (max f.c (12*f.e)) f.e else c
+  let lo := fixRow w (plane g*d) a u
+  let hi := if c = 4*a ∧ v = 4*u then lo <<< 2 else fixRow w (plane g*d) c v
+  pair g.flipS (line g) lo hi
+
+theorem fix_eq (w t a u : Nat) (hu : u ≤ a) :
+    fixRow w t a u = (w - ((w >>> t) <<< t))*a + ((w >>> t) <<< t)*u := by
+  have z : (w >>> t) <<< t ≤ w := by
+    rw [Nat.shiftLeft_eq,Nat.shiftRight_eq_div_pow]
+    exact Nat.div_mul_le_self _ _
+  let k := (w >>> t) <<< t
+  have h : k*u ≤ k*a := Nat.mul_le_mul_left _ hu
+  have h' : k*a ≤ w*a := Nat.mul_le_mul_right _ z
+  have e : ((w >>> t)*(a-u)) <<< t = k*(a-u) := by
+    simp only [k,Nat.shiftLeft_eq]; ac_rfl
+  rw [fixRow,e,Nat.mul_sub,Nat.sub_mul]
+  change w*a - (k*a-k*u) = w*a-k*a+k*u
+  omega
+
+theorem fix_scale (w t a u : Nat) (hu : u ≤ a) :
+    fixRow w t (4*a) (4*u) = fixRow w t a u <<< 2 := by
+  rw [fix_eq _ _ _ _ (Nat.mul_le_mul_left 4 hu),fix_eq _ _ _ _ hu,
+    Nat.shiftLeft_eq _ 2,show (2:Nat)^2 = 4 by decide,Nat.add_mul]
+  ac_rfl
+
+theorem pair_le (b : Bool) (s : Nat) {a c u v : Nat} (ha : u ≤ a) (hc : v ≤ c) :
+    pair b s u v ≤ pair b s a c := by
+  cases b <;> simp only [pair,Nat.shiftLeft_eq,Bool.false_eq_true,if_false,if_true]
+  · exact Nat.add_le_add ha (Nat.mul_le_mul_right _ hc)
+  · exact Nat.add_le_add hc (Nat.mul_le_mul_right _ ha)
+
+theorem fix_pair (w t : Nat) (b : Bool) (s a c u v : Nat) (ha : u ≤ a) (hc : v ≤ c) :
+    pair b s (fixRow w t a u) (fixRow w t c v) =
+      fixRow w t (pair b s a c) (pair b s u v) := by
+  rw [fix_eq _ _ _ _ ha,fix_eq _ _ _ _ hc,fix_eq _ _ _ _ (pair_le b s ha hc)]
+  cases b <;> simp only [pair,Nat.shiftLeft_eq,Bool.false_eq_true,if_false,if_true,
+    Nat.mul_add,Nat.add_mul] <;> ac_rfl
+
+def horizontal (g : Layout) (p a b : Nat) :=
+  pair g.flipH g.bits (max a (p*b)) b
+
+theorem horizontal_le (g : Layout) {p q : Nat} (hp : p ≤ q) (a b : Nat) :
+    horizontal g p a b ≤ horizontal g q a b :=
+  pair_le _ _ (Nat.max_le.mpr ⟨Nat.le_max_left _ _,
+    Nat.le_trans (Nat.mul_le_mul_right _ hp) (Nat.le_max_right _ _)⟩) (Nat.le_refl _)
+
+theorem pair_mix (g : Layout) (f : Level) (p : Nat) :
+    pair g.flipS (line g) (horizontal g p f.a f.b) (horizontal g p f.c f.e) =
+      mix g f p := by
+  cases hs : g.flipS <;> cases hi : g.flipH <;>
+    simp [horizontal,pair,mix,cell,factor,hs,hi,Nat.shiftLeft_eq,Nat.add_mul] <;> ac_rfl
+
+theorem fix_both (w t : Nat) (b : Bool) (s a c u v : Nat) (ha : u ≤ a) (hc : v ≤ c) :
+    pair b s (fixRow w t a u)
+      (if c = 4*a ∧ v = 4*u then fixRow w t a u <<< 2 else fixRow w t c v) =
+      fixRow w t (pair b s a c) (pair b s u v) := by
+  rw [← fix_pair w t b s a c u v ha hc]
+  split
+  next e => rw [e.1,e.2,fix_scale w t a u ha]
+  rfl
+
+theorem packed_eq (g : Layout) (x : Mode) (f : Level) (d w : Nat) (hx : 12 ≤ x.pad) :
+    packedPush g x f d w = directPush g x f d w := by
+  unfold packedPush directPush
+  by_cases h : w = 0
+  · simp [h]
+  cases hf : x.fresh
+  · simp only [if_neg h,Bool.false_eq_true,if_false]
+    rw [fix_both _ _ _ _ _ _ _ _ (Nat.le_refl _) (Nat.le_refl _)]
+    change fixRow _ _ (pair _ _ (horizontal g x.pad f.a f.b) (horizontal g x.pad f.c f.e))
+      (pair _ _ (horizontal g x.pad f.a f.b) (horizontal g x.pad f.c f.e)) = _
+    rw [pair_mix,bill_eq]
+    simp [fixRow,Nat.mul_comm]
+  · simp only [if_neg h,if_true]
+    erw [fix_both _ _ _ _ _ _ _ _ (horizontal_le g hx f.a f.b) (horizontal_le g hx f.c f.e)]
+    change fixRow _ _ (pair _ _ (horizontal g x.pad f.a f.b) (horizontal g x.pad f.c f.e))
+      (pair _ _ (horizontal g 12 f.a f.b) (horizontal g 12 f.c f.e)) = _
+    rw [pair_mix,pair_mix,bill_eq,bill_eq,bill_eq,← Nat.sub_mul,fixRow,
+      Nat.mul_comm w, Nat.mul_comm (w >>> _)]
 
 theorem packed_zero (g : Layout) (x : Mode) (f : Level) (d : Nat) :
     packedPush g x f d 0 = 0 := by simp [packedPush]
@@ -88,7 +180,8 @@ theorem correction (g : Layout) (x : Mode) (f : Level) (d : Nat) (a : Nat → Na
     by_cases hn : n = 0 <;> simp [hn,k,l,padding]
   rw [e]
   have h := weighted (plane g) d a k l le
-  unfold packedPush
+  rw [packed_eq g x f d _ hx]
+  unfold directPush
   split
   next hw => rw [hw,Nat.mul_zero] at h; omega
   dsimp only
