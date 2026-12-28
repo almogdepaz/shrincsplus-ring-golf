@@ -2419,6 +2419,7 @@ globs = [
   "HT3LiveTableFinish",
   "HT3LiveTableStart",
   "HT3LiveTipSlot",
+  "HT3LiveTipStart",
   "HT3LoopCost2752",
   "HT3LoopFixed2752",
   "HT3LoopFull2752",
