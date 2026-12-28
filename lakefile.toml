@@ -2249,6 +2249,7 @@ globs = [
   "HT3LazyComparedPersistent",
   "HT3LazyComparedReturnedFrame",
   "HT3LazyComparedReturnedMode",
+  "HT3LazyComparedReturnedRegs",
   "HT3LazyComparedReturnedTree",
   "HT3LazyComparedSeekFromLive",
   "HT3LazyComparedTree",
