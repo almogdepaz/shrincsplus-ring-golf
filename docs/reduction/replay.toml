@@ -591,6 +591,10 @@ note = "Uniform2754WorkerThreeDeep.md"
 args = ["--audit-only"]
 lines = ["B assumed 728428647 O 6288259 delta 993375 reserve (30860, 4762, 1851151)"]
 
+[Uniform2754WorkerThreeDeepFull]
+note = "Uniform2754WorkerThreeDeepFull.md"
+lines = ["savings 1518252 29459 middle spill 21242", "rest and hm 388974387 9278169 room 1214655 8217"]
+
 [Uniform2754WorkerThreeDeepRead]
 note = "Uniform2754WorkerThreeDeepRead.md"
 lines = ["16 780143 {'seed': 2049, 'low': 2049, 'guard': 2049, 'ordinary': 692166, 'pair': 81830}"]
