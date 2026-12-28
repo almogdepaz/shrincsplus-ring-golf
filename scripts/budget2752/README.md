@@ -53,7 +53,28 @@ The three tree tables are proved, and the sheet built on them passes its check.
   105.4 calls of moment. `first_row`: the first row leaves 3,350,002 of BUDGET_SIGN 3,744,996.
   BUDGET_SIGN and the 6 / 512 of the step are unchanged at 2,752.
 * Still assumed: the FS reserve 96 (it bounds the extra calls per visit; open until the 2,752 signer
-  image's count is known), and ZR with the slot weights from 2,753.
+  image's count is known), and ZR with the slot weights from 2,753. See
+  [FSReserve2752.md](../../docs/reduction/FSReserve2752.md) and [ZRSlots2752.md](../../docs/reduction/ZRSlots2752.md).
+
+### Root bills and the top fee
+
+* `Uniform2752LowTables{0,1,2}Root` (written by `emit2752.py` with the parts): `root`, which is
+  `checkBill za zn J A D = true` on the two child tables (`Uniform2753.Service.Fee.Ordinary.checkBill`,
+  modulus `J.b + 1 = 124 / 78 / 90`, the 2,753 lower-root check); `fee`, which is
+  `(R + 2^40 + 1) 10^10 <= pwL za 16 f * SR (i+1)`; and `fee_least`, which says `f - 1` fails. So
+  46327 / 52775 / 47325 are proved as the least fees on these tables. `rtU` cannot be used here,
+  because it fixes the modulus to `2^b`.
+* `Uniform2752TopTablesP1..P8`, `Uniform2752TopTablesRoot` (`top2752.py OUT`): the 2,752 top tree.
+  Moduli `2^19, 256, 128, 56, 32, 16, 16, 1`, caps `7183, 1492, 543, 263, 180, 144, 140, 13`
+  (the same as `Uniform2752TopCaps`), a short branch of width 14, leaf width 5 (5 nonces per tip),
+  and leaf weight 1. The child tables use main's `Cert` with no offsets. The root `rt zn 19 7183 A B R`
+  (`Alias29.SearchCost.rt`, the 2,754 top's check in `Alias29Cost3`) has least `R = 19254617499178551616`.
+  `fee`: `(R + 1) 10^10 <= pwL za 16 14475 * 10^10`, and `fee_least` says 14474 fails.
+* **Proved top fee 14475**, against 14271 in the design model (+204). With it the sheet's moment
+  is 65470.14, which still closes with 65.86 spare. The sheet module still has 14271; regenerate it with
+  `FEES[3] = 14475` in `sheet2752.py` to make it agree. `lev` cells instead of linear tables at the
+  power-of-two nodes price worse (14741). There is no `Uniform2752.Trees.ht3` on main, so the top
+  modules have no `shape_eq`.
 
 Parked lever, if margin is ever needed: offsets. `Uniform2752ChildRepairLines` (`linearL`, `CertL`
 with offset groups) and `Uniform2752FitsFast` (`fitsF`, an exact O(C) form of `fitsK`:
