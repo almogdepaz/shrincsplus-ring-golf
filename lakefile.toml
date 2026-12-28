@@ -2444,6 +2444,7 @@ globs = [
   "HT3LiveRightExitSiblingAddress",
   "HT3LiveRightPairMemory",
   "HT3LiveRightSavedMode",
+  "HT3LiveRightScanLayout",
   "HT3LiveRightScanReady",
   "HT3LiveRightSiblingRead",
   "HT3LiveRightSourceParent",
