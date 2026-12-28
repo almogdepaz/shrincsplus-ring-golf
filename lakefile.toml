@@ -2427,6 +2427,7 @@ globs = [
   "HT3LiveTableStart",
   "HT3LiveTipLeft",
   "HT3LiveTipLink",
+  "HT3LiveTipModulus",
   "HT3LiveTipNonroot",
   "HT3LiveTipParent",
   "HT3LiveTipSlot",
