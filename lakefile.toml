@@ -3429,6 +3429,7 @@ globs = [
   "SignLoadedVisits",
   "SignLogAgree2752",
   "SignLogImage2752",
+  "SignLogRun2752",
   "SignLogTransport2752",
   "SignLookupTable",
   "SignLoopTermination",
