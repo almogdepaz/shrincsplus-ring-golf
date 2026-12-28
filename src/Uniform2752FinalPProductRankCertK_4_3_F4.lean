@@ -1,4 +1,5 @@
 import Uniform2752FinalPProductRankCertK_4_3_D
+import Uniform2752FinalPProductRankCertKGroups4
 
 /-! Statement and proofs; built by the lead before landing.
 
@@ -16,36 +17,42 @@ set_option maxRecDepth 64000
 theorem foldK_4_3_24 :
     CK_4_5_2.foldl (stepK (Int.ofNat (2 ^ 152)) (Int.ofNat (2 ^ (16 * 152))) (Int.ofNat (2 ^ 2824)) (Int.ofNat (2 ^ (16 * 2824))) 4 3 0 5) ((encS 152 2824 (SK_4_3.getD 23 default))) =
     encS 152 2824 (SK_4_3.getD 24 default) := by
+  rw [foldl_stepK_eq_groups, withGroups_pos 4 3 (by decide), cgK_4_5_2]
   decide +kernel
 #print axioms foldK_4_3_24
 
 theorem foldK_4_3_25 :
     CK_4_5_3.foldl (stepK (Int.ofNat (2 ^ 152)) (Int.ofNat (2 ^ (16 * 152))) (Int.ofNat (2 ^ 2824)) (Int.ofNat (2 ^ (16 * 2824))) 4 3 0 5) ((encS 152 2824 (SK_4_3.getD 24 default))) =
     encS 152 2824 (SK_4_3.getD 25 default) := by
+  rw [foldl_stepK_eq_groups, withGroups_pos 4 3 (by decide), cgK_4_5_3]
   decide +kernel
 #print axioms foldK_4_3_25
 
 theorem foldK_4_3_26 :
     CK_4_5_4.foldl (stepK (Int.ofNat (2 ^ 152)) (Int.ofNat (2 ^ (16 * 152))) (Int.ofNat (2 ^ 2824)) (Int.ofNat (2 ^ (16 * 2824))) 4 3 0 5) ((encS 152 2824 (SK_4_3.getD 25 default))) =
     encS 152 2824 (SK_4_3.getD 26 default) := by
+  rw [foldl_stepK_eq_groups, withGroups_pos 4 3 (by decide), cgK_4_5_4]
   decide +kernel
 #print axioms foldK_4_3_26
 
 theorem foldK_4_3_27 :
     CK_4_6_0.foldl (stepK (Int.ofNat (2 ^ 152)) (Int.ofNat (2 ^ (16 * 152))) (Int.ofNat (2 ^ 2824)) (Int.ofNat (2 ^ (16 * 2824))) 4 3 0 5) ((encS 152 2824 (SK_4_3.getD 26 default))) =
     encS 152 2824 (SK_4_3.getD 27 default) := by
+  rw [foldl_stepK_eq_groups, withGroups_pos 4 3 (by decide), cgK_4_6_0]
   decide +kernel
 #print axioms foldK_4_3_27
 
 theorem foldK_4_3_28 :
     CK_4_6_1.foldl (stepK (Int.ofNat (2 ^ 152)) (Int.ofNat (2 ^ (16 * 152))) (Int.ofNat (2 ^ 2824)) (Int.ofNat (2 ^ (16 * 2824))) 4 3 0 5) ((encS 152 2824 (SK_4_3.getD 27 default))) =
     encS 152 2824 (SK_4_3.getD 28 default) := by
+  rw [foldl_stepK_eq_groups, withGroups_pos 4 3 (by decide), cgK_4_6_1]
   decide +kernel
 #print axioms foldK_4_3_28
 
 theorem foldK_4_3_29 :
     CK_4_6_2.foldl (stepK (Int.ofNat (2 ^ 152)) (Int.ofNat (2 ^ (16 * 152))) (Int.ofNat (2 ^ 2824)) (Int.ofNat (2 ^ (16 * 2824))) 4 3 0 5) ((encS 152 2824 (SK_4_3.getD 28 default))) =
     encS 152 2824 (SK_4_3.getD 29 default) := by
+  rw [foldl_stepK_eq_groups, withGroups_pos 4 3 (by decide), cgK_4_6_2]
   decide +kernel
 #print axioms foldK_4_3_29
 

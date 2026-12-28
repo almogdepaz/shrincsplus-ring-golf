@@ -1,5 +1,4 @@
-import Uniform2752FinalPProductRankCertKCorners5
-import Uniform2752FinalPProductRankCertKDefs
+import Uniform2752FinalPProductRankCertKCornersData5
 
 /-! Statement and proofs; built by the lead before landing.
 

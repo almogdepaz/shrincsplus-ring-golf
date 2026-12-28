@@ -1,6 +1,7 @@
 import Uniform2752FinalPProductRankCertK_4_0_F0
 import Uniform2752FinalPProductRankCertK_4_0_F1
 import Uniform2752FinalPProductRankCertKStore
+import Uniform2752FinalPProductRankCertKCorners4
 
 /-! Statement and proofs; built by the lead before landing.
 
