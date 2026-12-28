@@ -153,3 +153,43 @@ Grant all m aligned helpers ranked comparisons starting from the earliest matchi
 Indeed each such label needs the target site at t and the prescribed turns thereafter. Give padding no earlier hits. The terminal ranks and directions are independent of these runs. Use differences of this upper cumulative distribution, completing it at 44, since earlier starts can only increase coverage. Compute the distribution of missed digits in each block by inverting the subset absence probabilities for m independent ranks. Add all dates before the granted start to the missed set.
 
 For the residual helpers let H(U) bound the probability one helper hits every date in U, dropping rank comparisons. Enumerate the earliest ray send, which specifies a site at depth d, a turn, and a choice of subsequent turns. Charge p(d−L)/2^(46−d) per continuation, recording all later hits on that same trajectory. A final visit alone costs p(46−L). Sum over masks containing U and maximize over target prefixes. To cover a nonempty missed set S with r helpers, choose a pivot date in S and a label covering it. Sum r·H(U)·Cover(r−1,S∖U) over U contained in S containing that pivot. This union bound allows every assignment to witnesses. Take the minimum with one and all immediate subset bounds. The code rounds upward on a 2^−100 grid.
+
+## Single aligned helper, joint history from 36 to 44
+
+Run `python3 -I -B docs/reduction/scripts/three_grid_history.py`. Replace only the contribution with one site-44 aligned helper, using the joint law of its terminal run. Keep the other relaxations and the per-shape minimum. The last column deletes the entire single-alignment contribution to gauge the maximum possible improvement from this change alone. **That column is a sensitivity calculation, not a valid upper bound.**
+
+| Row | Cell | Previous | Joint history | Delete term |
+|---|---|---:|---:|---:|
+|0|25,0|36.43|36.38|34.09|
+|0|25,1|36.50|36.45|34.17|
+|0|24,1|31.81|31.41|28.79|
+|0|24,2|24.91|24.52|21.90|
+|0|27,2|37.50|37.37|35.02|
+|12|25,0|38.87|38.86|36.94|
+|12|25,1|39.00|39.00|37.08|
+|12|24,1|43.09|42.81|40.67|
+|12|24,2|43.19|42.91|40.78|
+|12|27,2|40.45|40.45|38.96|
+|24|25,0|40.16|40.15|38.96|
+|24|25,1|40.33|40.33|39.14|
+|24|24,1|46.42|46.14|44.18|
+|24|24,2|46.55|46.27|44.31|
+|24|27,2|42.28|42.28|41.43|
+
+On dates 25 and 27 the gain is at most about 0.13 bit. Even the deletion saves less than 2.5 bits there. The other terms alone preclude a ten-bit gain by refining this one history.
+
+### Exact transition for a given release
+
+Fix the helper label. Release it at site R with relative site Δ after its last forced condition. Keep the target and helper turns fresh beyond R for this calculation. All other marker bounds hold uniformly for each target path, as do the residual helper cover bounds. The prefix ends at site 24 before any of the forced turns below. Thus one may first apply those bounds and then integrate this helper and the target jointly.
+
+The state for a helper aligned at 44 is the start of its final matching run, truncated at 36. For 36 ≤ t ≤ 44 set r=2^(t−R). The joint mass of alignment at 44 and a start at or before t is
+
+    #{0 ≤ i,j < r : rΔ+i−j = 0 mod 2049} / (r² · 2^(44−t)).
+
+The numerator counts equality at t. The last factor imposes identical turns thereafter. Two equal sites at t and 44 force matching turns between them since 2^(44−t) < 2049. Differences of consecutive masses therefore give the full distribution needed by the missed-digit recurrence. The script counts the pairs as the circular overlap of two intervals with multiplicities, checking against a sum of triangular counts.
+
+* For a marker of generation g and index x at T, reflect both paths to make the original target turn one. By [orientation](../../src/Alias29Geometry.lean), the release difference is 1024+x−2^g−i for uniform i below 2^g. For the near label the extra prescribed turn is zero after reflection. Double the difference and subtract one fresh target bit, releasing at T+1.
+* For the inserted label, [prescribed](../../src/Uniform2754ChainThreeUniform.lean) follows the target through its turn at the stop, then takes g=near(s) reflected zeros. Release at the cut with difference −i for uniform i below 2^g.
+* For every unmarked original label release at 24. Its actual difference can depend on the prefix. Use Δ=0 as an upper envelope since the circular overlap is maximal at zero shift. This is the remaining relaxation for the selected label.
+
+In the guard polynomial the single-alignment coefficient sums equally weighted choices of the aligned label. Divide out its padded mass p(44−L) and replace it by the average run masses over labels, multiplying each by the residual cover estimate for that run start. Earlier starts can only lower the missed set, so the cumulative upper envelope suffices. No rank independence across digits within a block is assumed.
