@@ -5693,6 +5693,7 @@ globs = [
   "Uniform2752StartCounts",
   "Uniform2752StartupInputs",
   "Uniform2752StrictCalls",
+  "Uniform2752StrictGate",
   "Uniform2752StrictSheet",
   "Uniform2752Tab1",
   "Uniform2752TablesAtAttempt",
