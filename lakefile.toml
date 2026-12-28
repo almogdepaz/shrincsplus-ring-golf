@@ -2260,6 +2260,7 @@ globs = [
   "HT3LazyRightStart32",
   "HT3LazyRightStartClean",
   "HT3LazyRightSurvives32",
+  "HT3LazyStep64Keep",
   "HT3LoopCost2752",
   "HT3LoopFixed2752",
   "HT3LoopFull2752",
