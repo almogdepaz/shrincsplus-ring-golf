@@ -283,9 +283,13 @@ theorem pairPrefsFuel_spec :
       unfold pairPrefsFuel at h
       split_ifs at h with hbad
       obtain ⟨_, hqs_pw⟩ := List.pairwise_cons.mp hs
-      exact pairPrefsFuel_spec fuel k targetM [] qs rows
+      obtain ⟨hpw_r, hmem_r, _⟩ := pairPrefsFuel_spec fuel k targetM [] qs rows
         (by simp only [List.length_nil, List.length_cons] at hlen ⊢; omega)
         ht hqs_pw h
+      -- The third conjunct is vacuous (`evalPolyAB [] ab = 0`). Taking it from the recursive
+      -- call, whose `sPoly` differs, made the kernel unfold `decodeOneAB` symbolically (1,420 s).
+      exact ⟨hpw_r, hmem_r, fun ab hpos => by
+        rw [evalPolyAB_nil] at hpos; exact absurd hpos (lt_irrefl 0)⟩
   | fuel + 1, k, targetM, (ka, va) :: ps, [], rows, hlen, ht, hs, h => by
       unfold pairPrefsFuel at h
       obtain ⟨hps_lt, hps_pw⟩ := List.pairwise_cons.mp ht
