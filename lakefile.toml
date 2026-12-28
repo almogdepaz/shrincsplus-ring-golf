@@ -5688,6 +5688,7 @@ globs = [
   "Uniform2752SpillWire",
   "Uniform2752StartCounts",
   "Uniform2752StartupInputs",
+  "Uniform2752StrictCalls",
   "Uniform2752StrictSheet",
   "Uniform2752Tab1",
   "Uniform2752TablesAtAttempt",

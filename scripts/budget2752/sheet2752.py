@@ -3,7 +3,7 @@ src/Uniform2752TariffRerun.lean), with every field replayed here exactly before 
 
 usage: python3 -I -B sheet2752.py OUT.lean   (run from scripts/budget2752)
 Rows and step: strict2752.py (port of the 2,753 NewStrictTariff recurrence) with K = 5713,
-hard = HARD2752 and the fees below. ws rows are the upper witnesses `(a, b, c, d, e)` of `rowOK`;
+hard = HARD2752, sibling rows SIB = Alt131.sibC (1128, 939, 1128) and the fees below. ws rows are the upper witnesses `(a, b, c, d, e)` of `rowOK`;
 U are the upper levels rounded up at 10^-6."""
 import sys
 from fractions import Fraction as F
@@ -11,6 +11,9 @@ sys.path.insert(0, '.')
 import strict2752 as st
 
 BUDGET = 3744996
+# Sibling rows 12-14 = Alt131.sibC l = L l * (w l - 1) + 1 + dblN l + 13, the calls `payment` charges on a
+# failed visit (2,754 link `sibC 0 = rows[12]`); the 2,753 values 1126 / 937 / 1126 are 2 below.
+SIBC = [1128, 939, 1128]
 # Low0 / Low1 / Low2: root fees on the tables of Uniform2752LowTables{0,1,2} (emit2752.py, no offsets).
 # Top (fee 3) 14475: the least fee on the top tree's tables (Uniform2752TopTablesRoot.fee, fee_least).
 # Owners 31132 / 34612 / 45472: src/Uniform2752PriceTables.lean.
@@ -39,6 +42,7 @@ def wit(n):
 def sheet(fees):
     st.ACC = st.acceptance(5713)
     st.HARD[:] = st.HARD2752
+    st.SIB[:] = SIBC
     rows = st.rows(fees)
     ws = [wit(n) for n in rows]
     z = [F(e*2**b, 10**12) for (_, b, _, _, e) in ws]
@@ -83,7 +87,7 @@ check (`strict2752_check`, by `decide +kernel`). Its strict moment `z 0 * zr * U
 Data:
 * `ws`: the sixteen strict charge rows `a` of `scripts/budget2752/strict2752.py`, each with its upper
   witness `(b, c, d, e)` of `rowOK`. They use the 2,752 trees (hard `186716, 203040, 202128, 82234`),
-  the FS rows with reserve 96, and the fees: Low0/1/2 `{f0}, {f1}, {f2}` (root fees on the tables of
+  the FS rows with reserve 96, the sibling rows `Alt131.sibC` (`1128, 939, 1128`), and the fees: Low0/1/2 `{f0}, {f1}, {f2}` (root fees on the tables of
   `Uniform2752LowTables0/1/2`, proved least by their `Root` modules), top `{f3}` (proved least on
   the top tree's tables, `Uniform2752TopTablesRoot`), owners `{f4}, {f5}, {f6}` (`Uniform2752PriceTables`).
 * `acc`: `Uniform2754.Signing.acceptance` with `K = 5713` in place of `4379` (as
