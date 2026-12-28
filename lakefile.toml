@@ -4995,6 +4995,7 @@ globs = [
   "Uniform2752KeyTreeLayer",
   "Uniform2752KeyTreeSep",
   "Uniform2752KeygenFloor",
+  "Uniform2752KeygenFront",
   "Uniform2752KeygenOneBlock",
   "Uniform2752KeygenPath",
   "Uniform2752LargeCut",
