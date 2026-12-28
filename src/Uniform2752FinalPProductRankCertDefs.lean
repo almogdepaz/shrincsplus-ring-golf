@@ -1,3 +1,4 @@
+import Uniform2752FinalPProductRankCertCore
 import Uniform2752FinalPProductEBank
 import Alias29Alphabet
 import Alias29BinMass
@@ -29,38 +30,6 @@ set_option maxHeartbeats 20000000
 set_option maxRecDepth 64000
 set_option exponentiation.threshold 100000
 
-/-- Base `2^224` packing radix for the 16 non-flat send-shifted rank bins `β ∈ 0..15`. -/
-def uBaseNat : ℕ := 1 <<< 224
-def uMaskNat : ℕ := (1 <<< 224) - 1
-def uBase : ℤ := (uBaseNat : ℤ)
-
-/-- Packed alphabet integer for Product block shape `sh ∈ {0, 1, 2, 4, 5}`. -/
-def shapeWord : ℕ → ℕ
-  | 0 => _root_.Alias29.Alphabet.top
-  | 1 | 2 => _root_.Alias29.Alphabet.second
-  | 4 => _root_.Alias29.Alphabet.middle
-  | _ => _root_.Alias29.Alphabet.last
-
-/-- Word count `N = Paths.radix b` for Product block shape `sh ∈ {0, 1, 2, 4, 5}`. -/
-def shapeRadix : ℕ → ℕ
-  | 0 | 1 | 2 => 255
-  | 4 => 1445
-  | _ => 2025
-
-/-- Maximum digit `Paths.cap b` for Product block shape `sh ∈ {0, 1, 2, 4, 5}`. -/
-def shapeCap : ℕ → ℕ
-  | 0 => 7
-  | 1 | 2 => 6
-  | 4 => 8
-  | _ => 7
-
-/-- First eligible noncentral activation slot `starts u b` for shape `sh ∈ {0, 1, 2, 4, 5}`. -/
-def shapeStart : ℕ → ℕ
-  | 0 => 4
-  | 1 => 3
-  | 2 => 2
-  | _ => 0
-
 /-- Peel `n` 16-bit words from `val` in `O(n)` shifts. -/
 def peelWords : ℕ → ℕ → List ℕ
   | _, 0 => []
@@ -72,11 +41,6 @@ def addOpt {α : Type} (add : α → α → α) : Option α → Option α → Op
   | none, y => y
   | x, none => x
   | some x, some y => some (add x y)
-
-def addList {α : Type} (add : α → α → α) : List α → List α → List α
-  | [], ys => ys
-  | xs, [] => xs
-  | x :: xs, y :: ys => add x y :: addList add xs ys
 
 def scanCum {α : Type} (add : α → α → α) (acc : Option α) :
     List (Option α) → List (Option α)
@@ -155,31 +119,6 @@ def subList2 : List (List (ℤ × ℤ)) → List (List (ℤ × ℤ)) → List (L
 def subList3 :
     List (List (List (ℤ × ℤ))) → List (List (List (ℤ × ℤ))) → List (List (List (ℤ × ℤ))) :=
   addList subList2
-
-/-- Nonzero 4D difference corner carrying its signed `(cs, cf)` weights, full-slot flags,
-    and the 10 contiguous strict window counts `C(lo, hi)` (`0 ≤ lo < hi ≤ 4`). -/
-structure Corner where
-  x0 : ℕ
-  x1 : ℕ
-  x2 : ℕ
-  x3 : ℕ
-  cs : ℤ
-  cf : ℤ
-  f0 : Bool
-  f1 : Bool
-  f2 : Bool
-  f3 : Bool
-  c01 : ℕ
-  c02 : ℕ
-  c03 : ℕ
-  c04 : ℕ
-  c12 : ℕ
-  c13 : ℕ
-  c14 : ℕ
-  c23 : ℕ
-  c24 : ℕ
-  c34 : ℕ
-deriving DecidableEq, Lean.ToExpr
 
 def buildCorners (sh : ℕ) : List Corner :=
   let N := shapeRadix sh
@@ -292,8 +231,6 @@ def buildCornersC (sh : ℕ) : List Corner :=
 
 /-! ### Sparse `(16 * a + b, coeff)` Polynomial Arithmetic (100% Structural `Nat.rec`) -/
 
-abbrev PolyAB := List (ℕ × ℤ)
-
 def mergeAddFuel : ℕ → PolyAB → PolyAB → PolyAB
   | 0, p, q => p ++ q
   | _ + 1, [], q => q
@@ -326,52 +263,6 @@ def powTri : ℕ → ℤ → ℤ → ℤ → PolyAB → PolyAB
   | 0, _, _, _, p => p
   | n + 1, c10, c01, c00, p => powTri n c10 c01 c00 (mulTri p c10 c01 c00)
 
-/-! ### 4-Slot Basis Trinomials `(long10, short01, surv00)` at One Corner and Mask -/
-
-def slotPolysCorner (N start : ℕ) (pt : Corner) (mask : ℕ) (zVal : ℤ) :
-    (ℤ × ℤ × ℤ) × (ℤ × ℤ × ℤ) ×
-      ((ℤ × ℤ × ℤ) × (ℤ × ℤ × ℤ) × (ℤ × ℤ × ℤ) × (ℤ × ℤ × ℤ)) :=
-  let c10 : ℤ :=
-    (if pt.f1 && ((mask &&& 2) == 0) then ((4 * pt.c01 : ℕ) : ℤ) else 0) +
-    (if pt.f2 && ((mask &&& 6) == 0) then ((2 * pt.c02 : ℕ) : ℤ) else 0) +
-    (if pt.f3 && ((mask &&& 14) == 0) then (pt.c03 : ℤ) else 0)
-  let c01 : ℤ := if pt.f0 then ((8 * N : ℕ) : ℤ) else 0
-  let c00 : ℤ := if (mask &&& 14) == 0 then (pt.c04 : ℤ) else 0
-  let s0 : ℤ × ℤ × ℤ :=
-    if start ≤ 0 then
-      ((if pt.f1 && ((mask &&& 2) == 0) then ((4 * N : ℕ) : ℤ) else 0) +
-       (if pt.f2 && ((mask &&& 6) == 0) then ((2 * pt.c12 : ℕ) : ℤ) else 0) +
-       (if pt.f3 && ((mask &&& 14) == 0) then (pt.c13 : ℤ) else 0),
-       (if pt.f0 then ((8 * N : ℕ) : ℤ) else 0) + ((8 * pt.c01 : ℕ) : ℤ) * zVal,
-       if (mask &&& 14) == 0 then (pt.c14 : ℤ) else 0)
-    else (0, 0, 0)
-  let s1 : ℤ × ℤ × ℤ :=
-    if start ≤ 1 then
-      ((if pt.f1 then ((8 * N : ℕ) : ℤ) else 0) +
-       (if pt.f2 && ((mask &&& 4) == 0) then ((4 * N : ℕ) : ℤ) else 0) +
-       (if pt.f3 && ((mask &&& 12) == 0) then ((2 * pt.c23 : ℕ) : ℤ) else 0),
-       ((8 * pt.c12 : ℕ) : ℤ) * zVal,
-       if (mask &&& 12) == 0 then ((2 * pt.c24 : ℕ) : ℤ) else 0)
-    else (0, 0, 0)
-  let s2 : ℤ × ℤ × ℤ :=
-    if start ≤ 2 then
-      ((if pt.f2 then ((8 * N : ℕ) : ℤ) else 0) +
-       (if pt.f3 && ((mask &&& 8) == 0) then ((4 * N : ℕ) : ℤ) else 0) +
-       ((8 * pt.c23 : ℕ) : ℤ) * zVal,
-       0,
-       if (mask &&& 8) == 0 then ((4 * pt.c34 : ℕ) : ℤ) else 0)
-    else (0, 0, 0)
-  let s3 : ℤ × ℤ × ℤ :=
-    if start ≤ 3 then
-      ((if pt.f3 then ((8 * N : ℕ) : ℤ) else 0) + ((8 * pt.c34 : ℕ) : ℤ) * zVal,
-       0,
-       ((8 * N : ℕ) : ℤ))
-    else (0, 0, 0)
-  let f10 := s0.1 + s1.1 + s2.1 + s3.1
-  let f01 := s0.2.1 + s1.2.1 + s2.2.1 + s3.2.1
-  let f00 := s0.2.2 + s1.2.2 + s2.2.2 + s3.2.2
-  ((c10, c01, c00), (f10, f01, f00), (s0, s1, s2, s3))
-
 /-! ### Center-Count `k`-Towers (`k ∈ kLo..kHi`) Across 1 or 5 Slot Bases -/
 
 def buildTotKTower (c : ℤ × ℤ × ℤ) (cs : ℤ) (kLo : ℕ) :
@@ -381,10 +272,6 @@ def buildTotKTower (c : ℤ × ℤ × ℤ) (cs : ℤ) (kLo : ℕ) :
   | rem + 1, kCur, poly =>
       let rest := buildTotKTower c cs kLo rem (kCur + 1) (mulTri poly c.1 c.2.1 c.2.2)
       if kLo ≤ kCur then scalePoly cs poly :: rest else rest
-
-def filterActiveAB (km : ℕ) (sgn : ℤ) (p : PolyAB) : PolyAB :=
-  p.foldr (fun kv acc =>
-    if (kv.1 >>> 4) + (kv.1 &&& 15) < km then (kv.1, sgn * kv.2) :: acc else acc) []
 
 def buildShfMaskKTower (c : ℤ × ℤ × ℤ) (sgn : ℤ) (targetM kLo : ℕ) :
     ℕ → ℕ → PolyAB → List PolyAB
@@ -404,10 +291,6 @@ def addTower : List PolyAB → List PolyAB → List PolyAB :=
 
 def addBasisTowers : List (List PolyAB) → List (List PolyAB) → List (List PolyAB) :=
   addList addTower
-
-def maskSign : ℕ → ℤ
-  | 0 | 6 | 10 | 12 => 1
-  | _ => -1
 
 def buildBases (useMarked : Bool) (targetM : ℕ) (f : ℤ × ℤ × ℤ)
     (sl : (ℤ × ℤ × ℤ) × (ℤ × ℤ × ℤ) × (ℤ × ℤ × ℤ) × (ℤ × ℤ × ℤ)) : List PolyAB :=
