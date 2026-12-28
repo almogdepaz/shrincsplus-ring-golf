@@ -13241,6 +13241,7 @@ globs = [
   "Uniform2754IncompleteWaveWordFee",
   "Uniform2754IncompleteWaveYoung",
   "Uniform2754IncompleteWaveZero",
+  "Uniform2754IncompleteWavesClosed",
   "Uniform2754IncompleteWord",
   "Uniform2754IncompleteWordCert",
   "Uniform2754IncompleteWordEval",
