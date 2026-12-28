@@ -1,13 +1,15 @@
 import Top2752Scan
 import Alias29TreeFold
+import Alias29TreeDouble
 
 /-!
 # The node of a scan query, read off its header
 
 Statement and proofs; built by the lead before landing.
 
-New module. `scanNode q` reads the header word (word 0) of a one-block query `q` and returns the
-heap node whose scan call `q` is, or `none`:
+New module. `scanNode q` reads the header words of a one-block query `q` and returns the heap
+node whose scan call `q` is, or `none`. Word 1 must be 0 (the tree index: the scan calls are in
+tree 0), and word 0 decides:
 
 * tag 0, layer 3, kind 1 (a leaf call): the leaf `tipOfIdx idx1`, for `idx1 < 412`, where
   `tipOfIdx` inverts `leafOf` (`tipOfIdx_leafOf`);
@@ -21,6 +23,8 @@ Facts.
 * `scanNode_joinQuery`: `scanNode (joinQuery j a b) = some j` for every join `1 ≤ j < 412`.
 * `scanNode_wireF`, `scanNode_wireFold` (kind 0) and `scanNode_wirePrf` (tag 1, the coefficient
   PRF): `none`, for all arguments.
+* `scanNode_wireFoldLeaf`: a WOTS leaf query of any tree other than tree 0 (`tree % 2^64 ≠ 0`)
+  gives `none`.
 * `scanNode_range`: a node read off a header is in `1 ≤ j < 824`.
 * `tipQuery_inj`: on leaves and nonces below 128, `tipQuery j n t` determines `j`, `n` and `t`.
 * `joinQuery_inj`: on joins, `joinQuery j a b` determines `j`, `a` and `b`.
@@ -34,7 +38,7 @@ namespace Alias29.U2752.Top
 open ShrincsGolf
 open ShrincsGolfCandidate.S2795.Wire (unpackWord mkQuery query_word)
 open Alias29.Images.FieldTree (Node packHdr0 wireCircuit nodesPayloadWord hiMaskOf nodeLo0 nodeLo1
-  nodeHiBit wirePrf wireF wireFold)
+  nodeHiBit wirePrf wireF wireFold wireFoldLeaf)
 set_option autoImplicit false
 
 /-! ### Words and header fields -/
@@ -59,7 +63,7 @@ def classify (tag kind layer i1 i2 : Nat) : Option Nat :=
 
 /-- The scan node of a query, read off its header; `none` if it is not a scan call. -/
 def scanNode (q : Query) : Option Nat :=
-  if q.1 = 0 then
+  if q.1 = 0 ∧ qword q 1 = 0 then
     classify (hdrNat q % 256) (hdrNat q / 256 % 16) (hdrNat q / 4096 % 16)
       (hdrNat q / 65536 % 4096) (hdrNat q / 268435456 % 32)
   else none
@@ -96,6 +100,12 @@ theorem qword_wireCircuit_zero (kind layer w1 i1 i2 st : Nat) (nodes : List Node
   rw [query_word 1 (by decide) _ (by decide : 0 < 8 * 1)]
   simp
 
+theorem qword_wireCircuit_one (kind layer w1 i1 i2 st : Nat) (nodes : List Node) :
+    qword (wireCircuit 1 (by decide) kind layer w1 i1 i2 st nodes) 1 = BitVec.ofNat 64 w1 := by
+  unfold qword wireCircuit
+  rw [query_word 1 (by decide) _ (by decide : 1 < 8 * 1)]
+  simp
+
 theorem qword_wireCircuit_payload (kind layer w1 i1 i2 st : Nat) (nodes : List Node) {k : Nat}
     (hk : k + 2 < 8) :
     qword (wireCircuit 1 (by decide) kind layer w1 i1 i2 st nodes) (k + 2) =
@@ -106,11 +116,22 @@ theorem qword_wireCircuit_payload (kind layer w1 i1 i2 st : Nat) (nodes : List N
 
 theorem scanNode_wireCircuit (kind layer w1 i1 i2 st : Nat) (nodes : List Node) :
     scanNode (wireCircuit 1 (by decide) kind layer w1 i1 i2 st nodes) =
-      classify 0 (kind % 16) (layer % 16) (i1 % 4096) (i2 % 32) := by
+      if BitVec.ofNat 64 w1 = 0 then classify 0 (kind % 16) (layer % 16) (i1 % 4096) (i2 % 32)
+      else none := by
   unfold scanNode hdrNat
-  rw [wireCircuit_fst, if_pos rfl, qword_wireCircuit_zero]
+  rw [wireCircuit_fst, qword_wireCircuit_one, qword_wireCircuit_zero]
   obtain ⟨h0, h1, h2, h3, h4, -⟩ := packHdr0_fields 0 kind layer i1 i2 st (hiMaskOf nodes)
   rw [h0, h1, h2, h3, h4]
+  simp only [true_and]
+
+/-- Word 1 nonzero: not a scan call. -/
+theorem scanNode_wireCircuit_word1 (kind layer w1 i1 i2 st : Nat) (nodes : List Node)
+    (hw : w1 % 2 ^ 64 ≠ 0) : scanNode (wireCircuit 1 (by decide) kind layer w1 i1 i2 st nodes) = none := by
+  rw [scanNode_wireCircuit, if_neg]
+  intro he
+  apply hw
+  have := congrArg BitVec.toNat he
+  simpa using this
 
 /-! ### The heap nodes of the scan calls -/
 
@@ -127,7 +148,7 @@ theorem leafOf_inj {j j' : Nat} (h1 : 412 ≤ j) (h2 : j < 824) (h1' : 412 ≤ j
 theorem scanNode_tipQuery {j : Nat} (h1 : 412 ≤ j) (h2 : j < 824) (n : Nat)
     (t : Node × Node × Node) : scanNode (tipQuery j n t) = some j := by
   unfold tipQuery
-  rw [scanNode_wireCircuit]
+  rw [scanNode_wireCircuit, if_pos (show BitVec.ofNat 64 0 = 0 from rfl)]
   have hl := leafOf_lt h1 h2
   simp [classify, Nat.mod_eq_of_lt (by omega : leafOf j < 4096), hl, tipOfIdx_leafOf h1 h2]
 
@@ -144,7 +165,7 @@ theorem log2_facts {j : Nat} (h1 : 1 ≤ j) (h2 : j < 412) :
 theorem scanNode_joinQuery {j : Nat} (h1 : 1 ≤ j) (h2 : j < 412) (a b : Node) :
     scanNode (joinQuery j a b) = some j := by
   unfold joinQuery
-  rw [scanNode_wireCircuit]
+  rw [scanNode_wireCircuit, if_pos (show BitVec.ofNat 64 0 = 0 from rfl)]
   obtain ⟨l1, l2, l3⟩ := log2_facts h1 h2
   generalize Nat.log2 j = d at l1 l2 l3
   have hp : 2 ^ d ≤ 256 := by
@@ -162,13 +183,19 @@ theorem scanNode_wireF (layer tree leaf chain step : Nat) (nd : Node) :
     scanNode (wireF layer tree leaf chain step nd) = none := by
   unfold wireF
   rw [scanNode_wireCircuit]
-  simp [classify, Alias29.Images.FieldTree.KIND_F_HT]
+  split <;> simp [classify, Alias29.Images.FieldTree.KIND_F_HT]
 
 theorem scanNode_wireFold (l tree lf c st : Nat) (x : Node) (t : Node × Node) :
     scanNode (wireFold l tree lf c st x t) = none := by
   unfold wireFold
   rw [scanNode_wireCircuit]
-  simp [classify, Alias29.Images.FieldTree.KIND_F_HT]
+  split <;> simp [classify, Alias29.Images.FieldTree.KIND_F_HT]
+
+/-- A WOTS leaf query of a tree other than tree 0 is not a scan call. -/
+theorem scanNode_wireFoldLeaf (l tree lf : Nat) (es : List Node) (h : tree % 2 ^ 64 ≠ 0) :
+    scanNode (wireFoldLeaf l tree lf es) = none := by
+  unfold wireFoldLeaf
+  exact scanNode_wireCircuit_word1 _ _ _ _ _ _ _ h
 
 theorem wirePrf_fst (isBgs : Bool) (layer word1 idx1 idx2 : Nat) (skSeed : BitVec 128) :
     (wirePrf isBgs layer word1 idx1 idx2 skSeed).1 = 0 := rfl
@@ -183,8 +210,10 @@ theorem qword_wirePrf_zero (isBgs : Bool) (layer word1 idx1 idx2 : Nat) (skSeed 
 theorem scanNode_wirePrf (isBgs : Bool) (layer word1 idx1 idx2 : Nat) (skSeed : BitVec 128) :
     scanNode (wirePrf isBgs layer word1 idx1 idx2 skSeed) = none := by
   unfold scanNode hdrNat
-  rw [wirePrf_fst, if_pos rfl, qword_wirePrf_zero, (packHdr0_fields _ _ _ _ _ _ _).1]
-  simp [classify, Alias29.Images.FieldTree.TAG_PRF]
+  split
+  · rw [qword_wirePrf_zero, (packHdr0_fields _ _ _ _ _ _ _).1]
+    simp [classify, Alias29.Images.FieldTree.TAG_PRF]
+  · rfl
 
 theorem scanNode_range {q : Query} {j : Nat} (e : scanNode q = some j) : 1 ≤ j ∧ j < 824 := by
   unfold scanNode at e
@@ -336,6 +365,8 @@ theorem tipQuery_ne_joinQuery (j n : Nat) (t : Node × Node × Node) (j' : Nat) 
 #print axioms scanNode_joinQuery
 #print axioms scanNode_wireF
 #print axioms scanNode_wireFold
+#print axioms scanNode_wireFoldLeaf
+#print axioms scanNode_wireCircuit_word1
 #print axioms scanNode_wirePrf
 #print axioms scanNode_range
 #print axioms node_ext
