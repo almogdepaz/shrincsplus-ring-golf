@@ -197,3 +197,111 @@ run `python3 -I -B docs/reduction/scripts/warm_trim_budget_2752.py`.
    the largest front pass and a composed rear quadrant with a
    real consumer. The cost of certifying or recomputing values
    across these boundaries remains open.
+
+## Handoff 1. WarmDigits2752
+
+Main input [Alias29Radix.lean](../../src/Alias29Radix.lean)
+defines Alias29.Radix.encode and extract. Use only naturals
+and finite sums for this interface. No menu data are required.
+Use namespace WarmDigits2752 with arguments in the following
+order. All displayed divisions are natural divisions.
+
+    digit (w b i : ℕ) := (w >>> (b*i)) % (1 <<< b)
+    cut (w b k : ℕ) := w % (1 <<< (b*k))
+
+For b>0 put R=2^b. Export these equalities for arbitrary
+x,y,m,i,j,k : ℕ. In the two prefix results the inequality
+is a hypothesis for every t≤i. Never require fit beyond i.
+
+    cut_digit     i<k → digit (cut x b k) b i = digit x b i
+    right_digit   digit (x >>> (b*j)) b i = digit x b (i+j)
+    left_digit    digit (x <<< (b*j)) b i =
+                    if j≤i then digit x b (i-j) else 0
+    and_digit     digit (x &&& m) b i = (digit x b i &&& digit m b i)
+    add_digit     (∀ t≤i, digit x b t + digit y b t < R) →
+                    digit (x+y) b i = digit x b i + digit y b i
+    mul_digit     (∀ t≤i, C t < R) → digit (x*y) b i = C i
+    C t := ∑ j ∈ Finset.range (t+1), digit x b j * digit y b (t-j)
+
+For the product, cut x and y after digit i. Their product
+agrees with x·y modulo R^(i+1). Expand the cuts using encode,
+collect terms of degree at most i and apply extract at length
+i+1. The terms above i vanish modulo R^(i+1) even when their
+coefficients exceed R. A polynomial version of the prefix
+argument is in WarmCarry2752.lean on bramcohen/w9-warm-carry
+at f09c549faa. The natural-number statement is needed by the
+menu evaluator, including multiplication by a scalar below R.
+
+## Handoff 5. WarmLanes2752
+
+Main inputs are [WarmSeries2752](WarmSeries2752.md),
+[WarmLanes2752](WarmLanes2752.md), [WarmRound2752](WarmRound2752.md)
+and [the manifest](WarmModules2752.csv). The algebraic statement
+requires no book, rate or guide imports. Use namespace
+WarmLanes2752. Fix naturals N and s, with N=q−k for a fixed
+count and s≤k. Fix one front key and one rear key. Use
+A B : ℕ → ℕ → ℕ with A a h=0 for h>a and B t i=0 for i>s+t.
+Here B t i is the rear input at (s+t,s,i), after any agreed
+rounding. Restrict rectangles by zeroing the inputs outside
+their required degrees. Write fall(x,r) for x.descFactorial r.
+
+    L A 0 d h = A d h
+    L A (t+1) d h = L A t d h + (h+1)*L A t (d+1) (h+1)
+
+    expand (d+t≤N) (h≤d) :
+      L A t d h =
+        ∑ r=0..t, choose(t,r)*fall(h+r,r)*A (d+r) (h+r)
+
+    lane A B p y =
+      ∑ t=0..p, ∑ j=0..min(y,p-t), L A t (p-t) j * B t (y-j)
+
+    lane_eq (p≤N) (y≤s+p) :
+      lane A B p y =
+        ∑ a=0..p, ∑ r=0..a, ∑ j=0..min(y,a-r),
+          choose(j+r,r)*fall(p-a+r,r)*A a (j+r)*B (p-a+r) (y-j)
+
+All upper endpoints are inclusive. Induct on t using Pascal's
+identity and (h+1)·fall(h+1+r,r)=fall(h+1+r,r+1).
+For lane_eq change variables a=p−t+r. The inverse is t=p−a+r.
+Both preserve j≤min(y,a−r). Use the factorial identity
+choose(t,r)·fall(j+r,r)=choose(j+r,r)·fall(t,r).
+Only entries with d+t≤N are read. For a shared lane use the
+maximum admissible N and zero the forbidden output weights
+before adding over counts.
+
+For the packed corollary use the y-fastest index of
+[the schedule](WarmModules2752.md). Prove each product lands
+at its lane index by adding the two origins, then apply
+mul_digit and add_digit. The [lane check](scripts/warm_lanes_2752.py)
+gives the ranges for the three rectangles. For the dot let
+P,Q be natural polynomials with coefficients the fee lane and
+the reversed dual, length d+1≤1653000. With rounded A,B and
+dual each bounded by 2^170, prove
+
+    digit (P.eval (2^640) * Q.eval (2^640)) 640 d * 2^shift =
+      (∑ i=0..d, P.coeff i * Q.coeff (d-i)) * 2^shift.
+
+WarmFactor2752.fee_le and WarmFactor2752.middle on the same
+carry branch prove the needed bounds and final extraction.
+Extend j to a−r by setting the summand to zero above y when
+using fee_le. All subtractions in the sums have explicit
+guards. The restored shift is common to the entire dot.
+
+Run `python3 -I -B docs/reduction/scripts/warm_interfaces_2752.py`.
+This [check](scripts/warm_interfaces_2752.py) exercises 1800
+digit positions with oversized high terms and 926 lane outputs
+including N=28. The [series check](scripts/warm_series_2752.py)
+also compares simultaneous keys and the reversed dot.
+
+## Measurement update
+
+The initial front extrapolation above needs revision.
+WarmNearQ28.check at 985a91ff39 on bramcohen/w9-warm-live
+passed with no axioms but used 26.43 user and 3.75 system
+seconds, peaking at 8.11 GB. This exceeds the 8 GB target.
+WarmTogether2752.check at b7cdac3845 on the same branch
+combined four rear slots and the near/far front for load 12
+at 1.72 user and 2.31 system seconds, 1.35 GB and only propext.
+The joint probe has no dual read. Full production must fit
+2.0 thread-hours including system time. The earlier sensitivity
+calculation cannot certify that limit.
