@@ -20103,6 +20103,7 @@ globs = [
   "WarmDigits2752Defs",
   "WarmExtent2752",
   "WarmFactor2752",
+  "WarmFee2752",
   "WarmFeed2752",
   "WarmFeedBudget2752",
   "WarmFlip2752",
