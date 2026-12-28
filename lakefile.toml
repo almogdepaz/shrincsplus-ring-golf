@@ -20181,6 +20181,7 @@ globs = [
   "WarmAnchor2752",
   "WarmAxis2752",
   "WarmBanks2752",
+  "WarmBatches2752",
   "WarmBookCoverage2752",
   "WarmBound2752",
   "WarmCaps2752",
