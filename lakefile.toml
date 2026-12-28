@@ -3867,6 +3867,7 @@ globs = [
   "Top2752ScanSwap",
   "Top2752ScanTape",
   "Top2752ScanTapeCalls",
+  "Top2752ScanUsual",
   "Top2752ScanValid",
   "TopAllowance",
   "TopAllowanceBound",
