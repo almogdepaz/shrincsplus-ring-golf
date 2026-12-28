@@ -2241,6 +2241,7 @@ globs = [
   "HT3LazyOutputCaller",
   "HT3LazyOutputNext",
   "HT3LazyOutputNode",
+  "HT3LazyOutputSpace",
   "HT3LoopCost2752",
   "HT3LoopFixed2752",
   "HT3LoopFull2752",
