@@ -716,6 +716,14 @@ note = "Uniform2754WorkerThreeInteriorFold.md"
 args = ["--width", "16", "--load", "21", "--trace"]
 lines = ["Selected µG 188191991/1048576"]
 
+[Uniform2754WorkerThreeInteriorMasks]
+note = "Uniform2754WorkerThreeInteriorFoldPlan.md"
+lines = ["Mask fields 56640"]
+
+[Uniform2754WorkerThreeInteriorParts]
+note = "Uniform2754WorkerThreeInteriorFoldPlan.md"
+lines = ["Room at 2135.5 for InteriorFold 49852"]
+
 [Uniform2754WorkerThreeInteriorPrices]
 note = "Uniform2754WorkerThreeInterior.md"
 helper = "Uniform2754WorkerThreeInterior"
