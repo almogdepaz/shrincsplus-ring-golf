@@ -78,3 +78,98 @@ All rearrangements are distributivity over finite natural sums.
   Then formalize the finite-sum argument above. Upper bounds
   on nonnegative inputs suffice by monotonicity of sums,
   maxima and products.
+
+## Brief 1. Last book and hot moments
+
+Use the namespace and open declarations of LoopCash, with
+`open Finset`. The module names below have the prefix at the
+top of this page. Import LoopCash, which already uses Panel,
+ThermalAccess, ThermogramPilot and PoolFunding. The production
+reader uses Uniform2754ChainWarmProofTraceCube16B8 directly.
+The two inputs below are main's actual cube and PackedRates.code.
+No additional histogram or private numerator premise is needed.
+
+```lean
+def amt (j b v h i : ℕ) : ℕ :=
+  WarmCore.amount (WarmCore.Cube16B8.data (j+b) b h) (v*(j+b+1)+i)
+
+def signalAt (q N y c : ℕ) : ℕ :=
+  extract ((2048 + (8 <<< 4096))^(q-(c+N)) * code c) y *
+    2048^(min q (c+N))
+
+theorem hotSignal (q s p y c : ℕ) :
+    hotRead q s p y c = signalAt q (s+p) y c
+
+theorem panelColumn (j b v h c : ℕ) (hc : c < 7) :
+    Lag.Horner.Panel.bill WarmCore.Cube16B8.data j b h v c =
+      ∑ i ∈ range (j+b+1), if min 6 i = c then amt j b v h i else 0
+
+theorem debtColumn (j b i v : ℕ) :
+    rightBill j b i v = (range (b+1)).sup (fun h => amt j b v h i)
+```
+
+In hotSignal unfold hotRead, hotVector and PackedRates.combine.
+The exponent is truncated even for c+s+p>q. Use
+`PackedRates.ready c hc` for c<7 and LoopCash.hotReadEq to
+connect to the original rounded moments. For panelColumn use
+the single matching index when c<6, including the empty case
+c>j+b. At c=6 convert Token.accumulate to a range sum.
+Use Fallback.peakEq for debtColumn. Keep the maximum inside
+the i sum. For the two left multipliers retain LoopCash.leftBill
+with Cube16B7.data and use leftDebt and leftFlat. Keep payout
+itself or use PoolFunding.payoutEq. The schedule proof consumes
+warmReadEq separately.
+
+[The quote check](scripts/warm_quotes_2752.py) in compute
+compares both subset summations for all 1360 pilot words.
+[The reader check](scripts/warm_read_2752.py) in check compares
+the packed hot signal and both contractions for the full mask.
+[The fold check](scripts/warm_fold_2752.py) in check_rows tests
+the pooling and all four guards with synthetic columns.
+Only the main cube defines amt. The quote generator's file
+comparison requires the pilot checkout, so invoke compute
+alone on main. The three Lean statements above must be generic.
+
+## Brief 2. One combined bound into loadVia
+
+Import AnyShare and use the namespace and opens of AnySmall
+inside AnyLoad, with `open Finset`. The target accepts a single
+upper bound U on the sum over owners. Shared terms can then
+be charged once. The arithmetic calculation supplies rows and
+the schedule calculation supplies the two ValidTables proofs
+and guards. No four-way split of U is required.
+
+```lean
+theorem loadShared {i : Fin 28} (T : Frames i) (B : WidthBasis i)
+    (cap : ℕ) (Z₁ Z₂ : Fin 4 → Lag.Horner.Schedule)
+    (ok₁ : ∀ d : Fin 4, ValidTables (i.val+1) cap 1 d.val (unified T B) (Z₁ d))
+    (ok₂ : ∀ d : Fin 4, ValidTables (i.val+1) cap 2 d.val (unified T B) (Z₂ d))
+    (h : 12 ≤ i.val+1) (hq : cap ≤ i.val+1) (hl : cap < 26)
+    (guards : ∀ d, certified (i.val+1) cap d (Z₁ d) (Z₂ d))
+    (U : ℕ) (x : ℚ)
+    (rows : (∑ d : Fin 4, total (i.val+1) cap (income T B) (discarded T B)
+      (Z₁ d) (Z₂ d) (Large.Generated.shared (i.val+1)) d) ≤ U)
+    (bill : entryRate B * (U : ℚ) ≤ x) :
+    Tight.Witness (2^500) i x
+```
+
+Apply AnyLoad.loadVia with constant fee function across owners
+and `Large.Generated.sharedOk` using i.isLt. Set values d to
+the exact summand of rows so upper is reflexive. For bill use
+Nat.cast_le, mul_le_mul_of_nonneg_left and transitivity. Follow
+InvoiceNat's proof of nonnegativity after unfolding entryRate,
+using B.nn, both factorOk facts and denominatorAtPos. Retain
+the exact rational division order.
+
+For q=i.val+1 use cap 7 through 16, 8 through 23 and 9 through
+28. The load-28 endpoint is x=35944194442/10^9. Use
+[the input index](scripts/warm_inputs_2752.py) in inputs for
+the width, table and band obligations, and
+[the cash check](scripts/warm_charge_2752.py) in cash and main
+for the shared fee selection and posted load ceilings.
+They check the historical AnyQ files, not an installed family
+of high-load certificates. Main provides the generic loadVia,
+InvoiceNat and AnyShare interfaces. Keep the theorem independent
+of generated WideBatch and AnyQ load modules. Instantiating
+the tables, proving the shared bound and comparing each bill
+are separate obligations.
