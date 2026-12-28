@@ -2503,6 +2503,7 @@ globs = [
   "HT3LiveSeekTriple",
   "HT3LiveSeekTripleSpan",
   "HT3LiveSiblingExitPersistent",
+  "HT3LiveSiblingHeaderAtFrame",
   "HT3LiveSiblingHeaderRead",
   "HT3LiveSiblingPairMemory",
   "HT3LiveSiblingPersistent",
