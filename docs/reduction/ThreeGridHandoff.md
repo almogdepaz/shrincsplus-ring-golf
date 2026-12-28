@@ -78,3 +78,19 @@ For t from 20 through 29 this is at most 0.938/m. Use 15/16 for unused idle, one
 The states are live count, unused count and active departures. Initialize l≥1 equal owners with choose(q,l)/16ˡ. The other owners are charged when used. Choose the names starting in each word among the unused by a binomial coefficient. Use [the rank inclusion-exclusion](ThreeGridCapLemma.md) with a forced pass on every departure, required service on earlier slots and a forbidden ranked success at 27. Take the actual target word law, including the correlations among digits. The unit third factor in triples is the identity in the [GMP multiplier](scripts/three_grid_words.cpp). Round only the nonnegative word coefficients after cancellation, on a 2⁻²⁴⁰ mesh.
 
 At 28 take K equal to one plus the surviving count, retaining K≤3. Choose the active unused labels by a binomial coefficient. Keep up to seven active nonmarker cold labels, then multiply by the marker polynomial. Use only lanes A,B,C. For n active labels their identical rates within each label give n! for every color composition after closing factorials. Use the [direct replay with returns](ThreeGridCombined.md), replacing the initial 1 by K in the middle word and in the first return count. All terms have degree at most q+1 and K=1 is checked against the earlier calculation. Finally multiply by row weight, unit cap and (q)₃/m³. The factor m⁻³ accounts for the marker denominators set aside at the sampling step.
+
+## 6. Row 6 and first-word restrictions
+
+**Update to the original interval.** Row 6 also exceeds the allowance with the original lane options. This changes none of the upper ticks above. Run the same script with `--restrict`. It gives lower and upper residual pairs for each of four alternative tests. Rows 0–5 fit in all four tests. The following are residuals in μG, rounded for display.
+
+| Row | Original | Remove A from three roles | Also remove A from late departures | Remove all cold A |
+|---:|---:|---:|---:|---:|
+| 6 | [0.02743, 0.09810] | [−0.08990, −0.04107] | [−0.09981, −0.05281] | [−0.16823, −0.13333] |
+| 7 | [0.24039, 0.44582] | [−0.06668, 0.07627] | [−0.09309, 0.04452] | [−0.30313, −0.20635] |
+| 8 | [0.78298, 1.28418] | [0.10384, 0.45489] | [0.04443, 0.38243] | [−0.48617, −0.26068] |
+| 9 | [1.84419, 2.89376] | [0.54714, 1.28683] | [0.43192, 1.14424] | [−0.70313, −0.25184] |
+| 10 | [3.58389, 5.50341] | [1.40902, 2.76971] | [1.21302, 2.52365] | [−0.88737, −0.09785] |
+
+To sharpen the lower, omit the equal-owner subtraction in the arrival count at parent dates t≤10. From an equal owner the maximum distance is 2ᵗ−1, below the required 1024. Use the actual suffix lower 1−5c(2ʳ)/2ʳ for r≥10 and one for smaller r. Take 0.92578 for unused idle, 0.9331/m for unused distant sites and 0.936/m for unused markers, checked by the same bounds.
+
+For n active cold labels with z forbidden in A, multiply the summand for A=a by choose(n−z,a)/choose(n,a). In the second test use the three roles as in [the proposed opening](ThreeGridOpening.md) with the dormant image. The third additionally excludes the departures at d≥24. They have distance one at d+1≥25, so even the end of the first word at 32 is less than eight steps away. Apply ageDemand and the same first-word honesty test. **Even this restriction leaves an excess on rows 8–10.** The fourth column is a sensitivity test only. A helper with difference 1024 at 28 can give direct service at 28 for a suitable target bit. Deleting all cold A would require a separate justification.

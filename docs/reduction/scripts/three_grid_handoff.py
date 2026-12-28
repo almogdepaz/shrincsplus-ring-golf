@@ -6,6 +6,7 @@ from itertools import product
 from pathlib import Path
 import importlib.util
 import math
+import sys
 import tempfile
 
 
@@ -22,8 +23,10 @@ B, D, rows = C.B, C.D, C.rows
 MOD = 2049
 S = 1 << 240
 UPPER = False
-IDLE = Q(925,1000)
-OFF = Q(93,100)
+SHARP = __name__=="__main__" and sys.argv[1:]==["--restrict"]
+IDLE = Q(92578,100000) if SHARP else Q(925,1000)
+OFF = Q(9331,10000) if SHARP else Q(93,100)
+MARK = Q(936,1000) if SHARP else OFF
 
 
 def cap(n):
@@ -33,7 +36,7 @@ def cap(n):
 def pool(t, last):
     # Fixed distant site at t, different owner and no prior start.
     n = 16 << t
-    lost = cap(1 << t)+sum(cap(16 << p)*cap(1 << (t-p)) for p in range(9,last+1))
+    lost = (0 if SHARP and t<=10 else cap(1 << t))+sum(cap(16 << p)*cap(1 << (t-p)) for p in range(9,last+1))
     return Q(n//MOD-lost,n)
 
 
@@ -57,7 +60,7 @@ def geometry():
     for s in range(3):
         D.validate(27,s)
     for t in (28,29):
-        assert pool(t,11)*MOD >= OFF
+        assert pool(t,11)*MOD >= MARK
     for t in range(20,29):
         assert pool(t,t-11)*MOD >= OFF
     lost = sum(Q(cap(16 << p),16 << p) for p in range(9,28))
@@ -106,7 +109,11 @@ def triples(d):
             if r==4:
                 yield kind,0,test,(0,0,x)
             else:
-                yield kind,1 << r,test,(x if UPPER else x*Q(99,100),x/512 if d+r>=24 else 0,0)
+                idle = Q(99,100)
+                if SHARP:
+                    n = 1 << (27-d-r)
+                    idle = 1 if d+r>=18 else 1-5*Q(cap(n),n)
+                yield kind,1 << r,test,(x if UPPER else x*idle,x/512 if d+r>=24 else 0,0)
 
 
 def atoms(d):
@@ -166,7 +173,7 @@ def dp(n,d):
                     for b in range(4):
                         if b<=exited and 3-b<=u-a:
                             ways = math.comb(exited,b)*math.comb(u-a,3-b)
-                            prob = Q(ways,math.comb(n,3))*Q(31,32)**b*OFF**(3-b)
+                            prob = Q(ways,math.comb(n,3))*Q(31,32)**b*MARK**(3-b)
                             if UPPER:
                                 prob = Q(ways,math.comb(n,3))*Q(33,32)**b*Q(938,1000)**(3-b)
                             out[k,u-a-3+b,0] += y*z*prob
@@ -176,8 +183,8 @@ def dp(n,d):
 
 
 @cache
-def colors(n,K):
-    total = Q(0)
+def bins(n,K):
+    total = [Q(0)]*(n+1)
     for A in range(n+1):
         for H in range(n+1-A):
             W = n-A-H
@@ -186,9 +193,14 @@ def colors(n,K):
                     for r in range(K+A-i+1):
                         for s in range(i+H-k+1):
                             ways = math.comb(K+A-i,r)*math.comb(i+H-k,s)*math.perm(W+r+s,r+s)
-                            total += x*y*Q(ways,512**r*256**s)*D.terminal(k,2,W+r+s)
-    total *= math.factorial(n)
-    if K==1:
+                            total[A] += x*y*Q(ways,512**r*256**s)*D.terminal(k,2,W+r+s)
+    return [p*math.factorial(n) for p in total]
+
+
+@cache
+def colors(n,K,ban=0):
+    total = sum(p*Q(math.comb(n-ban,a),math.comb(n,a)) for a,p in enumerate(bins(n,K)))
+    if K==1 and not ban:
         assert total==C.colors(n,True,False)
     return total
 
@@ -214,15 +226,15 @@ def spectator(a):
 
 
 @cache
-def price(u,h,K):
+def price(u,h,K,mode):
     v = Q(0)
     for a in range(min(u,7-h)+1):
         y = math.comb(u,a)*(Q(15,16) if UPPER else IDLE)**(u-a)*spectator(a)
-        v += y*sum(x*colors(h+a+g,K) for g,x in marks().items())
+        v += y*sum(x*colors(h+a+g,K,(0,g,g+h,g+h+a)[mode]) for g,x in marks().items())
     return v
 
 
-def run():
+def run(mode=0):
     rows.self_check()
     geometry()
     values = []
@@ -232,7 +244,7 @@ def run():
         assert B.shapes.fraction_s(q,27,(0,None))==1
         scale = rows.weight(i,0)*rows.unit_cap(0)*math.perm(q,3)/MOD**3
         p = dp(q,28)
-        parts = [scale*sum(x*price(u,h,k+1) for (k,u,h),x in p.items() if k==l)
+        parts = [scale*sum(x*price(u,h,k+1,mode) for (k,u,h),x in p.items() if k==l)
                  for l in range(3)]
         old = rows.triple_cell(i,27,0)
         extra = sum(parts)-old
@@ -246,11 +258,19 @@ if __name__=="__main__":
         exe = str(Path(tmp)/"words")
         M.compile_words(exe)
         with M.processor(exe) as worker:
-            lo = run()
+            modes = range(4 if SHARP else 1)
+            lows = [run(mode) for mode in modes]
             UPPER = True
             for fn in (matrix,dp,price,spectator):
                 fn.cache_clear()
-            hi = run()
+            highs = [run(mode) for mode in modes]
+            if SHARP:
+                for i in range(11):
+                    pairs = [(lo[i][-1],hi[i][-1]) for lo,hi in zip(lows,highs)]
+                    assert all(u<=v for u,v in pairs)
+                    print(i,*(f"{float(x):.10g}" for pair in pairs for x in pair))
+                sys.exit(0)
+            lo,hi = lows[0],highs[0]
             total = 0
             for i,(low,high) in enumerate(zip(lo,hi)):
                 assert all(x<=y for x,y in zip(low,high))
