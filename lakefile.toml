@@ -19459,6 +19459,7 @@ globs = [
   "VerifierSiblingWords",
   "VerifierTop2752",
   "VerifierTopCode",
+  "VerifierTopExitExact",
   "VerifierTopSteps",
   "VerifierTopWords",
   "VerifierTraversal",
