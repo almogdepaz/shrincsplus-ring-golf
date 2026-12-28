@@ -11948,6 +11948,7 @@ globs = [
   "Uniform2754ImagesWalk",
   "Uniform2754IncompleteAnchor",
   "Uniform2754IncompleteAreaArcs",
+  "Uniform2754IncompleteAreaBlock",
   "Uniform2754IncompleteAreaBonus",
   "Uniform2754IncompleteAreaFee",
   "Uniform2754IncompleteAreaGenerated",
