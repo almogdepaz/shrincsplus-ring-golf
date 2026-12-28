@@ -34,7 +34,7 @@ def first(t):
     return p
 
 
-def checks():
+def checks(key=93):
     H.geometry()
     # Union bound on the discarded target prefixes.
     assert sum(Q(2*H.cap(16<<t)*(2049*H.cap(16<<t)-(16<<t)),16<<t)
@@ -56,7 +56,7 @@ def checks():
         else:
             base = Q((16<<28)//m-H.cap(1<<28),15<<28)
             loss = sum(4*Q(16,15)*density(t+4)*density(28-t) for t in range(7,20))
-        assert base-loss>=Q(93,100*m)
+        assert base-loss>=Q(key,100*m)
     for s in range(3):
         assert [a for a in P.shapes.SHAPES if P.shapes.eligible_s(14,27,s,0,a)]==[(0,None)]
         assert P.shapes.fraction_s(14,27,(0,None))==1
@@ -104,7 +104,7 @@ def sample(st):
     return out
 
 
-def prefix():
+def prefix(key=93,marks=None):
     H.triples = triples
     H.matrix.cache_clear()
     st = {(l,14-l,0,0,0,0,0):Q(comb(14,l)*15**(14-l),16**14) for l in range(1,15)}
@@ -126,8 +126,8 @@ def prefix():
         assert l+u+h+sum(z)==11
         for a in range(u+1):
             weight = (scale*p*Q(997,1000)**sum(z)*comb(u,a)*Q(978,1000)**(u-a)*
-                      Q(93,100*m)**a)
-            for g,v in H.marks().items():
+                      Q(key,100*m)**a)
+            for g,v in (H.marks() if marks is None else marks).items():
                 result[l+1,g+h,a] += v*weight
     return result
 
