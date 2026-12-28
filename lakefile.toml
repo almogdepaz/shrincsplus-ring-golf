@@ -20052,6 +20052,7 @@ globs = [
   "WarmMenuGrowth2752",
   "WarmPath2752",
   "WarmPlanes2752",
+  "WarmRaw2752",
   "WarmSweep2752",
   "WeakMask",
   "WeakMean",
