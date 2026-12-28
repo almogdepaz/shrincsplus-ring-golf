@@ -2455,6 +2455,7 @@ globs = [
   "HT3LiveSeekHeader",
   "HT3LiveSeekNonce",
   "HT3LiveSeekPackedHeader",
+  "HT3LiveSeekPayload",
   "HT3LiveSeekStart",
   "HT3LiveSeekTriple",
   "HT3LiveSeekTripleSpan",
