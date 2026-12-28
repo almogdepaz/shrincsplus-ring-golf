@@ -2452,6 +2452,7 @@ globs = [
   "HT3LiveRightLeftLabelRead",
   "HT3LiveRightPairMemory",
   "HT3LiveRightReturnParent",
+  "HT3LiveRightReturnStart",
   "HT3LiveRightSavedMode",
   "HT3LiveRightScanLayout",
   "HT3LiveRightScanReady",
