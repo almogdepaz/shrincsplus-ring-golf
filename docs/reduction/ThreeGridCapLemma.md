@@ -73,3 +73,41 @@ For one ordinary subset and target word and prefix, let u count hitting trajecto
     1 − π (u/(64·2025) + h/1020 − v·a/(64·2025·1020)).
 
 Each offset has one inverse start per four-bit helper prefix. The overlap uses independence of the two ranks and the checked invariance under the last two turns at alignment. Raise the whole expression to n+1 before applying the two signed sums, including the three guard terms above. Divide by 16·2025·1020 for the target. The script groups equal count pairs to keep this calculation small.
+
+## Carrying aligned helpers through dates 0–23
+
+Run `python3 -I -B docs/reduction/scripts/three_grid_path.py`. Columns now include **all** dates from zero up to the stated cutoff, with the same joint terminal factor as the pilot. The old pilot skipped dates 4–11 and included 12–15, so compare it to the column ending at 15. Entries are log₂(upper charge / booking).
+
+| Row | Cell | 3 | 7 | 11 | 15 | 19 | 23 |
+|---|---|---:|---:|---:|---:|---:|---:|
+|0|25,0|81.95|72.55|62.21|52.60|47.80|37.79|
+|0|25,1|82.69|72.84|62.37|52.70|47.89|37.87|
+|0|24,1|77.84|67.99|57.52|50.85|43.05|34.08|
+|0|24,2|71.55|61.31|50.72|43.98|36.17|27.18|
+|0|27,2|83.39|73.16|62.56|52.09|47.99|37.97|
+|12|25,0|74.09|65.92|57.09|49.62|47.00|39.14|
+|12|25,1|74.76|66.21|57.25|49.76|47.14|39.28|
+|12|24,1|80.90|72.35|63.39|58.90|53.28|47.41|
+|12|24,2|81.44|72.51|63.51|59.01|53.39|47.51|
+|12|27,2|76.36|67.44|58.44|50.20|48.31|40.45|
+|24|25,0|69.73|62.08|54.28|48.14|46.83|40.28|
+|24|25,1|70.38|62.39|54.47|48.32|47.01|40.45|
+|24|24,1|80.46|72.48|64.55|61.41|57.09|52.54|
+|24|24,2|80.92|72.64|64.69|61.54|57.22|52.67|
+|24|27,2|72.53|64.25|56.30|49.41|48.83|42.28|
+
+### Positive path records
+
+Fix the target path. Write Δ for helper minus target site, and σ=1−2b for target turn b. At each date relax Immediate to its child in direction 1−b. In addition to a visit this allows the outer alternative 2Δ at the **next** site equal to 3σ. Direct needs 2Δ at the current site equal to 0 or σ. These statements follow by subtracting the two doubled coordinates modulo 2049.
+
+A live helper has Δ=0. Matching the target turn gives a ranked hit and keeps it live. Divergence gives a free hit and ends the run. An inactive helper may first enter alignment at t via 2Δ=±1 at t−1 (the sign is fixed by the target), followed by one prescribed turn. Alternatively it can give a single Direct hit via 2Δ=σ, half free and half ranked, or the single outer hit above. After divergence or either single hit, 2Δ belongs to ±{2,3,4}. After d further turns, 1 ≤ d ≤ 8, its unreduced value is even with absolute value between 2 and 6·2^d−2. Thus none of 0, ±1, ±3 is possible modulo 2049. There can be at most one such episode per helper in a block.
+
+Use a union bound on **records**, discarding all conditions on an inactive helper between its last recorded exit and the next record. A blank inactive record has weight one. Retain the underlying exit site and time for the argument. No conditioning on a long string of failures is needed. After at least nine steps a prescribed site costs at most 1/512. Before any episode, condition on a different initial owner and use ceil(w·2^t/2049)/((w−1)·2^t). When w·2^t ≤ 1024 even the outer alternative is impossible, since at equality the extreme difference has the wrong sign. Take the larger applicable bound, allowing returns only from site 10 onward. At site zero use the actual binomial owner split.
+
+For a fixed target rank and subset of dates to miss, let a+bz and c+dz enumerate surviving records for live and inactive helpers, with z marking output alignment. For each record exclude the union of all its selected ranked hits, also excluding any selected free hit. From l live helpers use the coefficients of
+
+    (a+bz)^l (c+dz)^(n−l).
+
+Apply inclusion-exclusion and the target average to get the transition. The record weights already upper-bound path masses before imposing rank tests. Coefficients after the signed sum are nonnegative. Carry counts through nine, booking the whole mass of higher counts against success on all subsequent prefix tests. This discarded mass stays below 0.001% of each displayed prefix bound. Round every output mass upward to multiples of 2^−150.
+
+For a marker at T after a prefix ending at site D use min(p(T−D),1/512). To see the second bound, a recorded exit or live boundary at site u ≤ D ≤ 24 is at least g+1 steps before a marker of generation g. At distance d=T−u ≤ 8 its relative site has absolute representative at most 3·2^d−1. The [oriented marker](../../src/Alias29ContactsFrontier.lean) has distance at least 1024−2^(g+1)+1, strictly larger. At longer distances use p(d). For an untouched different owner the initial count bound suffices. The first bound follows by exposing all paths through D. This also works on histories discarded earlier. Markers use distinct labels, and the same reasoning applies to [the extra marker](../../src/Alias29PinReuse.lean).
