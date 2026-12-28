@@ -4751,6 +4751,7 @@ globs = [
   "Uniform2752FinalPProductRankCertK_0_0_F0",
   "Uniform2752FinalPProductRankCert_0_0",
   "Uniform2752FinalPProductRankStep",
+  "Uniform2752FinalPProductRankStepNarrow",
   "Uniform2752FinalPProductReceipt",
   "Uniform2752FinalPProductRootCostV1",
   "Uniform2752FinalPProductRootCostV2",
