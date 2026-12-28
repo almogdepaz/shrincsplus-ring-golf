@@ -3323,6 +3323,7 @@ globs = [
   "SignOwnerReturned",
   "SignOwnerRevisitChildren",
   "SignOwnerRevisitRecords",
+  "SignOwnerRightLinks",
   "SignOwnerRootCaller",
   "SignOwnerRootData",
   "SignOwnerRootFrame",
