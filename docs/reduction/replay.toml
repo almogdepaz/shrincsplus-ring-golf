@@ -1,0 +1,17 @@
+[three_grid_aligned]
+note = "ThreeGridAligned.md"
+needs = ["GMP", "git"]
+report_inputs = [["4"], ["8"], ["12"], ["16"], ["20"], ["24"], ["28"]]
+lines = ["| 0 | 72781 | 16539 | 10145 | 46097 | 56242 | 0 |", "| 10 | 80279332579 | 63569417438 | 1762452402 | 14947462739 | 16709915141 | 4 |"]
+
+[three_grid_restart_screen]
+note = "ThreeGridRestartScreen.md"
+needs = ["GMP", "git"]
+report_inputs = [[]]
+lines = ["| Sum | 1157.9264 | 30722.679 | 1888.2795 | 8603.6988 | 10491.978 |", "| Sum | 161.37271 | 307.98298 | 58.053122 | 53.901359 | 111.95448 |"]
+
+[three_grid_restricted]
+note = "ThreeGridRestricted.md"
+needs = ["GMP", "git"]
+report_inputs = [["7"]]
+lines = ["| 9 | 21.104963 | 6.3023718 | 5.6197961 | 11.922168 | 56.49 | 9 |", "| Sum | 1157.9264 | 171.43406 | 285.5019 | 456.93596 | 39.46 | 89 |"]
