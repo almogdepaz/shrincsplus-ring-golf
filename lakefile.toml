@@ -2426,6 +2426,7 @@ globs = [
   "HT3LiveRowLimit",
   "HT3LiveRowNonroot",
   "HT3LiveSavedFrame",
+  "HT3LiveSavedJoinedRecord",
   "HT3LiveSavedKeep",
   "HT3LiveSavedTree",
   "HT3LiveSavedValue",
