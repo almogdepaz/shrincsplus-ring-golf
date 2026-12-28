@@ -142,6 +142,78 @@ whoever writes `run`:
   some `h`. That holds when the queries along each branch are pairwise distinct. No such lemma
   is on main.
 
+## The split for the signer writer (src/Uniform2752KeygenFront.lean, src/Uniform2752KeygenLaunch.lean)
+
+`Front` is now a launch followed by a middle:
+`front_of_launch_middle (l : LaunchAt m₀ B₀ X₀ H sk launch) (mid : MiddleAt mM BM XM H m₂ B₂ X₂ rootAux)
+: Front (m₀+mM) (B₀+BM) (X₀+XM) m₂ B₂ X₂ rootAux sk (launch >>= middleOf …)`.
+
+The launch is proved per branch, from `HT3.Launch.keygen`, given one per-answer input:
+
+```lean
+-- in namespace Alias29.U2752.KeygenPath (Uniform2752KeygenLaunch)
+def Handoff (sk : SecretKey) (t : MachineState) : Prop :=
+  ∃ h : Hash, HT3.Launch.Loaded .keygen h (sk.extractLsb' 128 128) 0x1020
+    (BitVec.ofNat 64 (dataBase Keygen.Image2752.image)) t
+
+noncomputable def launchRun (sk : SecretKey) : OracleComp HashSpec (MachineState × ExecCost) :=
+  selfRunUntil (images2752.image .keygen) (Handoff sk) 29276477 (initialState images2752 .keygen sk)
+
+def LaunchDistinct (sk : SecretKey) : Prop := ∀ h : Hash, (queryTrace h (launchRun sk)).Nodup
+
+theorem launchAt (sk : SecretKey) (hd : LaunchDistinct sk) :
+    LaunchAt 29276477 380724 87096653 (Handoff sk) sk (Prod.fst <$> launchRun sk)
+```
+
+Here `queryTrace h p` lists the queries along the `h`-path of `p`. `selfRunUntil image stop k s`
+follows the machine through ordinary steps and valid HASH calls. It stops at the first state that
+meets `stop`, or after `k` steps, and returns the state and the cost spent. Three generic pieces
+are proved:
+
+- `realise`: distinct queries on every `h`-path make every possible result realised by some `h`.
+- `selfRunUntil_sim`: the machine simulates the stopped self-run, `a = (t, c)`.
+- `until_of_runs`: a `LeafMark.Runs` segment to a `stop` state bounds the stopped run under the
+  same `h`.
+
+**What the signer writer owes, verbatim** (the numbers are free: choose them so that `keyEvidence`'s
+`hm`, `fits` and `B₁ + B₂ ≤ 395260` hold, with `B₁ = 380724 + BM`):
+
+```lean
+-- (3) per answer function: the launch queries are pairwise distinct
+∀ sk, KeygenPath.LaunchDistinct sk
+-- (T3 + T4) from every handoff state, a middle run to one of the tails
+KeygenPath.MiddleAt mM BM XM (KeygenPath.Handoff sk) m₂ B₂ X₂ rootAux   -- for every sk
+```
+
+`MiddleAt … H …` is `∀ s, H s → ∃ mid, SimRun img s mid mM (fun t a c => a = t ∧ c.blocks ≤ BM ∧
+c.cycles ≤ 130*c.blocks + XM ∧ TailAt m₂ B₂ X₂ rootAux t)`. It is per branch, so T2 does not arise
+for it. The same `selfRunUntil` and `realise` route gives it from per-answer facts plus a
+distinctness lemma for the middle's queries, if that is easier.
+
+**(3): nearest supplier and what it lacks.** `HT3.Launch.StatusClean.clean_keygen_loaded`
+(Uniform2754StatusCleanCarry:110) is the same run as `HT3.Launch.keygen`. It also proves
+`Clean Keygen.Image2752.image h Off s i`: every query on the `h`-path of the `i`-step launch meets
+the fixed predicate `Off` (outside L, A and M). It is built on the twin `CleanRuns im h P s t k`
+(Uniform2754StatusPath:78), which has `trans`, `ordinary` and `call` with one fixed `P : Query → Prop`.
+That twin chain is 12 modules, about 1,700 lines (Uniform2754StatusPath, StatusQueries and
+StatusClean{All, Carry, First, Fold, Front, Group, Join, Mark, Tail, Tree}).
+
+It lacks a *relation between queries*. A fixed per-query predicate cannot express pairwise
+distinctness. Two ways to get it:
+
+- A twin that records the list:
+  `TraceRuns im h s t k L := ∀ fuel, queryTrace h (execute im (fuel+k) s) = L ++ queryTrace h (execute im fuel t)`,
+  with `trans` (append), `ordinary` (`[]`) and `call` (`[hashInput s]`), carried along the same
+  chain, followed by `L.Nodup` from the packet addresses.
+- A position-indexed address that makes `CleanRuns` usable. If each launch packet carries a unique
+  (tree, leaf, chain, position) word, the predicate "the address of the n-th query is a(n)", with
+  `a` injective, gives `Nodup`. This needs `P` to depend on the call index, which the `CleanRuns`
+  shape does not allow as it stands.
+
+Either way, the result must be transferred to `launchRun`. Its trace is a prefix of the
+execution's trace, because it stops at or before the `Runs` endpoint (`until_of_runs`). That
+prefix lemma is short and is not written.
+
 ## Proved pieces already on main
 
 - `KeygenFloor.keygen_compressions`, with no hypotheses: at least 380,724 compressions in every
