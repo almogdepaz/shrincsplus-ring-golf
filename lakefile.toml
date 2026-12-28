@@ -2482,6 +2482,7 @@ globs = [
   "HT3LiveRightStoredStart",
   "HT3LiveRightStoredStep",
   "HT3LiveRightStoredUpper",
+  "HT3LiveRightUpperAfterTwins",
   "HT3LiveRowLeft",
   "HT3LiveRowLimit",
   "HT3LiveRowNonroot",
