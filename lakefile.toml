@@ -3930,6 +3930,7 @@ globs = [
   "Top2752ScanFed",
   "Top2752ScanFlags",
   "Top2752ScanFuel",
+  "Top2752ScanHave",
   "Top2752ScanInputs",
   "Top2752ScanInsert",
   "Top2752ScanNode",
