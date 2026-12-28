@@ -19403,6 +19403,7 @@ globs = [
   "VerifierPassingLayer",
   "VerifierPassingLeafRun",
   "VerifierPassingPrefix",
+  "VerifierPassingPrefixBlocks",
   "VerifierPassingSaved",
   "VerifierPassingTree",
   "VerifierPathBounds",
