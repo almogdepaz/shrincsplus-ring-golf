@@ -5035,6 +5035,7 @@ globs = [
   "Uniform2752KeygenLaunch",
   "Uniform2752KeygenOneBlock",
   "Uniform2752KeygenPath",
+  "Uniform2752KeygenTailAt",
   "Uniform2752LargeCut",
   "Uniform2752LargeSweep",
   "Uniform2752Layout",
